@@ -65,6 +65,9 @@ becomes the manager, and the extension layers follow the pipestruct law. See
 | T046-CORE-AGBWN | trust tiers | todo | first-party in process, verified in process with a capability check, untrusted in the sidecar only. |
 | T047-CORE-SMYJC | `appstruct init` / `add` / `lock` | todo | The registry half of the CLI. `appstruct.json`, resolve once, lock the graph. |
 
+| T048-CORE-E7091 | first manual publish of the 15 components | todo | `npm publish --access public` per package after `build:lib`; a package must exist before npm will attach a trusted publisher. |
+| T049-CORE-0BJY6 | cut appstruct 0.9.0 | todo | The first manual npm publish of the manager itself. Gated on T017 (resolver) and T015/T016 (sidecar): the number should describe what ships. |
+
 ## Backlog
 
 - **Component version wave.** One release where every package shares a version,
