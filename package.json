@@ -1,12 +1,12 @@
 {
   "name": "appstruct",
-  "private": true,
-  "version": "0.0.0",
+  "private": false,
+  "version": "0.1.0",
   "type": "module",
-  "description": "appstruct - a site built on the struct-family shell (landing + docs + CI)",
+  "description": "The manager for the Creadev runtime components: schema resolver, CLI, pack format, server and sidecar. The components themselves are @creadev.org/* and ship on their own tags.",
   "scripts": {
     "test": "npm run check && npm run test:units",
-    "check": "coreforge check",
+    "check": "coreforge check && node bin/appstruct.js check",
     "sync": "coreforge sync",
     "sync:check": "coreforge sync --check",
     "build": "coreforge build",
@@ -20,7 +20,9 @@
     "doctor": "coreforge doctor",
     "test:units": "vitest --run",
     "build:lib": "node scripts/build-workspaces.mjs",
-    "release:check": "node scripts/release-check.mjs"
+    "release:check": "node scripts/release-check.mjs",
+    "appstruct": "node bin/appstruct.js",
+    "check:components": "node bin/appstruct.js check"
   },
   "engines": {
     "node": ">=20.19"
@@ -33,5 +35,29 @@
   },
   "workspaces": [
     "lib/*"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/dhaupin/appstruct.git"
+  },
+  "keywords": [
+    "appstruct",
+    "creadev",
+    "components",
+    "schema",
+    "cli"
+  ],
+  "bin": {
+    "appstruct": "bin/appstruct.js"
+  },
+  "files": [
+    "bin",
+    "schemas",
+    "README.md",
+    "AGENTS.md",
+    "DEPLOY.md",
+    "CHANGELOG.md",
+    "LICENSE"
   ]
 }

@@ -17,6 +17,10 @@ const site = {
     "refuseZero": false,
     "packages": [
       {
+        "dir": ".",
+        "docker": false
+      },
+      {
         "dir": "lib/api",
         "docker": false
       },
@@ -70,10 +74,6 @@ const site = {
       },
       {
         "dir": "lib/qos",
-        "docker": false
-      },
-      {
-        "dir": "lib/framework",
         "docker": false
       },
       {

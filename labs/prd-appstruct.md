@@ -129,17 +129,19 @@ boundary rather than a sandbox object in the same heap.
 
 ## 7. CLI surface
 
-| Command | Does |
-|---|---|
-| `appstruct init` | Write `appstruct.json` and a first schema |
-| `appstruct add <spec>` | Resolve, verify the component contract, record it |
-| `appstruct list` | Components in the project, with tier and version |
-| `appstruct check` | The layer law, the component contract, the docs set |
-| `appstruct lock` / `run` | Freeze the graph / start the assembled server |
-| `appstruct pack` / `publish` | Build a distributable pack |
-| `appstruct doctor` | Environment, versions, drift, the release lane |
+| Command | Does | State |
+|---|---|---|
+| `appstruct check` | The layer law, the component contract, the schema bindings | **shipped 0.1.0** |
+| `appstruct list` | Every declared package, its version and its tag | **shipped 0.1.0** |
+| `appstruct init` | Write `appstruct.json` and a first schema | T002 |
+| `appstruct add <spec>` | Resolve, verify the component contract, record it | T002 |
+| `appstruct lock` / `run` | Freeze the graph / start the assembled server | T002, T003 |
+| `appstruct pack` / `publish` | Build a distributable pack | T003 |
+| `appstruct doctor` | Environment, versions, drift, the release lane | T003 |
 
-`appstruct check` is the gate. Everything else is convenience.
+`appstruct check` is the gate, and `npm run check` runs it after the coreforge
+gates so CI enforces it. Everything else is convenience, and none of it is worth
+shipping before the gate is trustworthy.
 
 ## 8. Each component renders as its own repo
 
@@ -173,16 +175,38 @@ with a repo, not a directory.
 - **The site is not the product.** `web/` and `docs/` present the components;
   deleting them changes nothing about what npm installs.
 
-## 10. Open questions
+## 10. Decisions
 
-1. **Does `framework` survive?** It is a namespace umbrella that duplicates
-   what a schema does. Options: retire it, or keep it as the zero-config entry
-   and let schemas cover the rest. Its 0.3.1 is unpublished, so this is free to
-   decide.
-2. **Sidecar protocol.** stdio JSON-RPC (no port, dies with the parent) versus
-   a local HTTP server (easier to observe, needs a port). Leaning stdio.
-3. **Where the registry lives.** A static JSON on `appstruct.creadev.org` is
+Settled 2026-12-20.
+
+1. **`framework` is retired.** It re-exported fifteen packages behind five
+   colliding names and could not compile. Nothing depended on it. Its value —
+   one import, every component — is `schemas/everything.json`: a namespace is
+   now declared rather than compiled. The collision list moved to §5, where the
+   resolver enforces it.
+2. **Sidecar: stdio by default, HTTP opt-in.** One protocol, two transports.
+   stdio is the default because it needs no port, no listener and no cleanup —
+   the sidecar dies with its parent. Loopback HTTP exists for the case the host
+   wants to observe or attach to a sidecar it did not start. `sidecar/` states
+   both; the transport is an implementation detail of the boundary, not of the
+   protocol.
+3. **Versions: one per component, plus a master.** Each component moves on its
+   own clock (`@creadev.org/cache@0.3.1`), and appstruct carries its own
+   (`v0.1.0`). Bumping one component triggers nothing else. Coreforge 1.10
+   already models this: `release.packages` declares every package dir, a tag
+   resolves to exactly one package, `{ dir: '.' }` is the root and keeps the
+   `v<version>` shape, and the lane refuses a tag that names two.
+   `appstruct list` prints the whole mapping.
+
+   Note: `coreforge sync` does not re-render the publish lane. `coreforge
+   publish declare` does, and `publish declare --check` is the drift check.
+
+## 11. Still open
+
+1. **Where the registry lives.** A static JSON on `appstruct.creadev.org` is
    enough to start and has no runtime; signing is the part that matters.
-4. **Publish waves.** `qos` and `security` are 0.3.4, `escrow` is 0.3.2, the
-   rest 0.3.1. One wave at a common version, or each on its own clock? The
-   lanes support both; the docs are easier with one.
+2. **A deprecation path.** If `security` or `qos` ever need a shape that breaks
+   callers, the intended route is a shim published under the old name, with the
+   new implementation behind it — `backstruct` is the candidate, not on npm yet.
+   Until then: additive changes only, and a changed return type is a release
+   note item.
