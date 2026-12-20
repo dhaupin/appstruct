@@ -64,6 +64,29 @@ jobs:
       - name: Battery (npm test)
         run: npm test
 
+      # The components compile here, not only at publish time. vitest strips
+      # types without checking them, so `npm test` cannot see a tsc error; the
+      # only other place this runs is `prepublishOnly`, on the tag. A PR that
+      # breaks the emit should be red here, not at the cut.
+      - name: Build the components (tsc)
+        if: ${{ hashFiles('lib/*/package.json') != '' }}
+        run: npm run build:lib
+
+      # Rehearse the cut on every PR: a dated receipt for each version, dist
+      # present, and a tarball that carries dist without source or tests. The
+      # publish lane is the last place to discover any of that, and by then the
+      # tag exists.
+      - name: Release rehearsal (receipts, dist, tarball)
+        if: ${{ hashFiles('lib/*/package.json') != '' }}
+        run: npm run release:check
+
+      # The publish lane is rendered from `release.packages`; `sync` does not
+      # touch it, so a package added or removed without a re-render ships a
+      # stale lane. This is the drift check for that.
+      - name: Publish lane matches the config (publish declare --check)
+        if: ${{ hashFiles('site.config.js') != '' }}
+        run: npx --no-install coreforge publish declare --check
+
       # The derived surfaces must be current: docs/_config.yml,
       # docs/freestruct.config.yml, web/ssr.config.js, robots.txt,
       # site.webmanifest. `--check` refuses drift (run `coreforge sync` locally).
