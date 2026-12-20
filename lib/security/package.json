@@ -1,0 +1,109 @@
+{
+  "name": "@creadev.org/security",
+  "version": "0.3.4",
+  "type": "module",
+  "description": "Shared security utilities - rate limiting, input sanitization, WAF, validation",
+  "keywords": [
+    "security",
+    "rate-limit",
+    "waf",
+    "sanitization",
+    "validation"
+  ],
+  "author": "dhaupin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dhaupin/appstruct.git",
+    "directory": "lib/security"
+  },
+  "license": "MIT",
+  "files": [
+    "dist",
+    "docs/**/*.md",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "SECURITY.md"
+  ],
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./rate-limit": {
+      "import": {
+        "types": "./dist/rate-limit.d.ts",
+        "default": "./dist/rate-limit.js"
+      },
+      "require": {
+        "types": "./dist/cjs/rate-limit.d.ts",
+        "default": "./dist/cjs/rate-limit.js"
+      }
+    },
+    "./sanitize": {
+      "import": {
+        "types": "./dist/sanitize.d.ts",
+        "default": "./dist/sanitize.js"
+      },
+      "require": {
+        "types": "./dist/cjs/sanitize.d.ts",
+        "default": "./dist/cjs/sanitize.js"
+      }
+    },
+    "./validation": {
+      "import": {
+        "types": "./dist/validation.d.ts",
+        "default": "./dist/validation.js"
+      },
+      "require": {
+        "types": "./dist/cjs/validation.d.ts",
+        "default": "./dist/cjs/validation.js"
+      }
+    },
+    "./firewall": {
+      "import": {
+        "types": "./dist/firewall.d.ts",
+        "default": "./dist/firewall.js"
+      },
+      "require": {
+        "types": "./dist/cjs/firewall.d.ts",
+        "default": "./dist/cjs/firewall.js"
+      }
+    },
+    "./cors": {
+      "import": {
+        "types": "./dist/cors.d.ts",
+        "default": "./dist/cors.js"
+      },
+      "require": {
+        "types": "./dist/cjs/cors.d.ts",
+        "default": "./dist/cjs/cors.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "npm run build:esm && npm run build:cjs",
+    "build:esm": "tsc",
+    "build:cjs": "tsc -p tsconfig.cjs.json && node scripts/write-cjs-package.mjs",
+    "test": "vitest",
+    "prepublishOnly": "npm run build && npx vitest run"
+  },
+  "devDependencies": {
+    "coreforge": "1.9.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "homepage": "https://docs.creadev.org/appstruct/security/"
+}
