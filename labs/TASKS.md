@@ -59,12 +59,15 @@ becomes the manager, and the extension layers follow the pipestruct law. See
 | T011-LIB-ZJN6H | replace sandbox's placeholder test | done | PR #5. Seven tests over quotas, counters, `maxConcurrent` and `reset`. |
 | T012-LIB-N27GP | READMEs describe the code, fix escrow's Node crash | done | PR #6. `self.crypto` threw in Node; escrow 0.3.2. Eight READMEs documented exports that did not exist; zero mismatches now. |
 
-| T043-CORE-82HG8 | sidecar transport: stdio | todo | JSON-RPC over stdio, one request per line, child dies with the parent. |
-| T044-CORE-2HFME | sidecar transport: loopback HTTP | todo | Opt-in. Same protocol; the host chooses when it needs to attach. |
+| T043-CORE-82HG8 | sidecar transport: stdio | done | `sidecar/stdio.js` serves JSON-RPC 2.0 over injected streams, serially, draining before it closes; `sidecar/client.js` spawns the child and kills it on host exit. The frame ceiling is 1 MiB, because a peer that never sends a newline is a memory leak. Tested through a real spawned process. |
+| T044-CORE-2HFME | sidecar transport: loopback HTTP | done | `sidecar/http.js`: same protocol, `POST /` plus `GET /health`, ephemeral port, loopback enforced (it throws for any other host), optional bearer token compared with `timingSafeEqual`. Notifications answer `204`. |
 | T045-CORE-79CZB | schema resolver | done | `services/resolver.js` is pure and `appstruct resolve` is the verb. Refuses a missing `as`, a namespace bound twice, a component composed twice, a non-identifier or reserved `as`, an unknown key, an uninstalled component, an unbuilt one (when artifacts are demanded), and a `bind` naming an undeclared namespace. `check` runs the structural half, so CI refuses a broken schema. 18 tests. Fetching from npm specs, git urls and packs stays T047. |
 | T050-CORE-Y23MM | typed config and `bind` members | todo | Config is carried as data today. Validate it against the component's own declarations, and check that `bind` members exist, not only their namespace. Needs the artifact read, so it lands with `appstruct lock`. |
 | T046-CORE-AGBWN | trust tiers | todo | first-party in process, verified in process with a capability check, untrusted in the sidecar only. |
 | T047-CORE-SMYJC | `appstruct init` / `add` / `lock` | todo | The registry half of the CLI. `appstruct.json`, resolve once, lock the graph. |
+
+| T051-DB-E43VP | `@creadev.org/db`: connections and a common query API | todo | Nothing in the family talks to a database. `storage` is named in-memory stores, `api` is a fetch client. Shape: a driver-agnostic surface (connect, query, one prepared statement, transaction, stream) with the driver injected, so no driver is a hard dependency and the component stays a-la-carte. Pooling, timeouts and a query log that never prints parameters. Postgres first; sqlite for tests and edge. Multi-registry name: `creadev-db`. |
+| T052-PAY-EJ2DK | `@creadev.org/payments`: a provider-agnostic payment rail | todo | Gistory and railyard piggyback this. Shape: charge, refund, payout, webhook verify, idempotency key on every mutating call, integer minor units (never floats), and a ledger the caller owns. Providers injected as adapters (Stripe first), so the component holds no credentials and no network policy of its own. Webhook verification is the security-critical part: timing-safe compare, timestamp tolerance, replay refusal. Multi-registry name: `creadev-payments`. |
 
 | T048-CORE-E7091 | first manual publish of the 15 components | todo | `npm publish --access public` per package after `build:lib`; a package must exist before npm will attach a trusted publisher. |
 | T049-CORE-0BJY6 | cut appstruct 0.9.0 | todo | The first manual npm publish of the manager itself. Gated on T045 (resolver) and T043/T044 (sidecar): the number should describe what ships. |
@@ -75,6 +78,12 @@ becomes the manager, and the extension layers follow the pipestruct law. See
   versus each on its own clock. See T007.
 - **`appstruct add` from a URL.** A component fetched from a git ref, pinned by
   commit, verified by receipt.
+- **Candidate components for a full app.** Each is a gap a real deployment
+  hits, none is requested yet: `mail` (transactional email, provider injected,
+  templates, retries), `files` (S3-compatible object store; `storage` is
+  in-memory by design), `jobs` (scheduled and recurring work on top of `event`),
+  `i18n` (message catalogues and plural rules). Say which to build and they get
+  a lane and a key; `db` and `payments` are already T051.
 - **Registry signing.** The registry is a static JSON; the part worth designing
   is the signature and who holds the key.
 - **Retire the legacy `creadev-*` repos.** They are stale by your own account.

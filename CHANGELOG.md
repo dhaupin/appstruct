@@ -28,6 +28,11 @@ their own versions and tags; this one moves independently of all of them.
   connectors are the only layer that dials (transport injected), services hold
   state, `srv` assembles, `sidecar` runs code we did not write.
 - `schemas/everything.json` — the retired `@creadev.org/framework`, as data.
+- The sidecar speaks one protocol on two transports: `sidecar/stdio.js`
+  (default, streams injected, serial, drains before closing) and
+  `sidecar/http.js` (loopback only, ephemeral port, optional bearer token,
+  `GET /health`). JSON-RPC 2.0, newline-framed, 1 MiB ceiling, `-32603` without
+  a stack. `sidecar/client.js` spawns and reaps; the child dies with the host.
 - The root package is publishable: `bin/appstruct.js`, `schemas/`, docs. It ships
   the manager, never the components.
 
