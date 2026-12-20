@@ -1,6 +1,8 @@
 # @creadev.org/api
 
-> API - client wrapper
+> A thin client over `fetch`: one base URL, one timeout, four verbs.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/api/) · [npm](https://www.npmjs.com/package/@creadev.org/api) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/api)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/api)](https://www.npmjs.com/package/@creadev.org/api)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

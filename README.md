@@ -1,6 +1,45 @@
 # appstruct
 
-appstruct is a site built on the struct-family shell: a landing (React + prestruct), a docs rig (Jekyll + freestruct), and the CI lanes that keep both honest.
+[Creadev](https://creadev.org) · [appstruct.creadev.org](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct) · [npm](https://www.npmjs.com/package/appstruct) · [repo](https://github.com/dhaupin/appstruct)
+
+appstruct is two products that ship separately.
+
+**The components** are sixteen standalone packages under `@creadev.org/*`. Each
+is a-la-carte: `npm install @creadev.org/cache` and you have a cache, with no
+appstruct anywhere in the dependency tree. A component may depend on another
+component, and that is the whole of the coupling. They compose into schemas;
+they never compose into appstruct.
+
+**appstruct** is the manager: a CLI, a schema resolver, a pack format, a runtime
+server, and a sidecar for code it did not write. Installing it does not hand you
+sixteen components you did not ask for.
+
+The rule that keeps this honest: a component is a product, a schema is a
+decision, appstruct is the thing that reads decisions.
+
+| Component | What it is | Links |
+| --- | --- | --- |
+| [`@creadev.org/api`](https://www.npmjs.com/package/@creadev.org/api) | A thin client over `fetch`: one base URL, one timeout, four verbs. | [docs](https://docs.creadev.org/appstruct/api/) · [src](lib/api) |
+| [`@creadev.org/auth`](https://www.npmjs.com/package/@creadev.org/auth) | Sessions and tokens: issue, verify, expire. | [docs](https://docs.creadev.org/appstruct/auth/) · [src](lib/auth) |
+| [`@creadev.org/cache`](https://www.npmjs.com/package/@creadev.org/cache) | An LRU with TTL, sized, with hit/miss/eviction stats. | [docs](https://docs.creadev.org/appstruct/cache/) · [src](lib/cache) |
+| [`@creadev.org/config`](https://www.npmjs.com/package/@creadev.org/config) | Environment configuration, read once, with defaults. | [docs](https://docs.creadev.org/appstruct/config/) · [src](lib/config) |
+| [`@creadev.org/encrypt`](https://www.npmjs.com/package/@creadev.org/encrypt) | Hashing and symmetric ciphers behind one API. | [docs](https://docs.creadev.org/appstruct/encrypt/) · [src](lib/encrypt) |
+| [`@creadev.org/escrow`](https://www.npmjs.com/package/@creadev.org/escrow) | Budgets, holds, approvals and quota windows in front of an operation. | [docs](https://docs.creadev.org/appstruct/escrow/) · [src](lib/escrow) |
+| [`@creadev.org/event`](https://www.npmjs.com/package/@creadev.org/event) | An emitter, a queue and pub/sub. | [docs](https://docs.creadev.org/appstruct/event/) · [src](lib/event) |
+| [`@creadev.org/framework`](https://www.npmjs.com/package/@creadev.org/framework) | The whole family behind one import, one namespace per package. | [docs](https://docs.creadev.org/appstruct/framework/) · [src](lib/framework) |
+| [`@creadev.org/lock`](https://www.npmjs.com/package/@creadev.org/lock) | A per-agent mutex with expiring tokens. | [docs](https://docs.creadev.org/appstruct/lock/) · [src](lib/lock) |
+| [`@creadev.org/network`](https://www.npmjs.com/package/@creadev.org/network) | Fetch with a host allowlist, a circuit breaker and a response cache. | [docs](https://docs.creadev.org/appstruct/network/) · [src](lib/network) |
+| [`@creadev.org/qos`](https://www.npmjs.com/package/@creadev.org/qos) | Retry, timeout, bulkhead, throttler and circuit breaker. | [docs](https://docs.creadev.org/appstruct/qos/) · [src](lib/qos) |
+| [`@creadev.org/runtime`](https://www.npmjs.com/package/@creadev.org/runtime) | The init/think/act/state loop. | [docs](https://docs.creadev.org/appstruct/runtime/) · [src](lib/runtime) |
+| [`@creadev.org/sandbox`](https://www.npmjs.com/package/@creadev.org/sandbox) | Concurrency and quota gating around work. | [docs](https://docs.creadev.org/appstruct/sandbox/) · [src](lib/sandbox) |
+| [`@creadev.org/security`](https://www.npmjs.com/package/@creadev.org/security) | Sanitizers, firewall, rate limiting, CORS, CSP and validation. | [docs](https://docs.creadev.org/appstruct/security/) · [src](lib/security) |
+| [`@creadev.org/server`](https://www.npmjs.com/package/@creadev.org/server) | A router, a middleware set and a route table. | [docs](https://docs.creadev.org/appstruct/server/) · [src](lib/server) |
+| [`@creadev.org/storage`](https://www.npmjs.com/package/@creadev.org/storage) | Named in-memory stores scoped per island. | [docs](https://docs.creadev.org/appstruct/storage/) · [src](lib/storage) |
+
+The design is [labs/prd-appstruct.md](./labs/prd-appstruct.md) and the work is
+[labs/TASKS.md](./labs/TASKS.md). Every component carries its own PRD and task
+table under `lib/<name>/labs/`, and renders as a repo: `README.md`, `AGENTS.md`,
+`DEPLOY.md`, `CHANGELOG.md`.
 
 - Site: https://appstruct.creadev.org
 - Docs: https://docs.creadev.org/appstruct

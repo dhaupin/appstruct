@@ -1,6 +1,8 @@
 # @creadev.org/lock
 
-> Lock - mutex, sync primitives
+> A per-agent mutex with expiring tokens.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/lock/) · [npm](https://www.npmjs.com/package/@creadev.org/lock) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/lock)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/lock)](https://www.npmjs.com/package/@creadev.org/lock)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

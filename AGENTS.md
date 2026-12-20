@@ -27,12 +27,48 @@ This repo is the home of the Creadev runtime components. Each one is an
 - **Building** is per package and unchanged by the move:
   `npm run build --workspace lib/security` writes `dist/` (ESM) and `dist/cjs`.
 - **Releasing** is a tag per package, not a version bump for the tree:
-  `dashboard@1.4.0`. `v*` resolves to nothing here because the root is not a
+  `cache@0.3.1`. `v*` resolves to nothing here because the root is not a
   declared package.
+- **Each component renders as a repo.** `lib/<name>/` carries `README.md` with
+  crosslinks, `AGENTS.md`, `DEPLOY.md`, `CHANGELOG.md`, and `labs/prd-<name>.md`
+  + `labs/TASKS.md`. `python scripts/gen_component_docs.py` writes them from
+  `lib/<name>/src` and one data table; `--check` reports drift. Do not hand-edit
+  the generated ones — change the table.
+
+## Two products
+The components ship on their own; appstruct is the manager that assembles them.
+The design is `labs/prd-appstruct.md`. The rule: a component is a product, a
+schema is a decision, appstruct is the thing that reads decisions. No component
+may import appstruct, and appstruct must not re-export components.
+
+The extension layers follow the pipestruct law, and it is enforced rather than
+documented:
+
+    adapters/    translate only; no dial, no fs, no timers, no child_process
+    connectors/  the only layer that dials, with the transport injected
+    services/    the only layer that holds state across events
+    srv/         assembles services into a process; contains no domain logic
+    sidecar/     runs code we did not write, out of process, untrusted
+
+`lib/` is exempt on purpose: `network` dials and `server` serves because that is
+their job.
+
+## Tasks
+Work is tracked in `labs/TASKS.md` and, per component, in
+`lib/<name>/labs/TASKS.md`. Keys are `T<id>-<LANE>-<nonce>`, the lane is an area
+(`CORE`, `SITE`, `LIB`) or a component name (`CACHE`), and the nonce is minted
+at allocation:
+
+    python scripts/task_ids.py next --lane CORE      # mint; do not choose your own
+    python scripts/task_ids.py check                 # duplicates, lane clashes, orphan reports
+
+This is the mycelium/synmergia system. A component task goes in that component's
+table, not the root one.
 
 ## Layout
     site.config.js   the identity (name, url, repo, docs, nav, theme, robots, apps)
-    lib/<name>/      one @creadev.org component: src, tests, package.json, CHANGELOG.md
+    lib/<name>/      one @creadev.org component, rendered as a repo (see above)
+    labs/            prd-appstruct.md, TASKS.md, reports/
     web/             the landing (React + prestruct); `npm run build` prerenders to web/dist
     docs/            the Jekyll docs (the freestruct layer rides the deploy lane)
     packs/           the pack slot (one packstruct manifest per pack)
@@ -47,6 +83,10 @@ This repo is the home of the Creadev runtime components. Each one is an
     npm run build        prerender the landing
     npm run build:lib    build every declared package, in dependency order
     npm run release:check rehearse the tag: receipt, dist, and tarball contents
+    python scripts/gen_component_docs.py         render each component's docs
+    python scripts/gen_component_docs.py --check refuse drift
+    python scripts/task_ids.py next --lane X     mint a task key
+    python scripts/task_ids.py check             validate every key
     npm run docs         build the docs
     npm run update       move the shell to the installed coreforge
     npm run update:check report what an update would do (exit 1 when behind)

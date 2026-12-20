@@ -1,6 +1,8 @@
 # @creadev.org/security
 
-> Security utilities shared between weisync, migrare, Threadforge, and other projects.
+> Sanitizers, firewall, rate limiting, CORS, CSP and validation.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/security/) · [npm](https://www.npmjs.com/package/@creadev.org/security) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/security)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/security)](https://www.npmjs.com/package/@creadev.org/security)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
