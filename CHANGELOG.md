@@ -17,6 +17,13 @@ their own versions and tags; this one moves independently of all of them.
   tests, a component that imports a sibling's `src/`, a declared dependency that
   is never imported, and a README missing a crosslink.
 - `appstruct list` — every declared package with the tag it ships under.
+- `appstruct resolve` — a schema into namespaces, `--imports` for the line per
+  namespace. Backed by `services/resolver.js`, which is pure: it reads nothing,
+  so it obeys the layer law and its hostile cases are testable without a disk.
+  It refuses a missing `as`, a namespace bound twice, a component composed
+  twice, an `as` that cannot be bound, an unknown key, an uninstalled or
+  unbuilt component, and a `bind` naming a namespace the schema never declared.
+  `check` runs the structural half, so a broken schema fails CI.
 - The extension layers exist with their laws written down: adapters translate,
   connectors are the only layer that dials (transport injected), services hold
   state, `srv` assembles, `sidecar` runs code we did not write.
