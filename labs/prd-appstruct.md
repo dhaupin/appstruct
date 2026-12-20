@@ -201,6 +201,12 @@ Settled 2026-12-20.
    Note: `coreforge sync` does not re-render the publish lane. `coreforge
    publish declare` does, and `publish declare --check` is the drift check.
 
+4. **Version trajectory.** appstruct is `0.1.0` and the first manual npm publish
+   is `0.9.0` - the version at which the manager actually manages (resolver,
+   sidecar, CLI). Components are unaffected by that number and keep their own.
+   Nothing bumps appstruct until the resolver and the sidecar land; a version
+   that outruns the features is a claim, not a release.
+
 ## 11. Still open
 
 1. **Where the registry lives.** A static JSON on `appstruct.creadev.org` is

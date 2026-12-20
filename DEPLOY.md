@@ -35,6 +35,72 @@ trusted publishing (OIDC). There is no `NPM_TOKEN` and it must not come back.
 tarballs. Do not skip it because the tests passed; it checks the artifact, not
 the source.
 
+## npm: the one-time setup
+
+Two owners, one lane. The components are owned by the npm org; appstruct is owned
+by the account.
+
+| Package | npm owner | tag |
+|---|---|---|
+| `appstruct` | `dhaupin` (user) | `v0.9.0` |
+| `@creadev.org/*` (15) | `creadev.org` (org) | `@creadev.org/cache@0.3.1` |
+
+The org owns the *scope*; it has nothing to do with the trusted publisher. That
+field names the **GitHub** owner, which is `dhaupin` for every package here,
+because there is one repo.
+
+### Trusted publisher fields
+
+npmjs.com -> the package -> Settings -> Trusted Publisher -> GitHub Actions:
+
+| Field | Value |
+|---|---|
+| Organization or user | `dhaupin` |
+| Repository | `appstruct` |
+| Workflow filename | `publish.yml` |
+| Environment name | *(blank - the lane sets none)* |
+| Allowed actions | **npm publish** checked (stage publish is always on) |
+
+The allowed-actions checkbox is the one that bites: configs created after
+2026-09-03 default to `npm stage publish` only, and this lane runs
+`npm publish`. Register it without that box and every cut is refused.
+
+### Prerequisites, in order
+
+1. **The package must already exist.** npm will not attach a trusted publisher
+   to a name it has never seen, so the first publish of each package is manual.
+2. **2FA on the account**, and npm >= 11.15.0 for `npm trust`.
+3. `id-token: write` in the job - the lane already has it.
+4. npm does not validate the fields when you save them. A typo in the workflow
+   filename is discovered at publish time, not at save time.
+
+### First publish (manual, once per package)
+
+```bash
+npm run build:lib
+cd lib/qos && npm publish --access public    # publishConfig already says public
+cd ../.. && npm publish                      # appstruct, unscoped
+```
+
+`--access public` matters for the scoped ones: npm publishes a scoped package
+**private** by default. Every component already carries
+`"publishConfig": { "access": "public" }`, so the flag is belt and braces.
+
+### Then register, in bulk
+
+```bash
+for p in $(node bin/appstruct.js list | awk '$1 != "." {print $3}' | sed 's/@[^@]*$//'); do
+  npm trust github "$p" --file publish.yml --repo dhaupin/appstruct --allow-publish --yes
+  sleep 2
+done
+```
+
+The first call asks for 2FA and offers a five-minute skip window, which is what
+makes 15 packages in one sitting practical. One configuration per package via
+the CLI; the web UI allows up to ten.
+
+After that, no token exists anywhere: the tag is the permission.
+
 ## The first release
 
 1. `npm install` and `npm install --prefix web`; commit both lockfiles.
