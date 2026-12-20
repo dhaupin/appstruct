@@ -1,0 +1,48 @@
+{
+  "name": "@creadev.org/framework",
+  "version": "0.3.1",
+  "type": "module",
+  "description": "Init framework for distributed runtime components",
+  "keywords": [
+    "framework",
+    "runtime",
+    "ai",
+    "agent"
+  ],
+  "author": "dhaupin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dhaupin/appstruct.git",
+    "directory": "lib/framework"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "vitest": "^1.6.1"
+  },
+  "dependencies": {
+    "@creadev.org/security": "^0.3.1",
+    "@creadev.org/qos": "^0.3.1"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "homepage": "https://docs.creadev.org/appstruct/framework/"
+}

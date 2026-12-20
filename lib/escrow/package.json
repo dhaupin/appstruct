@@ -1,0 +1,47 @@
+{
+  "name": "@creadev.org/escrow",
+  "version": "0.3.1",
+  "type": "module",
+  "description": "Transactional escrow, usage handling, budget awareness, token transparency",
+  "keywords": [
+    "escrow",
+    "budget",
+    "quota",
+    "usage"
+  ],
+  "author": "dhaupin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dhaupin/appstruct.git",
+    "directory": "lib/escrow"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest --run"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "vitest": "^1.6.1"
+  },
+  "dependencies": {
+    "@creadev.org/qos": "^0.3.1"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "homepage": "https://docs.creadev.org/appstruct/escrow/"
+}

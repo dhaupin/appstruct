@@ -1,0 +1,35 @@
+{
+  "name": "appstruct",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "appstruct - a site built on the struct-family shell (landing + docs + CI)",
+  "scripts": {
+    "test": "npm run check && npm run test:units",
+    "check": "coreforge check",
+    "sync": "coreforge sync",
+    "sync:check": "coreforge sync --check",
+    "build": "coreforge build",
+    "build:web": "npm run build --prefix web",
+    "build:verify": "coreforge build --verify",
+    "docs": "cd docs && bundle exec jekyll build",
+    "lint:packs": "coreforge lint-packs",
+    "update": "coreforge update",
+    "update:check": "coreforge update --check",
+    "prepublishOnly": "npm test && npm run sync:check",
+    "doctor": "coreforge doctor",
+    "test:units": "vitest --run"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "devDependencies": {
+    "coreforge": "1.10.0",
+    "packstruct": "1.1.5",
+    "poststruct": "1.6.1",
+    "vitest": "^1.6.1"
+  },
+  "workspaces": [
+    "lib/*"
+  ]
+}

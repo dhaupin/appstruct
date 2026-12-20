@@ -1,0 +1,15 @@
+# Every surface this shell ships is compared by content: the stamp is a hash,
+# sync and the gates compare a render to a file, and a Windows checkout
+# (core.autocrlf, or any editor that defaults to CRLF) turned every one of those
+# comparisons into a false finding. Normalize on checkout instead.
+* text=auto eol=lf
+
+# Art is bytes, not text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.pdf binary
