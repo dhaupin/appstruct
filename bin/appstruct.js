@@ -10,6 +10,7 @@
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { join, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { formatProblems, resolveSchema } from '../services/resolver.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -166,20 +167,55 @@ function checkComponents(problems) {
   return names.length
 }
 
+// What the caller knows about each component: where it lives, what version it
+// claims, and whether it has been built. The resolver reads none of this
+// itself, which is what keeps `services/` free of `node:fs`.
+function available() {
+  const out = {}
+  const dir = join(ROOT, 'lib')
+  if (!isDir(dir)) return out
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const at = join(dir, entry.name)
+    if (!existsSync(join(at, 'package.json'))) continue
+    const pkg = readJson(join(at, 'package.json'))
+    out[pkg.name] = { dir: relative(ROOT, at), version: pkg.version, built: isDir(join(at, 'dist')) }
+  }
+  return out
+}
+
+// Structure only: `check` must pass on a fresh clone, before anything is built.
 function checkSchemas(problems) {
   const dir = join(ROOT, 'schemas')
   if (!isDir(dir)) return 0
   const files = readdirSync(dir).filter((f) => f.endsWith('.json'))
+  const installed = available()
   for (const file of files) {
-    const doc = readJson(join(dir, file))
-    const seen = new Map()
-    for (const c of doc.components || []) {
-      if (!c.as) problems.push(`schemas/${file}: ${c.use} has no "as" — namespaces are mandatory`)
-      if (seen.has(c.as)) problems.push(`schemas/${file}: "${c.as}" binds both ${seen.get(c.as)} and ${c.use}`)
-      seen.set(c.as, c.use)
-    }
+    const result = resolveSchema(readJson(join(dir, file)), { available: installed })
+    for (const p of result.problems) problems.push(`schemas/${file}: ${p.where}: ${p.problem} (fix: ${p.fix})`)
   }
   return files.length
+}
+
+function resolveVerb(target, { requireBuilt, imports }) {
+  const file = target ?? join(ROOT, 'schemas', 'everything.json')
+  if (!existsSync(file)) {
+    console.log(`appstruct resolve: no such schema: ${relative(ROOT, file)}`)
+    return 1
+  }
+  const result = resolveSchema(readJson(file), { available: available(), requireBuilt })
+  if (!result.ok) {
+    console.log(formatProblems(result.problems))
+    console.log(`\nappstruct resolve: FAIL (${result.problems.length} problem(s))`)
+    return 1
+  }
+  const width = Math.max(...result.graph.map((g) => g.as.length), 8)
+  for (const g of result.graph) {
+    console.log(`${g.as.padEnd(width)}  ${String(g.version ?? '-').padEnd(8)}  ${g.use}`)
+  }
+  console.log(`\nappstruct resolve: ${result.name} - ${result.graph.length} namespace(s), nothing fetched`)
+  if (imports) for (const g of result.graph) console.log(`  ${g.import}`)
+  return 0
 }
 
 function list() {
@@ -211,15 +247,24 @@ function check() {
   return 0
 }
 
-const [verb] = process.argv.slice(2)
+const [verb, ...args] = process.argv.slice(2)
+const positional = args.filter((a) => !a.startsWith('--'))
+
 if (verb === 'check') process.exit(check())
 else if (verb === 'list') process.exit(list())
-else {
+else if (verb === 'resolve') {
+  process.exit(
+    resolveVerb(positional[0], { requireBuilt: !args.includes('--allow-unbuilt'), imports: args.includes('--imports') }),
+  )
+} else {
   console.log(`appstruct — the manager
 
 Usage:
-  appstruct check   the layer law, the component contract, the schema bindings
-  appstruct list    every declared package, its version and its tag
+  appstruct check     the layer law, the component contract, the schema bindings
+  appstruct list      every declared package, its version and its tag
+  appstruct resolve   a schema into namespaces (default schemas/everything.json)
+                      --imports         print the import line per namespace
+                      --allow-unbuilt   resolve before 'npm run build:lib'
 
 Planned, each with its task in labs/TASKS.md:
   init, add, lock, run, pack, publish, doctor   (T002, T003, T004)

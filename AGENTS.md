@@ -84,7 +84,9 @@ table, not the root one.
     lib/<name>/      one @creadev.org component, rendered as a repo (see above)
     adapters/        translation only - no dial, no fs, no timers, no spawn
     connectors/      the only layer that dials, transport injected
-    services/        the only layer that holds state across events
+    services/        the only layer that holds state across events; `resolver.js`
+                     turns a schema into namespaces and reads nothing itself
+    test/            integration tests that need the disk (the layers cannot)
     srv/             assembles services into a process
     sidecar/         runs code we did not write, out of process (stdio default, HTTP opt-in)
     schemas/         composition as data; `everything.json` is the retired framework
@@ -109,6 +111,7 @@ table, not the root one.
     python scripts/task_ids.py check             validate every key
     node bin/appstruct.js check                  the layer law + the component contract
     node bin/appstruct.js list                   every declared package and its tag
+    node bin/appstruct.js resolve [schema]       a schema into namespaces (--imports, --allow-unbuilt)
     npx coreforge publish declare --check        the publish lane is not stale
     npm run docs         build the docs
     npm run update       move the shell to the installed coreforge

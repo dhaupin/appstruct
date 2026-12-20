@@ -53,6 +53,7 @@
   },
   "files": [
     "bin",
+    "services/resolver.js",
     "schemas",
     "README.md",
     "AGENTS.md",

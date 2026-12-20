@@ -95,9 +95,17 @@ Three rules the resolver enforces:
    `CircuitBreaker`); a schema that binds two components to one name is refused
    at resolve time, not at runtime.
 2. **Config is validated against the component's own types.** A typo in a key
-   is a resolve error.
+   is a resolve error. *Not wired:* the resolver carries config as data and
+   refuses a non-object; typed validation needs the component's declarations
+   (T050-CORE-Y23MM).
 3. **Version ranges are resolved once and locked.** `appstruct lock` writes the
-   graph; `appstruct run` uses the lock, never re-resolves.
+   graph; `appstruct run` uses the lock, never re-resolves. *Not wired:* T047.
+
+Rule 1 is implemented (`services/resolver.js`, `appstruct resolve`), and
+`appstruct check` runs it over every schema so a broken schema fails CI. The
+resolver is pure: it takes what the caller knows about each component, which is
+what keeps it inside the layer law and lets the hostile cases be tested without
+a filesystem.
 
 ## 6. Registry and third parties
 

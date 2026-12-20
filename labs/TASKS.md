@@ -61,12 +61,13 @@ becomes the manager, and the extension layers follow the pipestruct law. See
 
 | T043-CORE-82HG8 | sidecar transport: stdio | todo | JSON-RPC over stdio, one request per line, child dies with the parent. |
 | T044-CORE-2HFME | sidecar transport: loopback HTTP | todo | Opt-in. Same protocol; the host chooses when it needs to attach. |
-| T045-CORE-79CZB | schema resolver | todo | Load a schema, refuse a missing `as`, refuse a namespace bound twice, resolve components from local path, npm spec, git url or pack. |
+| T045-CORE-79CZB | schema resolver | done | `services/resolver.js` is pure and `appstruct resolve` is the verb. Refuses a missing `as`, a namespace bound twice, a component composed twice, a non-identifier or reserved `as`, an unknown key, an uninstalled component, an unbuilt one (when artifacts are demanded), and a `bind` naming an undeclared namespace. `check` runs the structural half, so CI refuses a broken schema. 18 tests. Fetching from npm specs, git urls and packs stays T047. |
+| T050-CORE-Y23MM | typed config and `bind` members | todo | Config is carried as data today. Validate it against the component's own declarations, and check that `bind` members exist, not only their namespace. Needs the artifact read, so it lands with `appstruct lock`. |
 | T046-CORE-AGBWN | trust tiers | todo | first-party in process, verified in process with a capability check, untrusted in the sidecar only. |
 | T047-CORE-SMYJC | `appstruct init` / `add` / `lock` | todo | The registry half of the CLI. `appstruct.json`, resolve once, lock the graph. |
 
 | T048-CORE-E7091 | first manual publish of the 15 components | todo | `npm publish --access public` per package after `build:lib`; a package must exist before npm will attach a trusted publisher. |
-| T049-CORE-0BJY6 | cut appstruct 0.9.0 | todo | The first manual npm publish of the manager itself. Gated on T017 (resolver) and T015/T016 (sidecar): the number should describe what ships. |
+| T049-CORE-0BJY6 | cut appstruct 0.9.0 | todo | The first manual npm publish of the manager itself. Gated on T045 (resolver) and T043/T044 (sidecar): the number should describe what ships. |
 
 ## Backlog
 
