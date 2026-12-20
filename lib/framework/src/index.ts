@@ -1,96 +1,29 @@
 /**
  * @creadev.org/framework
  *
- * Runtime framework - all-in-one creadev package.
- * Matches Vant lib/ load sequence for parity.
+ * The whole family behind one import. Every package is re-exported under its
+ * own namespace, because the flat form cannot exist: `get` is exported by
+ * storage, config, cache and api, and `release` by lock and escrow.
  *
- * Load order (matches vant.js):
- *   runtime → storage → config → cache → lock → encrypt
- *   → qos → network → sandbox → event → escrow
+ *   import { framework } from '@creadev.org/framework';
+ *   await framework.cache.createCache({ max: 100 });
  *
- * USAGE:
- *   import { Framework, init, think, act } from '@creadev.org/framework';
- *
- * ============================================================================
+ * Nothing here has logic of its own - a component that needs behaviour belongs
+ * in its own package, not in the umbrella.
  */
 
-export class Framework {
-  static VERSION = '0.3.1';
-
-  static getVersions() {
-    return {
-      framework: '0.3.1',
-      // Match vant.js load order
-      runtime: '^0.3.1',
-      storage: '^0.3.1',
-      config: '^0.3.1',
-      cache: '^0.3.1',
-      lock: '^0.3.1',
-      encrypt: '^0.3.1',
-      qos: '^0.3.1',
-      network: '^0.3.1',
-      sandbox: '^0.3.1',
-      event: '^0.3.1',
-      escrow: '^0.3.1',
-      // Plus our extras
-      api: '^0.3.1',
-      server: '^0.3.1',
-      auth: '^0.3.1',
-      security: '^0.3.1',
-    };
-  }
-
-  static async init() {
-    console.log('[Framework] Init v' + this.VERSION);
-    return this;
-  }
-}
-
-// ==================== MATCH VANT LOAD ORDER ====================
-
-// 1. RUNTIME (core - vant.js equivalent)
-export { Runtime, runtime, createRuntime, init, think, act, getState } from '@creadev.org/runtime';
-
-// 2. STORAGE (brain, memory, islands)
-export { Storage, Brain, createStorage, createBrain, get, set, list } from '@creadev.org/storage';
-
-// 3. CONFIG (environment config)
-export { Config, createConfig, get, set, getDefault } from '@creadev.org/config';
-
-// 4. CACHE (LRU, TTL)
-export { Cache, createCache, createLRU, get, set, has } from '@creadev.org/cache';
-
-// 5. LOCK (mutex)
-export { Lock, createLock, acquire, release } from '@creadev.org/lock';
-
-// 6. ENCRYPT (crypto)
-export { generateId, hash, encrypt, decrypt, createCipher } from '@creadev.org/encrypt';
-
-// 7. QOS (retry, timeout, breaker)
-export { withRetry, CircuitBreaker, withTimeout } from '@creadev.org/qos';
-
-// 8. NETWORK (fetch, sse)
-export { NetworkClient, createNetwork, fetch, sse } from '@creadev.org/network';
-
-// 9. SANDBOX (isolate)
-export { Sandbox, createSandbox, run, isolate } from '@creadev.org/sandbox';
-
-// 10. EVENT (emitter, pubsub, queue)
-export { EventEmitter, Queue, PubSub, createEvent, createQueue, createPubSub } from '@creadev.org/event';
-
-// 11. ESCROW (quotas)
-export { Escrow, createEscrow, checkQuota, reserve, release } from '@creadev.org/escrow';
-
-// ==================== PLUS AUTH (extra) ====================
-
-// AUTH (sessions)
-export { Auth, createAuth, createSession, validateSession, validateToken } from '@creadev.org/auth';
-
-// API (client wrapper)
-export { ApiClient, createApi, get, post, put, del } from '@creadev.org/api';
-
-// SERVER (HTTP)
-export { Server, createServer, Request, Response } from '@creadev.org/server';
-
-// SECURITY (rate limit, sanitize)
-export { RateLimiter, sanitizePath } from '@creadev.org/security';
+export * as api from '@creadev.org/api'
+export * as auth from '@creadev.org/auth'
+export * as cache from '@creadev.org/cache'
+export * as config from '@creadev.org/config'
+export * as encrypt from '@creadev.org/encrypt'
+export * as escrow from '@creadev.org/escrow'
+export * as event from '@creadev.org/event'
+export * as lock from '@creadev.org/lock'
+export * as network from '@creadev.org/network'
+export * as qos from '@creadev.org/qos'
+export * as runtime from '@creadev.org/runtime'
+export * as sandbox from '@creadev.org/sandbox'
+export * as security from '@creadev.org/security'
+export * as server from '@creadev.org/server'
+export * as storage from '@creadev.org/storage'
