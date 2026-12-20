@@ -14,24 +14,29 @@ npm install @creadev.org/network
 ## Usage
 
 ```typescript
-import { NetworkClient, createNetwork, fetch, sse } from '@creadev.org/network';
+import { setAllowedDomains, fetchJson } from '@creadev.org/network';
 
-const client = createNetwork();
-const data = await fetch('https://api.example.com/data');
-const stream = sse('https://api.example.com/stream');
+setAllowedDomains(['api.example.com']);
+const data = await fetchJson('https://api.example.com/users');
 ```
+
+An empty allowlist allows every host, so set it before making requests. A
+listed domain also matches its subdomains.
 
 ## API
 
-| Function | Description |
-|----------|-------------|
-| `createNetwork(options?)` | Create network client |
-| `fetch(url, options?)` | Fetch with retry |
-| `sse(url)` | Server-sent events |
+| Member | Description |
+|---|---|
+| `setAllowedDomains(domains)`, `getAllowedDomains()`, `isDomainAllowed(url)` | The exact-match allowlist |
+| `networkFetch(url, options?)` | The base request |
+| `fetchJson`, `fetchText`, `fetchWithRetry`, `fetchJsonWithRetry` | Wrappers over it |
+| `isOnline()`, `setOnline(bool)`, `checkOnline()` | Connectivity hint |
+| `measureLatency`, `getLatency`, `getLatencyStats` | Latency sampling |
+| `cacheGet`, `cacheSet`, `cacheClear`, `setCacheEnabled`, `isCacheEnabled` | Response cache |
+| `getStatus()`, `getCircuitStatus()`, `clear()` | Circuit and counters |
+| `sleep(ms)` | Delay |
+| `network`, `online` | Objects grouping the above |
 
 ## License
 
 MIT
-trigger
-# Mon May 11 15:11:14 UTC 2026
-# trigger

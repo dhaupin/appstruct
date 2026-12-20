@@ -14,25 +14,33 @@ npm install @creadev.org/escrow
 ## Usage
 
 ```typescript
-import { Escrow, createEscrow, checkQuota, reserve, release } from '@creadev.org/escrow';
+import { Escrow } from '@creadev.org/escrow';
 
-const escrow = createEscrow({ quota: 100 });
-const canProceed = await checkQuota('user-id');
-await reserve('user-id', 10);
-await release('user-id', 5);
+const escrow = new Escrow({ defaultBudget: 1000 });
+
+await escrow.execute(
+  { agentId: 'agent-1', operation: 'read', cost: 1 },
+  async () => doWork(),
+);
 ```
+
+`execute` refuses before running when the budget, the quota window, the
+approval list or the circuit says no.
 
 ## API
 
-| Function | Description |
-|----------|-------------|
-| `createEscrow(options?)` | Create escrow |
-| `checkQuota(id)` | Check quota |
-| `reserve(id, amount)` | Reserve quota |
-| `release(id, amount)` | Release quota |
+| Member | Description |
+|---|---|
+| `new Escrow(options?)` | Budgets, holds, approval list, quota window, circuit thresholds |
+| `getBudget(agentId)`, `setBudget(agentId, amount)` | Per-agent budget |
+| `canSpend(agentId, amount)`, `spend(agentId, amount)` | Budget accounting |
+| `hold(id, condition)`, `releaseHold(id)`, `isHeld(id)` | Holds |
+| `requestApproval(op, reason)`, `approve(id)`, `isApproved(id)` | Approvals |
+| `canUseQuota(key)`, `useQuota(key, amount?)` | Quota window |
+| `beforeExecute(ctx)` | `{ allowed, reason? }` |
+| `execute(ctx, fn)` | The checks, then `fn`; spends, and trips the circuit on failure |
+| `isOpen(service)`, `getStatus()` | Circuit and counters |
 
 ## License
 
 MIT
-trigger
-# Mon May 11 15:11:11 UTC 2026

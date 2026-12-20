@@ -14,25 +14,28 @@ npm install @creadev.org/cache
 ## Usage
 
 ```typescript
-import { Cache, createCache, createLRU } from '@creadev.org/cache';
+import { Cache, LRU, createCache } from '@creadev.org/cache';
 
-const cache = createCache({ maxSize: 100, ttl: 60000 });
-await cache.set('key', 'value');
-const value = await cache.get('key');
-const has = await cache.has('key');
+const cache = createCache<string>({ maxSize: 100, ttl: 60_000 });
+cache.set('key', 'value');
+cache.get('key');   // 'value'
+cache.stats();      // { size, hits, misses, evictions, hitRate }
 ```
+
+`LRU` extends `Cache` and is exported under its own name.
 
 ## API
 
-| Function | Description |
-|----------|-------------|
-| `createCache(options?)` | Create TTL cache |
-| `createLRU(maxSize)` | Create LRU cache |
-| `get(key)` | Get cached value |
-| `set(key, value)` | Set cached value |
+| Member | Description |
+|---|---|
+| `new Cache(options?)`, `createCache(options?)` | `{ maxSize = 1000, ttl = 3600000 }` |
+| `set(key, value, options?)` | Store, with an optional per-entry `ttl` |
+| `get(key)` | The value, or `undefined` when missing or expired |
+| `has(key)`, `delete(key)`, `clear()` | Presence and removal |
+| `clean()` | Drop expired entries, returns how many |
+| `stats()` | `{ size, hits, misses, evictions, hitRate }` |
+| `keys()`, `values()` | Snapshot of the live entries |
 
 ## License
 
 MIT
-trigger
-# Mon May 11 15:11:08 UTC 2026

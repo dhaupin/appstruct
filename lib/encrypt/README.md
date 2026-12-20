@@ -36,5 +36,3 @@ const decrypted = await decrypt(encrypted, key);
 ## License
 
 MIT
-trigger
-# Mon May 11 15:11:10 UTC 2026
