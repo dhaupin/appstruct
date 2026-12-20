@@ -54,6 +54,7 @@
   "files": [
     "bin",
     "services/resolver.js",
+    "sidecar",
     "schemas",
     "README.md",
     "AGENTS.md",

@@ -15,4 +15,44 @@ The sidecar is a process boundary, not a sandbox object in the same heap. That
 is the whole point: an untrusted component that can read `process.env` from
 inside our process is not contained at all.
 
+## The protocol
+
+JSON-RPC 2.0, one message per line, on both transports. Same methods, same
+errors, same framing - the transport is how you reach it, not what it is.
+
+| File | What |
+|---|---|
+| `protocol.js` | the wire: framing, validation, error codes. Pure - no stream, no socket |
+| `stdio.js` | `serveStdio({ input, output, handlers })` - streams are arguments, so a test needs no process |
+| `http.js` | `serveHttp({ handlers, token })` - loopback only, ephemeral port |
+| `client.js` | `stdioClient` (spawns) and `httpClient` (attaches) |
+
+```js
+import { serveStdio } from './sidecar/stdio.js'
+
+serveStdio({
+  input: process.stdin,
+  output: process.stdout,
+  handlers: { 'qos.retry': (params) => retry(params.fn, params.options) },
+})
+```
+
+| Behaviour | Rule |
+|---|---|
+| a request | `{ "jsonrpc": "2.0", "id": 1, "method": "x", "params": {} }` -> one response, same id |
+| a notification | no `id` -> no response. Over HTTP: `204` |
+| parse failure | `-32700`, and the conversation stays open |
+| unknown method | `-32601`. A `Map` lookup, so `__proto__` is a miss, not a walk |
+| a throwing handler | `-32603` with the message and **no stack** - a stack maps the host |
+| a frame | one JSON object per line, ceiling 1 MiB (`maxFrame`). A peer that never sends a newline is a memory leak |
+| HTTP surface | `POST /` carries JSON-RPC, `GET /health` answers. Everything else is `404` |
+| HTTP binding | loopback only; `serveHttp` **throws** for any other host. A public listener that runs third-party code is a remote execution service, not a sidecar |
+| HTTP auth | optional bearer token, compared with `timingSafeEqual`. Loopback is not a trust boundary on a shared machine |
+| ordering | serial. One pipe carries one conversation, and an out-of-order answer is indistinguishable from a wrong one |
+| lifecycle | `stdioClient` kills the child on host exit, and `close()` reaps it |
+
+What it does **not** do yet: no method allowlist beyond what `handlers` holds, no
+per-method capability check, no resource limits inside the child. Those are T046
+(trust tiers), and they are the difference between a boundary and a sandbox.
+
 See [prd-appstruct.md §6](../labs/prd-appstruct.md).

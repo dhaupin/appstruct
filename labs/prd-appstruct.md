@@ -109,6 +109,14 @@ a filesystem.
 
 ## 6. Registry and third parties
 
+*Sidecar, implemented (T043/T044):* one JSON-RPC 2.0 protocol, newline-framed,
+on stdio (default) and loopback HTTP (opt-in, bearer token, `GET /health`). The
+protocol is pure and the streams are arguments, so the wire is tested without a
+process - except the one test that spawns a real child, which is the only way to
+prove the lifecycle. `-32603` carries the message and never the stack: a stack
+trace is a map of the host. What is still missing is T046: a method allowlist
+and per-method capability checks inside the child.
+
 `appstruct.json` at a project root is the whole registry:
 
 ```json
