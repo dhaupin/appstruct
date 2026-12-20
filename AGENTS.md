@@ -20,7 +20,12 @@ This repo is the home of the Creadev runtime components. Each one is an
   `files` list. `check-changelog` grades the file the lane's notes job reads.
 - **One runner, one lock.** `npm test` at the root runs the gates then every
   package's vitest suite (`vitest.config.ts` collects `lib/*/src/**/*.test.ts`);
-  there is one lockfile and no per-package CI.
+  there is one lockfile and no per-package CI. Components import each other by
+  published name (`@creadev.org/qos/retry`), and those exports point at `dist/`,
+  so the config aliases every `@creadev.org/<name>` to `lib/<name>/src`. Tests
+  run against source; publishing still builds each package with its own `tsc`.
+- **Building** is per package and unchanged by the move:
+  `npm run build --workspace lib/security` writes `dist/` (ESM) and `dist/cjs`.
 - **Releasing** is a tag per package, not a version bump for the tree:
   `dashboard@1.4.0`. `v*` resolves to nothing here because the root is not a
   declared package.
