@@ -63,6 +63,22 @@ const site = {
       {
         "dir": "lib/storage",
         "docker": false
+      },
+      {
+        "dir": "lib/security",
+        "docker": false
+      },
+      {
+        "dir": "lib/qos",
+        "docker": false
+      },
+      {
+        "dir": "lib/framework",
+        "docker": false
+      },
+      {
+        "dir": "lib/runtime",
+        "docker": false
       }
     ]
   },

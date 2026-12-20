@@ -45,6 +45,8 @@ This repo is the home of the Creadev runtime components. Each one is an
     npm run sync         regenerate the derived surfaces
     npm run sync:check   refuse drift
     npm run build        prerender the landing
+    npm run build:lib    build every declared package, in dependency order
+    npm run release:check rehearse the tag: receipt, dist, and tarball contents
     npm run docs         build the docs
     npm run update       move the shell to the installed coreforge
     npm run update:check report what an update would do (exit 1 when behind)

@@ -36,8 +36,21 @@
     "vitest": "^1.6.1"
   },
   "dependencies": {
+    "@creadev.org/api": "^0.3.1",
+    "@creadev.org/auth": "^0.3.1",
+    "@creadev.org/cache": "^0.3.1",
+    "@creadev.org/config": "^0.3.1",
+    "@creadev.org/encrypt": "^0.3.1",
+    "@creadev.org/escrow": "^0.3.1",
+    "@creadev.org/event": "^0.3.1",
+    "@creadev.org/lock": "^0.3.1",
+    "@creadev.org/network": "^0.3.1",
+    "@creadev.org/qos": "^0.3.1",
+    "@creadev.org/runtime": "^0.3.1",
+    "@creadev.org/sandbox": "^0.3.1",
     "@creadev.org/security": "^0.3.1",
-    "@creadev.org/qos": "^0.3.1"
+    "@creadev.org/server": "^0.3.1",
+    "@creadev.org/storage": "^0.3.1"
   },
   "files": [
     "dist",

@@ -1,7 +1,7 @@
 /**
  * @creadev.org/runtime
  *
- * Consumer runtime - uses framework + sandbox.
+ * Consumer runtime - the init/think/act loop over a sandbox.
  *
  * EXAMPLES:
  * ```typescript
@@ -14,7 +14,6 @@
  * ============================================================================
  */
 
-import { Framework } from '@creadev.org/framework';
 import { Sandbox } from '@creadev.org/sandbox';
 
 // ============================================================================
@@ -25,7 +24,6 @@ interface RuntimeState {
   initialized: boolean;
   startTime: number;
   opsCount: number;
-  framework: Framework;
   sandbox: Sandbox;
 }
 
@@ -50,7 +48,6 @@ export async function init(options?: {
     initialized: false,
     startTime: Date.now(),
     opsCount: 0,
-    framework: new Framework(),
     sandbox: new Sandbox({
       maxConcurrent: options?.maxConcurrent ?? 3,
       agentId: options?.agentId ?? 'default',
