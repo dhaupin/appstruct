@@ -1,0 +1,188 @@
+# PRD — appstruct
+
+Status: draft · 2026-12-20 · lane `CORE`
+Companions: [TASKS.md](./TASKS.md) · [prd-repo.md](./prd-repo.md) · `docs/` (site)
+
+## 1. The shape of the thing
+
+Two products, one repo.
+
+**The components** are sixteen npm packages under `@creadev.org/*`. Each is a
+la-carte: `npm install @creadev.org/cache` and you have a cache, with no
+appstruct anywhere in the dependency tree. A component may depend on another
+component — `sandbox` needs `qos`, `escrow` needs `qos`, `framework` needs all
+fifteen — and that is the whole of the coupling. Components compose into
+schemas; they never compose into appstruct.
+
+**appstruct** is the top-level npm package that assembles and manages them, and
+anything else a project wants to register. It owns the CLI, the schema
+resolver, the pack format, the runtime server and the sidecar. It is a manager,
+not a meta-package: installing `appstruct` must not hand you sixteen components
+you did not ask for, and no component may ever import it.
+
+The rule that keeps this honest: **a component is a product, a schema is a
+decision, appstruct is the thing that reads decisions.**
+
+## 2. Three rings
+
+| Ring | Lives in | What it is | Depends on |
+|---|---|---|---|
+| 1. Components | `lib/<name>/` | Standalone packages, published individually | Other components only |
+| 2. Composition | `schemas/`, `packs/` | Declarations of which components, in what order, with what config | Components |
+| 3. Extension | `adapters/`, `connectors/`, `services/`, `srv/`, `sidecar/` | How appstruct talks to the world and hosts code it did not write | appstruct |
+
+Ring 1 must be useful with ring 2 and 3 deleted. That is the test: `git rm -r
+schemas adapters connectors services srv sidecar && npm install
+@creadev.org/cache` still works, because npm never sees this repo.
+
+## 3. The layer law
+
+Borrowed from `pipestruct`, where a gate already enforces it. The law is about
+*who is allowed to touch the world*:
+
+| Layer | May | May not | Why |
+|---|---|---|---|
+| `adapters/` | Translate one shape into another, pure | Dial, read a file, schedule, import `node:net`/`node:fs`/`node:timers`/`node:child_process` | Translation is testable without a network; the moment it dials it stops being a translation |
+| `connectors/` | Shape a request and hand it to an injected transport — the only layer that dials | Open a socket itself, read a credential off disk, keep one between calls, schedule | One place to audit egress, one place to inject a fake |
+| `services/` | Hold state across events | Dial directly (call a connector), translate (call an adapter) | State belongs here precisely because the other two layers refuse it |
+| `srv/` | Assemble services into a running process | Contain business logic that belongs in a component | The server is wiring |
+| `sidecar/` | Run code appstruct did not write, out of process | Be trusted by default | Third-party code is not first-party code |
+| `lib/` | Anything — it is the product | Import appstruct, import a sibling's internals | `network` dials and `server` serves on purpose; the law applies to *our* extension layers, not to the components' own job |
+
+The law is enforced, not documented: `appstruct check` fails a tree whose
+adapters import `node:fs`, or whose connectors schedule. A rule that only lives
+in a README is a suggestion.
+
+## 4. The component contract
+
+A package qualifies as a component when all of this is true. `appstruct check
+--components` verifies it, and the per-package gates already cover most of it.
+
+| Requirement | Why |
+|---|---|
+| `@creadev.org/<name>`, published individually | a-la-carte is the product |
+| ESM with types; CJS where it already exists | `require()` still happens |
+| Tarball carries `dist/` and docs, never `src/` or tests | the last publish shipped compiled tests; `release:check` refuses it now |
+| A dated `CHANGELOG` receipt matching the version | the release lane reads it |
+| Tests that can fail | `sandbox` shipped `expect(true).toBe(true)` for months |
+| `README.md` with crosslinks, `AGENTS.md`, `DEPLOY.md`, `labs/prd-<name>.md`, `labs/TASKS.md` | a component renders as its own repo |
+| Declared `@creadev.org/*` dependencies at the range it was tested against | `framework` listed two of fifteen |
+| No import of `appstruct` | the dependency arrow only ever points up |
+| No reading of a sibling's `src/` | the published surface is the contract |
+
+## 5. Composition: schemas
+
+A schema is data, not code. It names components, binds them to roles, and
+carries config. It resolves to a graph, never to a `require` of appstruct.
+
+```json
+{
+  "$schema": "https://appstruct.creadev.org/schemas/schema-1.json",
+  "name": "edge-api",
+  "components": [
+    { "use": "@creadev.org/server",   "as": "http" },
+    { "use": "@creadev.org/security", "as": "guard", "config": { "cors": { "origins": ["https://creadev.org"] } } },
+    { "use": "@creadev.org/network",  "as": "egress", "config": { "allow": ["api.creadev.org"] } }
+  ],
+  "bind": [{ "http.rateLimit": "guard.createWaf" }]
+}
+```
+
+Three rules the resolver enforces:
+
+1. **Namespaces are explicit.** `as` is mandatory. The family already collides
+   on five names (`get`, `getStatus`, `withRetry`, `withTimeout`,
+   `CircuitBreaker`); a schema that binds two components to one name is refused
+   at resolve time, not at runtime.
+2. **Config is validated against the component's own types.** A typo in a key
+   is a resolve error.
+3. **Version ranges are resolved once and locked.** `appstruct lock` writes the
+   graph; `appstruct run` uses the lock, never re-resolves.
+
+## 6. Registry and third parties
+
+`appstruct.json` at a project root is the whole registry:
+
+```json
+{
+  "components": ["@creadev.org/cache@^0.3.1", "./vendor/acme-audit", "git+https://github.com/acme/audit#v1"],
+  "registries": ["https://registry.npmjs.org", "https://appstruct.creadev.org/registry.json"],
+  "trust": { "untrusted": ["*"] }
+}
+```
+
+Resolution order: local path, then npm spec, then pack, then a registry entry.
+Every source produces the same shape — a directory with a `package.json` and a
+`dist/` — so the resolver does not care where a component came from.
+
+**Trust tiers**, because "someone else's lib" is the point of this section:
+
+| Tier | How it earns it | How it runs |
+|---|---|---|
+| first-party | published from this repo | in process |
+| verified | in a registry we sign, with a receipt | in process, with a capability check |
+| untrusted | everything else | **sidecar only** |
+
+An untrusted component never gets a socket, a file handle or a clock without
+asking. That is what `sidecar/` is for, and it is why the sidecar is a process
+boundary rather than a sandbox object in the same heap.
+
+## 7. CLI surface
+
+| Command | Does |
+|---|---|
+| `appstruct init` | Write `appstruct.json` and a first schema |
+| `appstruct add <spec>` | Resolve, verify the component contract, record it |
+| `appstruct list` | Components in the project, with tier and version |
+| `appstruct check` | The layer law, the component contract, the docs set |
+| `appstruct lock` / `run` | Freeze the graph / start the assembled server |
+| `appstruct pack` / `publish` | Build a distributable pack |
+| `appstruct doctor` | Environment, versions, drift, the release lane |
+
+`appstruct check` is the gate. Everything else is convenience.
+
+## 8. Each component renders as its own repo
+
+`lib/<name>/` is a repo root that happens to live in a monorepo. It carries
+what a repo carries:
+
+```
+lib/<name>/
+  README.md      crosslinks: creadev.org, appstruct.creadev.org, docs site, npm
+  AGENTS.md      how to work in this package
+  DEPLOY.md      how this package ships
+  CHANGELOG.md   the receipt the lane reads
+  SECURITY.md    where components that guard things say so
+  labs/
+    prd-<name>.md  what it is for, what it refuses to do
+    TASKS.md       its own task table, lane = the package name
+  src/, docs/, dist/, package.json, tsconfig.json
+```
+
+`appstruct check --components` refuses a package missing any of them. The same
+generator that writes the root docs writes these, so a new component arrives
+with a repo, not a directory.
+
+## 9. Non-goals
+
+- **appstruct will not re-export components.** That was `framework`'s job and
+  it could not compile; appstruct assembles, it does not flatten.
+- **No component may depend on appstruct.** If one needs assembly, it is a
+  schema, not a component.
+- **No vendored forks.** A fix goes upstream or into an adapter.
+- **The site is not the product.** `web/` and `docs/` present the components;
+  deleting them changes nothing about what npm installs.
+
+## 10. Open questions
+
+1. **Does `framework` survive?** It is a namespace umbrella that duplicates
+   what a schema does. Options: retire it, or keep it as the zero-config entry
+   and let schemas cover the rest. Its 0.3.1 is unpublished, so this is free to
+   decide.
+2. **Sidecar protocol.** stdio JSON-RPC (no port, dies with the parent) versus
+   a local HTTP server (easier to observe, needs a port). Leaning stdio.
+3. **Where the registry lives.** A static JSON on `appstruct.creadev.org` is
+   enough to start and has no runtime; signing is the part that matters.
+4. **Publish waves.** `qos` and `security` are 0.3.4, `escrow` is 0.3.2, the
+   rest 0.3.1. One wave at a common version, or each on its own clock? The
+   lanes support both; the docs are easier with one.

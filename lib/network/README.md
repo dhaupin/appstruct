@@ -1,6 +1,8 @@
 # @creadev.org/network
 
-> Network - HTTP, SSE, fetch
+> Fetch with a host allowlist, a circuit breaker and a response cache.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/network/) · [npm](https://www.npmjs.com/package/@creadev.org/network) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/network)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/network)](https://www.npmjs.com/package/@creadev.org/network)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

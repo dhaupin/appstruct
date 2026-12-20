@@ -1,0 +1,365 @@
+#!/usr/bin/env python3
+"""Render each component as a repo: README crosslinks, AGENTS.md, DEPLOY.md,
+labs/prd-<name>.md and labs/TASKS.md.
+
+Content only the author knows (purpose, what it refuses, open work) lives in
+DATA. Everything else — surface, dependencies, version, test count — is read
+from the package, so the docs cannot drift from the code.
+
+    python scripts/gen_component_docs.py            # write
+    python scripts/gen_component_docs.py --check    # exit 1 on drift
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import task_ids  # noqa: E402
+
+SITE = "https://creadev.org"
+PROJECT = "https://appstruct.creadev.org"
+DOCS = "https://docs.creadev.org/appstruct"
+REPO = "https://github.com/dhaupin/appstruct"
+
+DATA = {
+    "api": dict(
+        purpose="A thin client over `fetch`: one base URL, one timeout, four verbs. It exists so a caller does not hand-roll request options in every module.",
+        refuses=["Retries and backoff — that is `qos`.", "A host allowlist — that is `network`.", "Routing or serving — that is `server`."],
+        tasks=[("cover the error paths", "Non-2xx, network failure, timeout. Six assertions over nine exports is thin."),
+               ("decide whether it should call `network` instead of `fetch`", "It bypasses the allowlist today, so `api` and `network` disagree about which hosts are reachable.")],
+    ),
+    "auth": dict(
+        purpose="Sessions and tokens: issue, verify, expire. Small enough to read in one sitting, which is the point for anything holding a credential.",
+        refuses=["Password storage or hashing policy — that is `encrypt`.", "A user database.", "Transport security — that is the caller's TLS."],
+        tasks=[("test expiry and token validation", "Two assertions today; the expiry path is untested."),
+               ("document the token format", "Nothing states whether a token is opaque or self-describing, which decides whether it can be verified without state.")],
+    ),
+    "cache": dict(
+        purpose="An LRU with TTL, sized, with hit/miss/eviction stats. The one thing every service needs and nobody wants to write twice.",
+        refuses=["Persistence — a restart loses everything, by design.", "Cross-process sharing — that is `storage` or a real cache server.", "Eviction policies beyond LRU."],
+        tasks=[("test TTL expiry, eviction order and stats", "One assertion today. `LRU` extends `Cache`; nothing proves it evicts by access rather than insertion."),
+               ("decide what `LRU` adds over `Cache`", "If it is only the name, say so; if it changes eviction, test it.")],
+    ),
+    "config": dict(
+        purpose="Reads configuration from the environment once, with defaults and coercion, so no module parses `process.env` itself.",
+        refuses=["A config file format of its own — the environment is the source.", "Secret storage.", "Live reload."],
+        tasks=[("test precedence and coercion", "Two assertions. Defaults versus env, numbers versus strings."),
+               ("document the precedence order", "It is implied by the code and stated nowhere.")],
+    ),
+    "encrypt": dict(
+        purpose="Hashing and symmetric ciphers behind one API, so callers do not choose a primitive per call site.",
+        refuses=["Key management — keys are passed in, never stored.", "Asymmetric identity or certificates.", "Custom constructions."],
+        tasks=[("test round-trip and hash vectors", "Two assertions over ten exports."),
+               ("state which primitives back it", "WebCrypto and `node:crypto` differ; the README should say which is used and what happens where it is missing.")],
+    ),
+    "escrow": dict(
+        purpose="Budgets, holds, approvals and quota windows in front of an operation, plus a circuit breaker per service. `execute` refuses before it runs.",
+        refuses=["Billing or real money.", "Persisting a budget across restarts.", "Deciding who may approve — it records the approval, it does not authorise it."],
+        tasks=[("test the budget, hold and quota paths", "Three assertions; `execute` is the interesting one and is barely covered."),
+               ("decide what `execute` does when the operation fails", "It trips the circuit through a floating promise; whether that is enough is untested.")],
+    ),
+    "event": dict(
+        purpose="An emitter, a queue and pub/sub in one place, so components can talk without importing each other.",
+        refuses=["Persistence — the queue is in memory.", "Delivery guarantees across processes.", "Replacing a message broker."],
+        tasks=[("test queue ordering and fan-out", "Two assertions; ordering and multiple subscribers are the contract.")],
+    ),
+    "framework": dict(
+        purpose="The whole family behind one import, one namespace per package. It carries no logic: behaviour belongs to the component that owns it.",
+        refuses=["Flattening the family into one namespace — five names collide and the flat surface could not compile.", "Holding state.", "Being a dependency of any component."],
+        tasks=[("decide whether this package survives", "A schema does what this does, with config. See T008-CORE in the root table."),
+               ("document the collision set", "`get`, `getStatus`, `withRetry`, `withTimeout`, `CircuitBreaker` — the reason namespacing exists.")],
+    ),
+    "lock": dict(
+        purpose="A per-agent mutex with expiring tokens and a per-agent acquire rate limit, for the case where two agents must not do the same thing at once.",
+        refuses=["Distributed locking — it is per process.", "Fairness or queueing: a refused acquire is refused, not parked.", "Persistence."],
+        tasks=[("test expiry, rate limit and token mismatch", "One assertion today. These three are the whole safety story."),
+               ("document that it is not distributed", "The name invites the wrong assumption.")],
+    ),
+    "network": dict(
+        purpose="Fetch with a host allowlist, a circuit breaker, a response cache and latency sampling. The egress edge.",
+        refuses=["A browser shim — it uses the platform `fetch`.", "Retry policy of its own — `fetchWithRetry` wraps `qos`.", "Being optional: an empty allowlist allows every host, so callers must set one."],
+        tasks=[("test the allowlist", "Two assertions over thirty-five exports. The allowlist is a security boundary and is untested."),
+               ("decide whether an empty allowlist should allow or refuse", "It allows every host today. Fail-open is a choice; it should be a stated one.")],
+    ),
+    "qos": dict(
+        purpose="Retry, timeout, bulkhead, throttler and circuit breaker. The primitives the other components build on.",
+        refuses=["Knowing anything about HTTP or a domain.", "Global state — every helper is per instance.", "Silent retries: a retry is observable."],
+        tasks=[("document bulkhead and throttler semantics", "The tests are good; the docs do not say what the limits count.")],
+    ),
+    "runtime": dict(
+        purpose="The init/think/act/state loop: a component that can be told what to do, with a status surface and a refusal to act before init.",
+        refuses=["Calling a model — `think` is a seam, not a provider.", "Owning a sandbox: it takes one.", "Persisting state."],
+        tasks=[("decide what `think` is for", "It returns a value shaped like a decision but calls nothing. Either it becomes a seam with a documented contract or it goes."),
+               ("test the state transitions", "Four assertions; the init-then-act path is covered, the failure paths are not.")],
+    ),
+    "sandbox": dict(
+        purpose="Concurrency and quota gating around work: at most N in flight, so many reads and writes per window, counted separately.",
+        refuses=["Process isolation — it gates, it does not contain. Untrusted code belongs in a sidecar.", "Real quotas across restarts.", "Enforcing a lock: `requireLock` is accepted and ignored."],
+        tasks=[("enforce or remove `requireLock`", "It is stored and never read. A documented option that does nothing is worse than no option."),
+               ("decide whether a failed operation spends quota", "It does today, because the counter increments before the call.")],
+    ),
+    "security": dict(
+        purpose="The guards: path and URL sanitizers, a request firewall, rate limiting, CORS allowlists, CSP, and validation for the shapes the family passes around.",
+        refuses=["Being optional at the edge: a sanitizer that returns `null` must be handled.", "Trusting proxy headers without a trusted proxy.", "Weakening a check to make a caller pass — fix the caller."],
+        tasks=[("keep a hostile-input test per sanitizer", "Every new sanitizer ships with a bypass attempt, not a happy path.")],
+    ),
+    "server": dict(
+        purpose="A router, a middleware set and a route table. Today it is the routing half only: `listen()` logs an address and opens no port.",
+        refuses=["Being a framework — no templating, no ORM, no opinions about handlers.", "Opening a socket until the transport lands.", "TLS termination."],
+        tasks=[("give `listen()` a transport or rename the package", "`createServer` returns a route table; nothing serves. Either Node's `http` behind the same surface, or the docs stop saying server."),
+               ("test router matching", "Two assertions; path parameters and method matching are the contract.")],
+    ),
+    "storage": dict(
+        purpose="Named stores with brain/memory/islands semantics: get, set, list, scoped per island, in memory.",
+        refuses=["Persistence to disk — that is a database.", "Concurrency control beyond a map.", "Schema migration."],
+        tasks=[("test get/set/list and scoping", "One assertion. Island scoping is the only interesting part and is untested.")],
+    ),
+}
+
+
+def exports_of(name: str) -> list[str]:
+    src = (ROOT / "lib" / name / "src" / "index.ts").read_text()
+    names = set(re.findall(r"^export (?:async )?(?:function|const|class|interface|type|enum) ([A-Za-z_$][\w$]*)", src, re.M))
+    for m in re.finditer(r"^export \{([^}]*)\}", src, re.M):
+        for part in m.group(1).split(","):
+            if part.strip():
+                names.add(part.split(" as ")[-1].strip())
+    return sorted(names)
+
+
+def facts(name: str) -> dict:
+    pkg = json.loads((ROOT / "lib" / name / "package.json").read_text())
+    tests = sum(len(re.findall(r"\bit\(", f.read_text())) for f in (ROOT / "lib" / name).glob("src/*.test.ts"))
+    return dict(version=pkg["version"], deps=pkg.get("dependencies") or {}, tests=tests, exports=exports_of(name))
+
+
+def readme(name: str, d: dict) -> str:
+    path = ROOT / "lib" / name / "README.md"
+    text = path.read_text()
+    link = (
+        f"[Creadev]({SITE}) · [appstruct]({PROJECT}) · [docs]({DOCS}/{name}/) · "
+        f"[npm](https://www.npmjs.com/package/@creadev.org/{name}) · "
+        f"[source]({REPO}/tree/main/lib/{name})"
+    )
+    if link in text:
+        return text
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith("> "):
+            lines.insert(i + 1, "")
+            lines.insert(i + 2, link)
+            break
+    return "\n".join(lines) + "\n"
+
+
+def agents(name: str, d: dict, f: dict) -> str:
+    deps = ", ".join(f"`{k}`" for k in f["deps"]) or "none"
+    return f"""# AGENTS.md — @creadev.org/{name}
+
+> Canonical guide for agents working in this package. Part of
+> [appstruct]({PROJECT}); the root [AGENTS.md](../../AGENTS.md) still applies.
+
+## TL;DR
+
+1. This is a standalone npm package. It must work with appstruct absent, and it
+   must never import appstruct. The dependency arrow points up, never down.
+2. Build and test from the repo root: `npm run build:lib` builds every declared
+   package in dependency order, `npx vitest run lib/{name}` runs this one.
+3. A sibling `@creadev.org/*` is imported through its published entry point,
+   never through its `src/`. Sibling dependencies here: {deps}.
+4. Public surface is `src/index.ts` only. Adding an export is additive; changing
+   a return type is a release note item.
+5. Every new behaviour gets a test that can fail. `sandbox` shipped
+   `expect(true).toBe(true)` for months and nobody noticed.
+
+## Layout
+
+```
+src/index.ts         the whole package
+src/index.test.ts    vitest, collected from the repo root
+dist/                build output (never edited, never committed)
+labs/prd-{name}.md   what this is for and what it refuses to do
+labs/TASKS.md        this component's task table
+DEPLOY.md            how it ships
+```
+
+## Conventions
+
+- {f['tests']} test(s) today. A thin suite is a known gap, listed in
+  `labs/TASKS.md` — add to it rather than working around it.
+- Errors are thrown, not returned, unless the surface already returns a result
+  object. Do not mix the two in one function.
+- No `self`, `window` or `document`: this runs in Node. `globalThis` is the
+  portable spelling, and `escrow` learned that the hard way.
+
+## Docs
+
+`README.md` (users) · `labs/prd-{name}.md` (why) · `labs/TASKS.md` (what is
+next) · `DEPLOY.md` (how it ships). Keep all four true in the same change.
+"""
+
+
+def deploy(name: str, d: dict, f: dict) -> str:
+    return f"""# DEPLOY — @creadev.org/{name}
+
+Ships on its own. The monorepo is where it is developed, not how it is
+delivered: `npm install @creadev.org/{name}` pulls this package and its declared
+siblings, nothing else.
+
+## How it ships
+
+1. A version bump with a dated receipt in `CHANGELOG.md` (`## [{f['version']}] - YYYY-MM-DD`).
+2. A tag `{name}@<version>`, or the wave tag when the components ship together.
+3. `.github/workflows/publish.yml` builds every declared package in dependency
+   order, then publishes with npm trusted publishing (OIDC). There is no
+   `NPM_TOKEN` and it must not come back.
+4. The workflow publishes from the tag's tree. A dirty working copy ships
+   nothing.
+
+## Before a tag
+
+```bash
+npm run release:check        # receipt matches version, dist exists, tarball clean
+npm run test:units           # the whole suite, not just this package
+npx vitest run lib/{name}    # this package's tests
+```
+
+`release:check` is the gate that matters: it refuses a tarball carrying `src/`
+or a test file, and refuses a version whose receipt does not exist.
+
+## Verify after
+
+```bash
+npm view @creadev.org/{name}@<version> version
+npm pack @creadev.org/{name}@<version> --dry-run
+```
+
+## Current state
+
+Blocked on coreforge 1.10.0 for the repo lockfile and CI install — not on this
+package. Publishing itself is unblocked: the 0.x lane is manual until OIDC
+publishing lands in `dhaupin/coreforge`.
+"""
+
+
+def prd(name: str, d: dict, f: dict) -> str:
+    exports = ", ".join(f"`{e}`" for e in f["exports"]) or "(namespaced re-exports)"
+    deps = "\n".join(f"- `{k}`" for k in f["deps"]) or "- none"
+    refuses = "\n".join(f"- {r}" for r in d["refuses"])
+    work = "\n".join(f"- **{t}** — {n}" for t, n in d["tasks"])
+    return f"""# PRD — @creadev.org/{name}
+
+Status: {f['version']} · 2026-12-20 · lane `{name.upper()}`
+Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [TASKS.md](./TASKS.md)
+
+## What it is for
+
+{d['purpose']}
+
+It is a-la-carte: a project can install it without appstruct and without any
+other component. It is not a meta-package and it does not know the others exist
+beyond what it declares.
+
+## Surface
+
+{exports}
+
+{f['tests']} test(s).
+
+## Depends on
+
+{deps}
+
+## What it refuses to do
+
+{refuses}
+
+## Open work
+
+{work}
+
+## Contract
+
+The component contract in [prd-appstruct.md §4](../../labs/prd-appstruct.md)
+applies: standalone, declared siblings, clean tarball, dated receipt, tests that
+can fail, and a repo's worth of docs. No import of appstruct, ever.
+"""
+
+
+def tasks(name: str, d: dict, f: dict) -> str:
+    lane = name.upper()
+    keys = task_ids.next_keys(lane, len(d["tasks"]), include_github=False)
+    rows = "\n".join(f"| {k} | {t} | todo | {n} |" for k, (t, n) in zip(keys, d["tasks"]))
+    return f"""# TASKS — {name}
+
+Last updated: 2026-12-20 · lane `{lane}`
+Keys are minted with `python scripts/task_ids.py next --lane {lane}` and
+validated with `python scripts/task_ids.py check` from the repo root. Do not
+choose your own ID.
+
+Repo-wide work lives in [labs/TASKS.md](../../labs/TASKS.md); this file holds
+only what belongs to this package.
+
+## Session 2026-12-20
+
+{f['version']} with {f['tests']} test(s). The suite builds, packs clean and
+passes. The gaps below are what the current tests do not prove.
+
+| ID | Task | Status | Notes |
+| --- | --- | --- | --- |
+{rows}
+"""
+
+
+def render(name: str) -> dict[str, str]:
+    d, f = DATA[name], facts(name)
+    return {
+        "README.md": readme(name, d),
+        "AGENTS.md": agents(name, d, f),
+        "DEPLOY.md": deploy(name, d, f),
+        f"labs/prd-{name}.md": prd(name, d, f),
+    }
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--check", action="store_true", help="report drift, write nothing")
+    args = ap.parse_args()
+
+    drift = 0
+    for name in sorted(DATA):
+        for rel, content in render(name).items():
+            path = ROOT / "lib" / name / rel
+            current = path.read_text() if path.exists() else None
+            if current == content:
+                continue
+            drift += 1
+            if args.check:
+                print(f"drift: lib/{name}/{rel}")
+            else:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content)
+                print(f"wrote: lib/{name}/{rel}")
+
+        # TASKS.md mints keys, so it is written once and owned by hand after that
+        path = ROOT / "lib" / name / "labs" / "TASKS.md"
+        if not args.check and not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(tasks(name, DATA[name], facts(name)))
+            print(f"wrote: lib/{name}/labs/TASKS.md")
+
+    if args.check:
+        print(f"component docs: {'FAIL' if drift else 'PASS'} ({drift} file(s) drifted)")
+        return 1 if drift else 0
+    print(f"component docs: {len(DATA)} component(s) rendered")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

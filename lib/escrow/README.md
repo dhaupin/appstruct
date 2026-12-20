@@ -1,6 +1,8 @@
 # @creadev.org/escrow
 
-> Escrow - quotas, rate limiting
+> Budgets, holds, approvals and quota windows in front of an operation.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/escrow/) · [npm](https://www.npmjs.com/package/@creadev.org/escrow) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/escrow)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/escrow)](https://www.npmjs.com/package/@creadev.org/escrow)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

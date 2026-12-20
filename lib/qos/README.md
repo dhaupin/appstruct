@@ -1,6 +1,8 @@
 # @creadev.org/qos
 
-> Quality of Service utilities - retry, timeout, circuit breaker, throttler, bulkhead, and fetch helpers.
+> Retry, timeout, bulkhead, throttler and circuit breaker.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/qos/) · [npm](https://www.npmjs.com/package/@creadev.org/qos) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/qos)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/qos)](https://www.npmjs.com/package/@creadev.org/qos)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

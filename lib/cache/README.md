@@ -1,6 +1,8 @@
 # @creadev.org/cache
 
-> Cache - LRU, TTL cache
+> An LRU with TTL, sized, with hit/miss/eviction stats.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/cache/) · [npm](https://www.npmjs.com/package/@creadev.org/cache) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/cache)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/cache)](https://www.npmjs.com/package/@creadev.org/cache)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

@@ -1,6 +1,8 @@
 # @creadev.org/config
 
-> Config - environment configuration
+> Environment configuration, read once, with defaults.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/config/) · [npm](https://www.npmjs.com/package/@creadev.org/config) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/config)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/config)](https://www.npmjs.com/package/@creadev.org/config)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

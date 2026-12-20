@@ -1,6 +1,8 @@
 # @creadev.org/sandbox
 
-> Sandbox - code isolation
+> Concurrency and quota gating around work.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/sandbox/) · [npm](https://www.npmjs.com/package/@creadev.org/sandbox) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/sandbox)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/sandbox)](https://www.npmjs.com/package/@creadev.org/sandbox)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

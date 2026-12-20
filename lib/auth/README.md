@@ -1,6 +1,8 @@
 # @creadev.org/auth
 
-> Auth - sessions, tokens
+> Sessions and tokens: issue, verify, expire.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/auth/) · [npm](https://www.npmjs.com/package/@creadev.org/auth) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/auth)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/auth)](https://www.npmjs.com/package/@creadev.org/auth)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

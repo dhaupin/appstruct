@@ -1,6 +1,8 @@
 # @creadev.org/framework
 
-> The whole family behind one import.
+> The whole family behind one import, one namespace per package.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/framework/) · [npm](https://www.npmjs.com/package/@creadev.org/framework) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/framework)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/framework)](https://www.npmjs.com/package/@creadev.org/framework)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

@@ -1,6 +1,8 @@
 # @creadev.org/event
 
-> Event - emitter, pubsub, queue
+> An emitter, a queue and pub/sub.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/event/) · [npm](https://www.npmjs.com/package/@creadev.org/event) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/event)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/event)](https://www.npmjs.com/package/@creadev.org/event)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

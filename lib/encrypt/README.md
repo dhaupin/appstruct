@@ -1,6 +1,8 @@
 # @creadev.org/encrypt
 
-> Encrypt - crypto utilities
+> Hashing and symmetric ciphers behind one API.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/encrypt/) · [npm](https://www.npmjs.com/package/@creadev.org/encrypt) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/encrypt)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/encrypt)](https://www.npmjs.com/package/@creadev.org/encrypt)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)

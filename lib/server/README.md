@@ -1,6 +1,8 @@
 # @creadev.org/server
 
-> Server - HTTP server
+> A router, a middleware set and a route table.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/server/) · [npm](https://www.npmjs.com/package/@creadev.org/server) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/server)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/server)](https://www.npmjs.com/package/@creadev.org/server)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
