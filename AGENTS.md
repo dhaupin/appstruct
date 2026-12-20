@@ -53,6 +53,19 @@ documented:
 `lib/` is exempt on purpose: `network` dials and `server` serves because that is
 their job.
 
+## Versions and tags
+Each component moves on its own clock; appstruct carries its own. A tag names
+exactly one package:
+
+    @creadev.org/cache@0.3.1   a component
+    v0.1.0                     appstruct itself ({ dir: '.' } in release.packages)
+
+`appstruct list` prints the mapping. Bumping a component triggers nothing else.
+
+**The publish lane is rendered by `coreforge publish declare`, not by `sync`.**
+Changing `release.packages` and running `sync` leaves `.github/workflows/publish.yml`
+stale; `publish declare --check` is what catches it.
+
 ## Tasks
 Work is tracked in `labs/TASKS.md` and, per component, in
 `lib/<name>/labs/TASKS.md`. Keys are `T<id>-<LANE>-<nonce>`, the lane is an area
@@ -67,7 +80,14 @@ table, not the root one.
 
 ## Layout
     site.config.js   the identity (name, url, repo, docs, nav, theme, robots, apps)
+    bin/appstruct.js the CLI; `check` is the gate
     lib/<name>/      one @creadev.org component, rendered as a repo (see above)
+    adapters/        translation only - no dial, no fs, no timers, no spawn
+    connectors/      the only layer that dials, transport injected
+    services/        the only layer that holds state across events
+    srv/             assembles services into a process
+    sidecar/         runs code we did not write, out of process (stdio default, HTTP opt-in)
+    schemas/         composition as data; `everything.json` is the retired framework
     labs/            prd-appstruct.md, TASKS.md, reports/
     web/             the landing (React + prestruct); `npm run build` prerenders to web/dist
     docs/            the Jekyll docs (the freestruct layer rides the deploy lane)
@@ -87,6 +107,9 @@ table, not the root one.
     python scripts/gen_component_docs.py --check refuse drift
     python scripts/task_ids.py next --lane X     mint a task key
     python scripts/task_ids.py check             validate every key
+    node bin/appstruct.js check                  the layer law + the component contract
+    node bin/appstruct.js list                   every declared package and its tag
+    npx coreforge publish declare --check        the publish lane is not stale
     npm run docs         build the docs
     npm run update       move the shell to the installed coreforge
     npm run update:check report what an update would do (exit 1 when behind)

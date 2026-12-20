@@ -19,3 +19,7 @@ One post per release, named `announcing-vX.Y.Z.md`, living in `docs/discussions/
 ## The index
 
 Add a row here for each release post as it ships.
+
+| Version | Post |
+| --- | --- |
+| 0.1.0 | [Announcing appstruct v0.1.0](/appstruct/discussions/announcing-v0.1.0/) |

@@ -46,18 +46,24 @@ becomes the manager, and the extension layers follow the pipestruct law. See
 
 | ID | Task | Status | Notes |
 | --- | --- | --- | --- |
-| T001-CORE-YWFYC | appstruct layout: `adapters/`, `connectors/`, `services/`, `srv/`, `sidecar/` | todo | Each with a README stating its layer law, and a gate that enforces it. `lib/` stays the components. |
+| T001-CORE-YWFYC | appstruct layout: `adapters/`, `connectors/`, `services/`, `srv/`, `sidecar/` | done | Each carries its law; `bin/appstruct.js check` enforces it and was negative-tested (an adapter importing `node:fs` fails). |
 | T002-CORE-EN7NJ | `appstruct.json` registry and resolver | todo | Local path, npm spec, git url, pack. One shape out: a directory with `package.json` and `dist/`. |
 | T003-CORE-Z7YG8 | CLI: `bin/appstruct` | todo | `init`, `add`, `list`, `check`, `lock`, `run`, `pack`, `publish`, `doctor`. `check` is the gate; the rest is convenience. |
-| T004-CORE-EVYWS | sidecar process boundary | todo | Untrusted components run here, never in process. Protocol decision (stdio JSON-RPC vs local HTTP) is open; PRD leans stdio. |
-| T005-CORE-A805A | `appstruct check --components` | todo | Enforce the component contract: name, tarball contents, receipt, crosslinked README, `AGENTS.md`, `DEPLOY.md`, `labs/`, declared sibling deps. |
-| T006-CORE-70CZM | component repo rendering | in progress | `README.md` crosslinks, `AGENTS.md`, `DEPLOY.md`, `labs/prd-<name>.md`, `labs/TASKS.md` for all sixteen. |
-| T007-CORE-XN52A | publish wave and version plan | todo | `qos`/`security` 0.3.4, `escrow` 0.3.2, the rest 0.3.1. One wave at a common version, or each on its own clock. |
-| T008-CORE-E03BM | decide `framework`'s fate | todo | Namespace umbrella duplicating what a schema does, unpublished at 0.3.1. Retire it, or keep it as the zero-config entry. |
+| T004-CORE-EVYWS | sidecar process boundary | in progress | Decision made: one JSON-RPC protocol, stdio by default, loopback HTTP opt-in. `sidecar/README.md` states it; the transport code is still to write. |
+| T005-CORE-A805A | `appstruct check --components` | done | Shipped in 0.1.0 as `appstruct check`. Refuses a missing receipt, a tarball shipping `src`/tests, a README missing a crosslink, an undeclared import, a declared-but-unused dep. |
+| T006-CORE-70CZM | component repo rendering | done | `README.md` crosslinks, `AGENTS.md`, `DEPLOY.md`, `labs/prd-<name>.md`, `labs/TASKS.md` for all sixteen. |
+| T007-CORE-XN52A | version plan: per component plus a master | done | Each component on its own clock, appstruct on `v<version>`. `{ dir: '.' }` added to `release.packages`; coreforge 1.10 already resolves one tag to one package. `appstruct list` prints the mapping. |
+| T008-CORE-E03BM | decide `framework`'s fate | done | Retired. Nothing depended on it. The namespace map is `schemas/everything.json`; the collision list is PRD §5. |
 | T009-LIB-3EVHT | build the library in one command, stop shipping compiled tests | done | PR #3. Topological build from the manifests; 14/14 and idempotent. Test files excluded from `tsc`, so no tarball carries `dist/index.test.js` any more. |
 | T010-LIB-Y99Z8 | cut the framework/runtime cycle | done | PR #4. `framework` could not compile — five colliding export names — and `runtime` held a `Framework` it never read. Namespaced umbrella, fifteen deps declared, release set 14 → 16. |
 | T011-LIB-ZJN6H | replace sandbox's placeholder test | done | PR #5. Seven tests over quotas, counters, `maxConcurrent` and `reset`. |
 | T012-LIB-N27GP | READMEs describe the code, fix escrow's Node crash | done | PR #6. `self.crypto` threw in Node; escrow 0.3.2. Eight READMEs documented exports that did not exist; zero mismatches now. |
+
+| T043-CORE-82HG8 | sidecar transport: stdio | todo | JSON-RPC over stdio, one request per line, child dies with the parent. |
+| T044-CORE-2HFME | sidecar transport: loopback HTTP | todo | Opt-in. Same protocol; the host chooses when it needs to attach. |
+| T045-CORE-79CZB | schema resolver | todo | Load a schema, refuse a missing `as`, refuse a namespace bound twice, resolve components from local path, npm spec, git url or pack. |
+| T046-CORE-AGBWN | trust tiers | todo | first-party in process, verified in process with a capability check, untrusted in the sidecar only. |
+| T047-CORE-SMYJC | `appstruct init` / `add` / `lock` | todo | The registry half of the CLI. `appstruct.json`, resolve once, lock the graph. |
 
 ## Backlog
 

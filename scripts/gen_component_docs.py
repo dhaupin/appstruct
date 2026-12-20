@@ -69,12 +69,6 @@ DATA = {
         refuses=["Persistence — the queue is in memory.", "Delivery guarantees across processes.", "Replacing a message broker."],
         tasks=[("test queue ordering and fan-out", "Two assertions; ordering and multiple subscribers are the contract.")],
     ),
-    "framework": dict(
-        purpose="The whole family behind one import, one namespace per package. It carries no logic: behaviour belongs to the component that owns it.",
-        refuses=["Flattening the family into one namespace — five names collide and the flat surface could not compile.", "Holding state.", "Being a dependency of any component."],
-        tasks=[("decide whether this package survives", "A schema does what this does, with config. See T008-CORE in the root table."),
-               ("document the collision set", "`get`, `getStatus`, `withRetry`, `withTimeout`, `CircuitBreaker` — the reason namespacing exists.")],
-    ),
     "lock": dict(
         purpose="A per-agent mutex with expiring tokens and a per-agent acquire rate limit, for the case where two agents must not do the same thing at once.",
         refuses=["Distributed locking — it is per process.", "Fairness or queueing: a refused acquire is refused, not parked.", "Persistence."],

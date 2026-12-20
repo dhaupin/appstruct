@@ -1,0 +1,67 @@
+{
+  "$schema": "https://appstruct.creadev.org/schemas/schema-1.json",
+  "name": "everything",
+  "description": "Every first-party component, bound to a namespace. This is what @creadev.org/framework was, as data.",
+  "components": [
+    {
+      "use": "@creadev.org/api",
+      "as": "api"
+    },
+    {
+      "use": "@creadev.org/auth",
+      "as": "auth"
+    },
+    {
+      "use": "@creadev.org/cache",
+      "as": "cache"
+    },
+    {
+      "use": "@creadev.org/config",
+      "as": "config"
+    },
+    {
+      "use": "@creadev.org/encrypt",
+      "as": "encrypt"
+    },
+    {
+      "use": "@creadev.org/escrow",
+      "as": "escrow"
+    },
+    {
+      "use": "@creadev.org/event",
+      "as": "event"
+    },
+    {
+      "use": "@creadev.org/lock",
+      "as": "lock"
+    },
+    {
+      "use": "@creadev.org/network",
+      "as": "network"
+    },
+    {
+      "use": "@creadev.org/qos",
+      "as": "qos"
+    },
+    {
+      "use": "@creadev.org/runtime",
+      "as": "runtime"
+    },
+    {
+      "use": "@creadev.org/sandbox",
+      "as": "sandbox"
+    },
+    {
+      "use": "@creadev.org/security",
+      "as": "security"
+    },
+    {
+      "use": "@creadev.org/server",
+      "as": "server"
+    },
+    {
+      "use": "@creadev.org/storage",
+      "as": "storage"
+    }
+  ]
+}

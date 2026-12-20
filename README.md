@@ -26,7 +26,6 @@ decision, appstruct is the thing that reads decisions.
 | [`@creadev.org/encrypt`](https://www.npmjs.com/package/@creadev.org/encrypt) | Hashing and symmetric ciphers behind one API. | [docs](https://docs.creadev.org/appstruct/encrypt/) · [src](lib/encrypt) |
 | [`@creadev.org/escrow`](https://www.npmjs.com/package/@creadev.org/escrow) | Budgets, holds, approvals and quota windows in front of an operation. | [docs](https://docs.creadev.org/appstruct/escrow/) · [src](lib/escrow) |
 | [`@creadev.org/event`](https://www.npmjs.com/package/@creadev.org/event) | An emitter, a queue and pub/sub. | [docs](https://docs.creadev.org/appstruct/event/) · [src](lib/event) |
-| [`@creadev.org/framework`](https://www.npmjs.com/package/@creadev.org/framework) | The whole family behind one import, one namespace per package. | [docs](https://docs.creadev.org/appstruct/framework/) · [src](lib/framework) |
 | [`@creadev.org/lock`](https://www.npmjs.com/package/@creadev.org/lock) | A per-agent mutex with expiring tokens. | [docs](https://docs.creadev.org/appstruct/lock/) · [src](lib/lock) |
 | [`@creadev.org/network`](https://www.npmjs.com/package/@creadev.org/network) | Fetch with a host allowlist, a circuit breaker and a response cache. | [docs](https://docs.creadev.org/appstruct/network/) · [src](lib/network) |
 | [`@creadev.org/qos`](https://www.npmjs.com/package/@creadev.org/qos) | Retry, timeout, bulkhead, throttler and circuit breaker. | [docs](https://docs.creadev.org/appstruct/qos/) · [src](lib/qos) |
@@ -35,6 +34,35 @@ decision, appstruct is the thing that reads decisions.
 | [`@creadev.org/security`](https://www.npmjs.com/package/@creadev.org/security) | Sanitizers, firewall, rate limiting, CORS, CSP and validation. | [docs](https://docs.creadev.org/appstruct/security/) · [src](lib/security) |
 | [`@creadev.org/server`](https://www.npmjs.com/package/@creadev.org/server) | A router, a middleware set and a route table. | [docs](https://docs.creadev.org/appstruct/server/) · [src](lib/server) |
 | [`@creadev.org/storage`](https://www.npmjs.com/package/@creadev.org/storage) | Named in-memory stores scoped per island. | [docs](https://docs.creadev.org/appstruct/storage/) · [src](lib/storage) |
+
+## Versions
+
+Each component ships on its own tag, and appstruct ships on its own:
+
+```bash
+npx appstruct list
+# .             0.1.0     v0.1.0
+# lib/cache     0.3.1     @creadev.org/cache@0.3.1
+# lib/escrow    0.3.2     @creadev.org/escrow@0.3.2
+# lib/qos       0.3.4     @creadev.org/qos@0.3.4
+# ...
+```
+
+Bumping one component triggers nothing else. The lane resolves a tag to exactly
+one package, and refuses a tag that names two.
+
+## The gate
+
+```bash
+npx appstruct check
+# appstruct check: PASS (15 component(s), 0 layer file(s), 1 schema(s))
+```
+
+It enforces the layer law over `adapters/`, `connectors/`, `services/`, `srv/`
+and `sidecar/`, and the component contract over `lib/*`: a dated receipt for the
+version, a tarball that carries `dist` and not tests, a README with its
+crosslinks, declared sibling dependencies that are actually imported, and no
+component reaching into a sibling's `src/`.
 
 The design is [labs/prd-appstruct.md](./labs/prd-appstruct.md) and the work is
 [labs/TASKS.md](./labs/TASKS.md). Every component carries its own PRD and task
