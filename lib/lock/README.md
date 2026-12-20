@@ -14,23 +14,28 @@ npm install @creadev.org/lock
 ## Usage
 
 ```typescript
-import { Lock, createLock, acquire, release } from '@creadev.org/lock';
+import { Lock } from '@creadev.org/lock';
 
-const lock = createLock();
-const token = await acquire('resource');
-await release(token);
+const lock = new Lock({ defaultTimeoutMs: 60_000, maxAcquiresPerMinute: 10 });
+const { success, token } = lock.acquire('agent-1');
+if (success) lock.release('agent-1', token!);
 ```
+
+`acquire` and `release` are methods, not module functions. A lock only means
+something inside one process, so there is no global one to reach for.
 
 ## API
 
-| Function | Description |
-|----------|-------------|
-| `createLock(options?)` | Create lock instance |
-| `acquire(resource)` | Acquire lock |
-| `release(token)` | Release lock |
+| Member | Description |
+|---|---|
+| `new Lock(options?)` | `{ defaultTimeoutMs = 3600000, maxAcquiresPerMinute = 10 }` |
+| `acquire(agentId, timeoutMs?)` | `{ success, token?, reason? }`; refuses while held, honours the per-agent rate limit |
+| `release(agentId, token)` | Only the holder's token releases it |
+| `isLocked(agentId)` | Expiry-aware |
+| `getLock(agentId)` | `{ token, agentId, acquired, expires }` or `null` |
+| `forceRelease(agentId)`, `clear()` | Break a lock regardless of token |
+| `getStatus()` | `{ locks, uptime }` |
 
 ## License
 
 MIT
-trigger
-# Mon May 11 15:11:13 UTC 2026

@@ -35,5 +35,3 @@ await queue.enqueue('job', { data: 'job' });
 ## License
 
 MIT
-trigger
-# Mon May 11 15:11:12 UTC 2026

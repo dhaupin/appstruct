@@ -155,7 +155,7 @@ export class Escrow {
 
   /** Request approval */
   requestApproval(op: string, reason: string): string {
-    const id = self.crypto?.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const id = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
     this.approvals.set(id, { op, approved: false, timestamp: Date.now() });
     return id;
   }

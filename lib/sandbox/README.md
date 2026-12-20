@@ -14,22 +14,25 @@ npm install @creadev.org/sandbox
 ## Usage
 
 ```typescript
-import { Sandbox, createSandbox, run, isolate } from '@creadev.org/sandbox';
+import { Sandbox } from '@creadev.org/sandbox';
 
-const sandbox = createSandbox();
-const result = await run('console.log("safe")', { timeout: 1000 });
-const isolated = isolate({ allowedGlobs: ['**'] });
+const sandbox = new Sandbox({ maxConcurrent: 3, readQuota: 100, writeQuota: 50 });
+const rows = await sandbox.read(async () => db.query(sql));
+await sandbox.write(async () => db.insert(row));
 ```
 
 ## API
 
-| Function | Description |
-|----------|-------------|
-| `createSandbox(options?)` | Create sandbox |
-| `run(code, options?)` | Run safely |
-| `isolate(options?)` | Create isolated scope |
+| Member | Description |
+|---|---|
+| `new Sandbox(options?)` | `{ maxConcurrent = 3, agentId = 'default', readQuota = 100, writeQuota = 50, requireLock = false }` |
+| `read(fn)`, `write(fn)` | Run under the bulkhead, throw past the quota, return what `fn` returns |
+| `canRead()`, `canWrite()` | Is quota left? |
+| `reset()` | Zero the counters |
+| `getStatus()` | `agentId`, counts, quotas, `maxConcurrent`, uptime |
+
+`requireLock` is accepted and stored but not enforced; it does nothing today.
 
 ## License
 
 MIT
-trigger

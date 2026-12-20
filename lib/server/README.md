@@ -14,26 +14,27 @@ npm install @creadev.org/server
 ## Usage
 
 ```typescript
-import { Server, createServer, Request, Response } from '@creadev.org/server';
+import { createServer, cors, json, rateLimit } from '@creadev.org/server';
 
-const server = createServer({ port: 3000 });
-server.use(async (req) => {
-  return { status: 200, body: 'Hello' };
-});
-await server.start();
+const app = createServer({ port: 3456 });
+app.use(cors()).use(json()).use(rateLimit({ max: 100 }));
+app.get('/health', () => ({ ok: true }));
+await app.listen();
 ```
+
+`createServer` builds a route table, not a socket: `listen()` logs the address
+and returns `{ host, port }` without opening a port. Treat this as a router and
+a middleware set until the transport lands.
 
 ## API
 
-| Function | Description |
-|----------|-------------|
-| `createServer(options?)` | Create server |
-| `server.use(middleware)` | Add middleware |
-| `server.start()` | Start server |
-| `server.stop()` | Stop server |
+| Member | Description |
+|---|---|
+| `createServer(options?)` | `{ port = 3456, host = '0.0.0.0' }`; returns `{ router, use, get, post, put, delete, listen }` |
+| `Router` | The routing table underneath |
+| `cors()`, `json()`, `helmet()`, `rateLimit(options?)` | Middleware |
+| `parseQuery(url)`, `parseParams(path, pattern)` | URL helpers |
 
 ## License
 
 MIT
-trigger
-# Mon May 11 15:11:16 UTC 2026
