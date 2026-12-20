@@ -118,6 +118,22 @@ table, not the root one.
     npm run update:check report what an update would do (exit 1 when behind)
     npx coreforge doctor the truth battery
 
+## The staging loop
+
+`staging` is the working lane; `main` is the release. PRs squash.
+
+Squash-merging leaves `staging` holding the pre-squash commits, so the *next* PR
+shows conflicts that are not real. Force-push is blocked on `staging` (correctly),
+so the fix is a merge-back before the next PR:
+
+    git fetch origin
+    git merge origin/main -X ours --no-edit     # ours: staging's tree is the truth
+    git push origin staging
+
+`-X ours` is right because both sides carry the same content; the merge exists
+only to reconnect the graph. Skipping it does not lose work - it blocks the next
+merge with phantom conflicts.
+
 ## Ownership and updates
 Shell-owned files (the web components, the docs layout, the workflows, the packs shell files) may be replaced by `coreforge update` only when this site has not modified them. A modified shell file is never clobbered; the new version lands in `.coreforge/updates/` and the report names it. Site-owned files (`site.config.js`, the pages, the docs, the art, the repo docs, `package.json`) are never overwritten; the JSON manifests get a managed-key merge. The receipt `.coreforge/stamp.json` is committed. `coreforge update --check` is the fleet/CI probe; the doctor prints a one-line notice when the installed coreforge is newer than the receipt.
 
