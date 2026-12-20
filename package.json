@@ -18,7 +18,8 @@
     "update:check": "coreforge update --check",
     "prepublishOnly": "npm test && npm run sync:check",
     "doctor": "coreforge doctor",
-    "test:units": "vitest --run"
+    "test:units": "vitest --run",
+    "build:lib": "node scripts/build-workspaces.mjs"
   },
   "engines": {
     "node": ">=20.19"
