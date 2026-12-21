@@ -6,13 +6,41 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
+// The registry is the other half of the receipt. A version already on npm
+// cannot be published again, and a copy older than what npm serves is drift
+// between this tree and the repo that owns the package - both are refused.
+// --offline skips the query, for a machine that cannot reach the registry.
+const offline = process.argv.includes('--offline')
+
+function registryVersions(name) {
+  try {
+    const out = execFileSync('npm', ['view', name, 'versions', '--json'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+    const parsed = JSON.parse(out)
+    return Array.isArray(parsed) ? parsed : [parsed]
+  } catch (error) {
+    if (error.code === 'ENOENT') throw error
+    return null
+  }
+}
+
+function compareVersions(a, b) {
+  const pa = a.split('.').map(Number)
+  const pb = b.split('.').map(Number)
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0)
+  }
+  return 0
+}
+
 // The root package ships a CLI and schemas, not a build output, so it is
 // declared the same way but checked by its own rules below.
 const declared = [...readFileSync(resolve('site.config.js'), 'utf8').matchAll(/dir: '([^']+)'/g)]
   .map((m) => m[1])
   .sort()
 
-let failed = 0
 const rows = []
 
 for (const dirName of declared) {
@@ -50,15 +78,42 @@ for (const dirName of declared) {
     }
   }
 
-  rows.push({ name, version: pkg.version, files: files.length, problems })
-  if (problems.length) failed++
+  rows.push({ name, npmName: pkg.name ?? (isRoot ? 'appstruct' : `@creadev.org/${name}`), version: pkg.version, files: files.length, problems })
+}
+
+for (const r of rows) {
+  if (offline) {
+    r.registry = 'skipped'
+    continue
+  }
+  const published = registryVersions(r.npmName)
+  if (published === null) {
+    r.registry = 'unknown'
+    continue
+  }
+  if (published.includes(r.version)) {
+    r.registry = 'already published'
+    r.problems.push(`${r.version} is already on npm - bump the version or drop the tag`)
+    continue
+  }
+  const newest = published.sort(compareVersions).at(-1)
+  if (newest && compareVersions(r.version, newest) < 0) {
+    r.registry = 'behind'
+    r.problems.push(`npm serves ${newest} - this copy is behind the repo that owns the package`)
+    continue
+  }
+  r.registry = 'free'
 }
 
 for (const r of rows) {
   const mark = r.problems.length ? 'FAIL' : 'ok  '
-  console.log(`${mark} ${r.name.padEnd(10)} ${r.version.padEnd(7)} ${String(r.files).padStart(3)} files`)
+  const registry = r.registry && r.registry !== 'free' ? `  [registry: ${r.registry}]` : ''
+  console.log(
+    `${mark} ${r.name.padEnd(10)} ${r.version.padEnd(7)} ${String(r.files).padStart(3)} files${registry}`,
+  )
   for (const p of r.problems) console.log(`     - ${p}`)
 }
 
+const failed = rows.filter((r) => r.problems.length).length
 console.log(`\nrelease check: ${rows.length - failed}/${rows.length} package(s) ready to tag`)
 process.exit(failed ? 1 : 0)
