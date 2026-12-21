@@ -1,3 +1,11 @@
+- title: "@creadev.org/db"
+  items:
+  - title: creadev-db docs
+    url: /db/
+- title: "@creadev.org/payments"
+  items:
+  - title: creadev-payments docs
+    url: /payments/
 - title: "@creadev.org/security"
   items:
   - title: creadev-security docs
@@ -16,6 +24,10 @@
     url: /security/validation/
   - title: Use with Vant
     url: /security/vant/
+- title: "@creadev.org/tasks"
+  items:
+  - title: creadev-tasks docs
+    url: /tasks/
 - title: "@creadev.org/qos"
   items:
   - title: creadev-qos docs

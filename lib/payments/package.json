@@ -38,6 +38,7 @@
   },
   "files": [
     "dist",
+    "docs/**/*.md",
     "schema.sql",
     "README.md",
     "CHANGELOG.md"

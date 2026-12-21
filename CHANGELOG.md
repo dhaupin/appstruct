@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added
+
+- Docs pages for `@creadev.org/db`, `@creadev.org/payments` and
+  `@creadev.org/tasks`, owned by the packages (`lib/<name>/docs/`) and
+  projected by `coreforge sync`. These are the three the README table had
+  lost, so they were also the three whose docs link could not be filled.
+
 ## [0.9.0] - 2026-12-21
 
 The manager gets a version the components can point at, and the README stops

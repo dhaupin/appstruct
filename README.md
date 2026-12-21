@@ -18,18 +18,18 @@ they never compose into appstruct.
 | [`@creadev.org/auth`](https://www.npmjs.com/package/@creadev.org/auth) | Sessions and tokens: issue, verify, expire. | [src](lib/auth) |
 | [`@creadev.org/cache`](https://www.npmjs.com/package/@creadev.org/cache) | An LRU with TTL, sized, with hit/miss/eviction stats. | [src](lib/cache) |
 | [`@creadev.org/config`](https://www.npmjs.com/package/@creadev.org/config) | Environment configuration, read once, with defaults. | [src](lib/config) |
-| [`@creadev.org/db`](https://www.npmjs.com/package/@creadev.org/db) | Connections, pooling and transactions for SQL databases, with the driver injected. | [src](lib/db) |
+| [`@creadev.org/db`](https://www.npmjs.com/package/@creadev.org/db) | Connections, pooling and transactions for SQL databases, with the driver injected. | [docs](https://docs.creadev.org/appstruct/db/) · [src](lib/db) |
 | [`@creadev.org/encrypt`](https://www.npmjs.com/package/@creadev.org/encrypt) | Hashing and symmetric ciphers behind one API. | [src](lib/encrypt) |
 | [`@creadev.org/escrow`](https://www.npmjs.com/package/@creadev.org/escrow) | Budgets, holds, approvals and quota windows in front of an operation. | [src](lib/escrow) |
 | [`@creadev.org/event`](https://www.npmjs.com/package/@creadev.org/event) | An emitter, a queue and pub/sub. | [src](lib/event) |
 | [`@creadev.org/lock`](https://www.npmjs.com/package/@creadev.org/lock) | A per-agent mutex with expiring tokens. | [src](lib/lock) |
 | [`@creadev.org/network`](https://www.npmjs.com/package/@creadev.org/network) | Fetch with a host allowlist, a circuit breaker and a response cache. | [src](lib/network) |
-| [`@creadev.org/payments`](https://www.npmjs.com/package/@creadev.org/payments) | Money in integer minor units, a payment state machine, and ports for the store and the provider. | [src](lib/payments) |
+| [`@creadev.org/payments`](https://www.npmjs.com/package/@creadev.org/payments) | Money in integer minor units, a payment state machine, and ports for the store and the provider. | [docs](https://docs.creadev.org/appstruct/payments/) · [src](lib/payments) |
 | [`@creadev.org/sandbox`](https://www.npmjs.com/package/@creadev.org/sandbox) | Concurrency and quota gating around work. | [src](lib/sandbox) |
 | [`@creadev.org/server`](https://www.npmjs.com/package/@creadev.org/server) | A router, a middleware set and a route table. | [src](lib/server) |
 | [`@creadev.org/storage`](https://www.npmjs.com/package/@creadev.org/storage) | Named in-memory stores scoped per island. | [src](lib/storage) |
 | [`@creadev.org/security`](https://www.npmjs.com/package/@creadev.org/security) | Sanitizers, firewall, rate limiting, CORS, CSP and validation. | [docs](https://docs.creadev.org/appstruct/security/) · [src](lib/security) |
-| [`@creadev.org/tasks`](https://www.npmjs.com/package/@creadev.org/tasks) | The task store, its rules, and the way off a single `TASKS.md`. | [src](lib/tasks) |
+| [`@creadev.org/tasks`](https://www.npmjs.com/package/@creadev.org/tasks) | The task store, its rules, and the way off a single `TASKS.md`. | [docs](https://docs.creadev.org/appstruct/tasks/) · [src](lib/tasks) |
 | [`@creadev.org/qos`](https://www.npmjs.com/package/@creadev.org/qos) | Retry, timeout, bulkhead, throttler and circuit breaker. | [docs](https://docs.creadev.org/appstruct/qos/) · [src](lib/qos) |
 | [`@creadev.org/runtime`](https://www.npmjs.com/package/@creadev.org/runtime) | The init/think/act/state loop. | [src](lib/runtime) |
 <!-- packages:end -->
