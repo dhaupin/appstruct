@@ -464,7 +464,21 @@ async function check() {
 const [verb, ...args] = process.argv.slice(2)
 const positional = args.filter((a) => !a.startsWith('--'))
 
-if (verb === 'check') process.exit(await check())
+// These three read the repo layout - the declared packages in site.config.js,
+// their READMEs, the layer law - none of which ships in the tarball. Installed,
+// they used to die on a raw ENOENT; say what is missing instead.
+const REPO_VERBS = new Set(['check', 'list', 'readme'])
+
+if (verb === '--version' || verb === '-v') {
+  console.log(readJson(join(ROOT, 'package.json')).version)
+  process.exit(0)
+} else if (REPO_VERBS.has(verb) && !existsSync(join(ROOT, 'site.config.js'))) {
+  console.error(`appstruct ${verb}: no site.config.js beside ${join(ROOT, 'bin')}
+  this verb reads the repo layout - the declared packages, their READMEs and the
+  layer law - so it runs in a checkout of appstruct, not from an installed copy.
+  fix: run it in the repo, or use \`appstruct resolve\` for a schema`)
+  process.exit(1)
+} else if (verb === 'check') process.exit(await check())
 else if (verb === 'list') process.exit(list())
 else if (verb === 'readme') process.exit(readme({ check: args.includes('--check') }))
 else if (verb === 'resolve') {

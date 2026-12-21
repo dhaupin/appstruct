@@ -30,6 +30,14 @@ The components are published, documented and cut from one lane.
   `isLockedOut` stayed true until `clearFailure` - a permanent lockout for the
   account it protects, and a denial of service an attacker can aim at a user.
 
+### Fixed
+
+- The published CLI answered a raw `ENOENT` for `check`, `list` and `readme`:
+  they read `site.config.js` and `lib/`, and the tarball carries neither. They
+  now name what is missing and the fix, exit 1, and `--version` answers from the
+  package's own manifest. Found by packing 1.0.0 and running it from the tarball
+  - the one check a source checkout cannot do.
+
 ### Known limits
 
 - `@creadev.org/escrow`: `execute` refuses every operation on `approvalRequired`
