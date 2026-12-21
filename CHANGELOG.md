@@ -8,6 +8,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ### Added
 
+- `appstruct readme` renders the README's package table and version sample from
+  the declared packages, and `appstruct check` refuses a stale one. The table
+  had drifted to fifteen rows of eighteen, and its docs links pointed at pages
+  no package ships; both are now facts the gate re-derives.
+
 - `@creadev.org/tasks` - the task store format and its rules: one file per lane
   (`labs/tasks/<LANE>.md`), a dated log (`labs/tasks/log/<date>.md`), keys minted
   at allocation, and a validator that catches what a per-file check cannot (a

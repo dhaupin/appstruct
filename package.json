@@ -22,6 +22,7 @@
     "build:lib": "node scripts/build-workspaces.mjs",
     "release:check": "node scripts/release-check.mjs",
     "appstruct": "node bin/appstruct.js",
+    "readme": "node bin/appstruct.js readme",
     "check:components": "node bin/appstruct.js check",
     "pretasks": "npm run build --workspace lib/tasks",
     "tasks": "node lib/tasks/dist/cli.js"
