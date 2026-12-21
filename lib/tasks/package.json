@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/tasks",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Tasks - lane files, keys, and the store validator",
   "keywords": [
@@ -32,6 +32,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "prepublishOnly": "npm --prefix ../.. run build:lib && npx vitest run",
     "test": "vitest --run"
   },
   "devDependencies": {

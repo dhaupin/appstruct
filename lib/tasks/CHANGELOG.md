@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-21
+
 The commands that make a row an edit rather than a careful transcription.
 
 - **`add`, `close`, `set`**: mint the key, append the row, move its status. They
@@ -27,6 +29,8 @@ The commands that make a row an edit rather than a careful transcription.
   and failed to read back.
 - **`addTask`/`updateTask`/`appendLog`** are exported, so a caller does not have
   to shell out to keep a store.
+
+Released from the appstruct monorepo, which is now this package's home.
 
 ## [0.1.0] - 2026-12-21
 

@@ -8,6 +8,12 @@
   through response timing. Session ids come from `randomBytes`, not
   `Math.random`.
 
+### Fixed
+
+- The published tarball carries `dist/`. The cut before this one shipped without a
+  build output, so `npm install @creadev.org/auth` gave a package with no code in
+  it. `prepublishOnly` now builds the workspace and runs the suite before any pack.
+
 ## [0.3.1] - 2026-05-11
 
 Carried over from the standalone `creadev-auth` repo. That release predates this home, so the entry records the version and the day it shipped, not a written account of it.

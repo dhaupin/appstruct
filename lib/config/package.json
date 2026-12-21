@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/config",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "type": "module",
   "description": "Config registry + environment",
   "keywords": [
@@ -28,6 +28,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "prepublishOnly": "npm --prefix ../.. run build:lib && npx vitest run",
     "test": "vitest --run"
   },
   "devDependencies": {

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-21
+
+Released from the appstruct monorepo, which is now this package's home.
+The API is unchanged.
+
 ## [0.1.0] - 2026-12-21
 
 First cut: mechanism only.

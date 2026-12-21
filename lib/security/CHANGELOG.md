@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-21
+
+Released from the appstruct monorepo, which is now this package's home.
+The API is unchanged.
+
 ## [0.3.5] - 2026-12-21
 
 ### Added

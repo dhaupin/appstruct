@@ -18,6 +18,12 @@ A lock that other processes can see.
 - `Lock`'s token is now 16 CSPRNG bytes instead of `Math.random()`, which is a
   recoverable-state PRNG and had no business guarding a mutual-exclusion token.
 
+### Fixed
+
+- The published tarball carries `dist/`. The cut before this one shipped without a
+  build output, so `npm install @creadev.org/lock` gave a package with no code in
+  it. `prepublishOnly` now builds the workspace and runs the suite before any pack.
+
 ## [0.3.1] - 2026-05-11
 
 Carried over from the standalone `creadev-lock` repo. That release predates this home, so the entry records the version and the day it shipped, not a written account of it.

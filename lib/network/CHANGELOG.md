@@ -9,6 +9,12 @@
   (`http://[::ffff:127.0.0.1]/`). `allowPrivateHosts` opts back in, and
   `skipDomainCheck` does not skip this check.
 
+### Fixed
+
+- The published tarball carries `dist/`. The cut before this one shipped without a
+  build output, so `npm install @creadev.org/network` gave a package with no code in
+  it. `prepublishOnly` now builds the workspace and runs the suite before any pack.
+
 ## [0.3.1] - 2026-05-11
 
 Carried over from the standalone `creadev-network` repo. That release predates this home, so the entry records the version and the day it shipped, not a written account of it.

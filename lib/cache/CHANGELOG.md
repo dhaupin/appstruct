@@ -21,6 +21,12 @@ The entry ceiling bounded the count, not the memory.
   so a read is O(1) instead of an `indexOf` plus a `splice` over every key.
 - `estimateBytes` is exported so callers can measure the same way the cache does.
 
+### Fixed
+
+- The published tarball carries `dist/`. The cut before this one shipped without a
+  build output, so `npm install @creadev.org/cache` gave a package with no code in
+  it. `prepublishOnly` now builds the workspace and runs the suite before any pack.
+
 ## [0.3.1] - 2026-05-11
 
 Carried over from the standalone `creadev-cache` repo. That release predates this home, so the entry records the version and the day it shipped, not a written account of it.

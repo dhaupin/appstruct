@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/db",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Db - connections, pooling, transactions",
   "keywords": [
@@ -29,6 +29,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "prepublishOnly": "npm --prefix ../.. run build:lib && npx vitest run",
     "test": "vitest --run"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/sandbox",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "type": "module",
   "description": "Sandbox module for gating, limiting, or otherwise keeping out unruly behavior",
   "keywords": [
@@ -29,6 +29,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "prepublishOnly": "npm --prefix ../.. run build:lib && npx vitest run",
     "test": "vitest"
   },
   "devDependencies": {

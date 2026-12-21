@@ -29,6 +29,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "prepublishOnly": "npm --prefix ../.. run build:lib && npx vitest run",
     "test": "vitest --run"
   },
   "devDependencies": {
