@@ -7,6 +7,9 @@
  * Useful for protecting APIs from overwhelming.
  */
 
+import { createClock, type Clock } from './clock.js';
+
+
 export interface BulkheadOptions {
   /** Max concurrent executions (default: 10) */
   concurrency?: number;
@@ -40,7 +43,8 @@ export class Bulkhead {
   private options: Required<BulkheadOptions>;
   private running = 0;
   private queue: QueuedCall<any>[] = [];
-  private startTime = Date.now();
+  private clock: Clock = createClock();
+  private startTime = this.clock.now();
 
   constructor(options: BulkheadOptions = {}) {
     const concurrency = options.concurrency ?? 10;
@@ -92,7 +96,7 @@ export class Bulkhead {
     return {
       running: this.running,
       queued: this.queue.length,
-      uptime: Date.now() - this.startTime,
+      uptime: this.clock.now() - this.startTime,
     };
   }
 }

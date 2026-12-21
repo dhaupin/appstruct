@@ -21,6 +21,8 @@
  * ============================================================================
  */
 
+import { createClock, type Clock } from './clock.js';
+
 export interface RetryOptions {
   /** Max retry attempts (default: 3) */
   retries?: number;
@@ -145,6 +147,8 @@ export interface CircuitBreakerOptions {
   resetTimeoutMs?: number;
   /** Max concurrent half-open probes (default: 1) */
   halfOpenMaxCalls?: number;
+  /** Clock source in ms (default: the monotonic clock; inject for tests) */
+  now?: () => number;
 }
 
 const DEFAULT_FAILURE_THRESHOLD = 5;
@@ -154,6 +158,7 @@ const DEFAULT_HALF_OPEN_MAX_CALLS = 1;
 
 type CircuitState = 'closed' | 'open' | 'half-open';
 
+
 /** Circuit breaker state */
 export class CircuitBreaker {
   private state: CircuitState = 'closed';
@@ -161,9 +166,11 @@ export class CircuitBreaker {
   private successes = 0;
   private nextAttempt: number = 0;
   private halfOpenCalls = 0;
-  private options: Required<CircuitBreakerOptions>;
+  private options: Required<Omit<CircuitBreakerOptions, 'now'>>;
+  private clock: Clock;
 
   constructor(options: CircuitBreakerOptions = {}) {
+    this.clock = createClock(options.now);
     this.options = {
       failureThreshold: options.failureThreshold ?? DEFAULT_FAILURE_THRESHOLD,
       successThreshold: options.successThreshold ?? DEFAULT_SUCCESS_THRESHOLD,
@@ -180,12 +187,17 @@ export class CircuitBreaker {
     if (this.state === 'closed') return true;
     // Half-open admits at most halfOpenMaxCalls probes at once.
     if (this.state === 'half-open') return this.halfOpenCalls < this.options.halfOpenMaxCalls;
-    if (this.state === 'open' && Date.now() > this.nextAttempt) {
+    if (this.state === 'open' && this.clock.now() > this.nextAttempt) {
       this.state = 'half-open';
       this.successes = 0;
       return true;
     }
     return false;
+  }
+
+  /** Milliseconds of backwards clock movement that was ignored. */
+  get clockSkew(): number {
+    return this.clock.skew();
   }
 
   /** Get current state */
@@ -195,7 +207,7 @@ export class CircuitBreaker {
 
   /** Get time until next attempt */
   get retryAfter(): number {
-    return Math.max(0, this.nextAttempt - Date.now());
+    return Math.max(0, this.nextAttempt - this.clock.now());
   }
 
   /** Execute operation with circuit protection */
@@ -234,10 +246,10 @@ export class CircuitBreaker {
     this.failures++;
     if (this.state === 'half-open') {
       this.state = 'open';
-      this.nextAttempt = Date.now() + this.options.resetTimeoutMs;
+      this.nextAttempt = this.clock.now() + this.options.resetTimeoutMs;
     } else if (this.failures >= this.options.failureThreshold) {
       this.state = 'open';
-      this.nextAttempt = Date.now() + this.options.resetTimeoutMs;
+      this.nextAttempt = this.clock.now() + this.options.resetTimeoutMs;
     }
   }
 

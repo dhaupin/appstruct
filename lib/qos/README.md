@@ -128,7 +128,30 @@ const secure = isSecureRequest(request.headers);
 | `status` | `'closed' \| 'open' \| 'half-open'` |
 | `retryAfter` | Milliseconds until the next probe |
 | `canExecute` | Whether a call is currently admitted |
+| `clockSkew` | Millis of backwards clock movement the breaker ignored |
 | `reset()` | Return to `closed` |
+
+### Clock
+
+Every duration in this package is measured with `createClock()`, which reads
+`performance.now()` - monotonic - and clamps any source that moves backwards:
+
+| Member | Description |
+|---|---|
+| `createClock(source?)` | A `Clock` that never goes backwards |
+| `clock.now()` | Milliseconds, monotonically non-decreasing |
+| `clock.skew()` | Total milliseconds of backwards movement clamped away |
+
+`Date.now()` is a wall clock: NTP steps it, containers resync it, a suspended
+laptop resumes hours away from where it stopped. A breaker that opened for 30 s
+would stay open for as long as the clock stayed behind the open timestamp, and a
+rate-limit window would lock out for the length of the step. `now?: () => number`
+on `CircuitBreaker` and `Throttler` is only for tests; production uses the
+default.
+
+A forwards step in a custom source cannot be fixed by clamping - it is reported
+by nothing and simply behaves as elapsed time - so the default source is the one
+to use.
 
 ### Timeout
 
