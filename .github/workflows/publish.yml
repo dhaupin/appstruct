@@ -60,7 +60,7 @@ name: publish
 # publisher is registered under, which is why the knob takes a map.
 on:
   push:
-    tags: ['v*', '*@*']
+    tags: ['v*', '**@*']
   workflow_dispatch:
     inputs:
       mode:
