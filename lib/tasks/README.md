@@ -95,8 +95,10 @@ duplicate key can hide in a store the check never reads.
 
 ## Status
 
-0.1.0. The format and the rules; no GitHub integration yet - scanning open pull
-requests for keys is still `scripts/task_ids.py`'s job in repos that have it.
+0.1.0. The format, the rules, and the migration. Three repos use it: appstruct
+(25 lanes, the source of the package), creadev-security and creadev-qos (one lane
+each). No GitHub integration yet, which means a key in an open pull request is
+not visible to `check` until the branch lands.
 
 ## Links
 
