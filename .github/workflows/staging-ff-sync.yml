@@ -67,24 +67,16 @@ jobs:
             # Fast-forward only: the refspec requires staging to be an ancestor
             # of main. `git push` refuses a non-fast-forward update, so a
             # divergence fails the job instead of rewriting history.
-            if git push origin origin/main:refs/heads/staging; then
-              echo "staging fast-forwarded to main."
-              exit 0
-            fi
-
-            # A squash promotion rewrites the PR's commits, so staging keeps
-            # commits main does not have even when the FLOW was followed. When
-            # the two trees are identical nothing can be lost by mirroring, and
-            # a lease makes that safe against a concurrent writer. When staging
-            # carries content main lacks, refuse to touch it and fail loudly -
-            # the mirror is not worth discarding someone's work.
-            if [ -z "$(git diff --name-only origin/main origin/staging)" ]; then
-              echo "staging differs from main only by history; restoring the mirror."
-              git push --force-with-lease=refs/heads/staging:"$(git rev-parse origin/staging)" \
-                origin origin/main:refs/heads/staging
-            else
-              echo "::error::staging carries content main does not. Reset it onto main (see AGENTS.md); not discarding it here."
-              git --no-pager diff --stat origin/main origin/staging
+            # The refspec requires staging to be an ancestor of main; `git
+            # push` refuses a non-fast-forward update. staging also carries a
+            # non-fast-forward RULE, so a force-push cannot repair it - by
+            # design: a mirror that can be rewritten is a mirror that can lose
+            # work. A refusal here means a promotion squashed, which drops the
+            # PR's commits from staging's history. Promote with a MERGE commit
+            # (see AGENTS.md); the next push to main then fast-forwards.
+            if ! git push origin origin/main:refs/heads/staging; then
+              echo "::error::staging is not an ancestor of main - the last promotion was squashed. Promote with a merge commit; see AGENTS.md."
+              git --no-pager log --oneline origin/main..origin/staging | head -20
               exit 1
             fi
           else

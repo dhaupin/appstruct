@@ -132,23 +132,19 @@ table, not the root one.
 
 `staging` is the working lane; `main` is the release. PRs squash.
 
-Squash-merging rewrites the PR's commits, so `staging` ends up holding commits
-`main` does not have. `staging-ff-sync.yml` fast-forwards `staging` to `main` on
-every push to main, and a merge-back puts a commit on staging that main cannot be
-fast-forwarded past - so the sync job fails, and every later PR shows conflicts
-that are not real. Do not merge `main` into `staging`. Reset it:
+Promote `staging` -> `main` with a **merge commit**, never a squash (PRs #3-#10
+did this; the `Merge pull request #N from dhaupin/staging` commits are the model).
+A squash rewrites the PR's commits, so `staging` keeps commits `main` lacks,
+`staging-ff-sync` cannot fast-forward it, and every later PR conflicts on
+`labs/TASKS.md` because the status cell is one line edited twice.
 
-    git fetch origin
-    git reset --hard origin/main
-    git push --force-with-lease origin staging
+`staging` carries a non-fast-forward rule, so the mirror cannot be repaired with
+a force-push - deliberately: a mirror that can be rewritten is a mirror that can
+lose work. The repair for a squash is another promotion with a merge commit,
+which puts staging's commits back into main's history and lets the FF resume.
 
-That is the whole repair: staging mirrors the integration state, and a mirror is
-reset, never merged. Content converges either way; only the reset keeps the
-history a mirror too.
-
-The sync workflow self-heals the common case - staging's tree equal to main's,
-only history differing - with a lease. When staging carries content main lacks it
-fails loudly rather than discarding work.
+The sync workflow states the diagnosis in the failure, because the correct
+failure is invisible: six red runs looked like a workflow bug, not a flow bug.
 
 `labs/TASKS.md` is where this bites twice: the status cell is a single line, so
 the second branch to edit it always conflicts. Update it in the PR that ships the
