@@ -59,6 +59,8 @@ name: publish
 # stays light. The name is the registry's own - the value a tree's trusted
 # publisher is registered under, which is why the knob takes a map.
 on:
+  push:
+    tags: ['v*', '*@*']
   workflow_dispatch:
     inputs:
       mode:
@@ -67,6 +69,10 @@ on:
         default: 'publish'
         type: choice
         options: ['publish', 'dry-run', 'verify-only']
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read

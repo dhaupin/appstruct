@@ -92,7 +92,8 @@ const site = {
         "dir": "lib/runtime",
         "docker": false
       }
-    ]
+    ],
+    "tagTrigger": true
   },
   "repo": "https://github.com/dhaupin/appstruct",
   "npm": "",
