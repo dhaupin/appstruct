@@ -3,8 +3,7 @@
   "compilerOptions": {
     "module": "CommonJS",
     "outDir": "./dist/cjs",
-    "declaration": true,
-    "moduleResolution": "node"
+    "declaration": true
   },
   "include": [
     "src/**/*"
