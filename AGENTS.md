@@ -30,10 +30,11 @@ This repo is the home of the Creadev runtime components. Each one is an
   `cache@0.3.1`. `v*` resolves to nothing here because the root is not a
   declared package.
 - **Each component renders as a repo.** `lib/<name>/` carries `README.md` with
-  crosslinks, `AGENTS.md`, `DEPLOY.md`, `CHANGELOG.md`, and `labs/prd-<name>.md`
-  + `labs/TASKS.md`. `python scripts/gen_component_docs.py` writes them from
-  `lib/<name>/src` and one data table; `--check` reports drift. Do not hand-edit
-  the generated ones — change the table.
+  crosslinks, `AGENTS.md`, `DEPLOY.md`, `CHANGELOG.md`, and `labs/prd-<name>.md`.
+  Tasks are not rendered per component: they live in the one store at
+  `labs/tasks/<LANE>.md`. `python scripts/gen_component_docs.py` writes the docs
+  from `lib/<name>/src` and one data table; `--check` reports drift. Do not
+  hand-edit the generated ones — change the table.
 
 ## Two products
 The components ship on their own; appstruct is the manager that assembles them.
