@@ -3,6 +3,8 @@ name: oidc-probe
 # Temporary diagnostic: ask npm to exchange this job's OIDC token for a publish
 # token, and print what the registry answers. Nothing is published.
 on:
+  push:
+    branches: ['release/monorepo-lane-refresh']
   workflow_dispatch:
 
 permissions:
