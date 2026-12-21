@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
+A lock that other processes can see.
+
+- `acquireFileLock`: an O_EXCL lock file carrying `{ pid, host, created, nonce }`,
+  with `staleMs` (dead-holder or age), `timeoutMs`, and `retryMs`.
+- `LockBusyError` reports `code: 'LOCK_BUSY'` and the record the file held, so the
+  caller can name the pid that is in the way.
+- `release()` is nonce-checked: it removes the file only if this handle still owns
+  it, so a late release cannot delete a lock someone else took after a stale break.
+- A pid from another host is never used to break a lock; only age applies there.
+- An unreadable lock file is judged by mtime, so a garbage file is not permanent.
+- One `process.once('exit')` listener for every held lock, not one per lock.
+- `Lock`'s token is now 16 CSPRNG bytes instead of `Math.random()`, which is a
+  recoverable-state PRNG and had no business guarding a mutual-exclusion token.
+
 ## [0.3.1] - 2026-05-11
 
 Carried over from the standalone `creadev-lock` repo. That release predates this home, so the entry records the version and the day it shipped, not a written account of it.
