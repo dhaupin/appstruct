@@ -1,12 +1,15 @@
 # @creadev.org/db
 
-[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/db/) · [npm](https://www.npmjs.com/package/@creadev.org/db) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/db)
+> Connections, pooling and transactions for SQL databases, with the driver injected.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/db/) · [npm](https://www.npmjs.com/package/@creadev.org/db) · [appstruct npm](https://www.npmjs.com/package/appstruct) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/db)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/db)](https://www.npmjs.com/package/@creadev.org/db)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Creadev](https://img.shields.io/badge/Creadev-creadev.org-6f42c1)](https://creadev.org)
 
-Connections, pooling and transactions for SQL databases. A driver is injected,
-never bundled: this package owns mechanism, and it does not know what a table
-means.
+A driver is injected, never bundled: this package owns mechanism, and it does
+not know what a table means.
 
 ```bash
 npm install @creadev.org/db
@@ -75,3 +78,7 @@ These are the whole point of the package, so they are stated rather than implied
 - **Transactions do not nest.** A nested `pool.transaction` borrows a second
   connection and can deadlock the pool at `max: 1`. Nesting needs savepoints,
   which are not implemented.
+
+## License
+
+MIT

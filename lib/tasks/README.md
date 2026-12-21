@@ -1,6 +1,12 @@
 # @creadev.org/tasks
 
-The task store, its rules, and the way off a single `TASKS.md`.
+> The task store, its rules, and the way off a single `TASKS.md`.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/tasks/) · [npm](https://www.npmjs.com/package/@creadev.org/tasks) · [appstruct npm](https://www.npmjs.com/package/appstruct) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/tasks)
+
+[![npm](https://img.shields.io/npm/v/@creadev.org/tasks)](https://www.npmjs.com/package/@creadev.org/tasks)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Creadev](https://img.shields.io/badge/Creadev-creadev.org-6f42c1)](https://creadev.org)
 
 A store is a directory:
 
@@ -148,3 +154,7 @@ not visible to `check` until the branch lands.
 - [appstruct](https://appstruct.creadev.org) — the manager this ships with
 - [docs.creadev.org/appstruct](https://docs.creadev.org/appstruct) — the manual
 - [npmjs.com/package/@creadev.org/tasks](https://www.npmjs.com/package/@creadev.org/tasks)
+
+## License
+
+MIT
