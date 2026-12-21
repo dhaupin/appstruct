@@ -149,3 +149,26 @@ Shell-owned files (the web components, the docs layout, the workflows, the packs
 
 ## The log
 Every session appends to `labs/TASKS.md`. This repo is a site, not a package: the release surface is `CHANGELOG.md` and the deploy lanes.
+
+## Recent component work (0.4.0 wave)
+
+- **cache 0.4.0**: `maxBytes` budget; eviction by *access* (was insertion order,
+  i.e. a FIFO named LRU); a value larger than the budget is refused, not admitted
+  by emptying the cache; unmeasurable values refused (`measure` to override).
+- **qos 0.4.0**: `createClock()` - `performance.now()` by default, clamped
+  against backwards movement, `skew()` reported. `CircuitBreaker.clockSkew`,
+  `ThrottlerStats.skewMs`. A wall-clock step no longer stretches an open circuit.
+- **lock 0.4.0**: `acquireFileLock` - O_EXCL lock file with `{pid, host, created,
+  nonce}`; nonce-checked release; a foreign-host pid never breaks a lock; one
+  shared exit hook. In-memory `Lock` token moved off `Math.random` to CSPRNG.
+- **event 0.4.0**: `createJournal` - append-only JSONL, per-file `seq` that
+  continues across instances, torn final line reported and skipped, mid-file
+  corruption throws. `Queue` ids moved off `Math.random` to CSPRNG.
+- **payments 0.1.0**: money (integer minor units), closed state machine, store
+  port + `storeConformance` (9 cases, framework-free), `memoryStore` (reference,
+  not durable), provider port, `schema.sql` as data. Core imports no `db`.
+
+Patterns worth keeping: CSPRNG for anything that names or guards data; monotonic
+clocks for durations; refusal over silent degradation; conformance suites that
+ship with the port rather than living in one implementation's tests.
+
