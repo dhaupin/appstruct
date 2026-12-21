@@ -1,7 +1,7 @@
 # PRD — @creadev.org/runtime
 
-Status: 0.3.1 · 2026-12-20 · lane `RUNTIME`
-Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [TASKS.md](./TASKS.md)
+Status: 0.3.1 · 2026-12-21 · lane `RUNTIME`
+Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [RUNTIME.md](../../labs/tasks/RUNTIME.md)
 
 ## What it is for
 

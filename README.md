@@ -65,9 +65,9 @@ crosslinks, declared sibling dependencies that are actually imported, and no
 component reaching into a sibling's `src/`.
 
 The design is [labs/prd-appstruct.md](./labs/prd-appstruct.md) and the work is
-[labs/TASKS.md](./labs/TASKS.md). Every component carries its own PRD and task
-table under `lib/<name>/labs/`, and renders as a repo: `README.md`, `AGENTS.md`,
-`DEPLOY.md`, `CHANGELOG.md`.
+[labs/tasks/](./labs/tasks/) - one file per lane, with session notes in
+`labs/tasks/log/`. Every component carries its own PRD under `lib/<name>/labs/`
+and renders as a repo: `README.md`, `AGENTS.md`, `DEPLOY.md`, `CHANGELOG.md`.
 
 - Site: https://appstruct.creadev.org
 - Docs: https://docs.creadev.org/appstruct

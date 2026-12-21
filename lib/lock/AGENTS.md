@@ -23,14 +23,14 @@ src/index.ts         the whole package
 src/index.test.ts    vitest, collected from the repo root
 dist/                build output (never edited, never committed)
 labs/prd-lock.md   what this is for and what it refuses to do
-labs/TASKS.md        this component's task table
 DEPLOY.md            how it ships
 ```
 
 ## Conventions
 
-- 1 test(s) today. A thin suite is a known gap, listed in
-  `labs/TASKS.md` — add to it rather than working around it.
+- 14 test(s) today. A thin suite is a known gap, listed in the
+  `LOCK` lane of the repo task store (`labs/tasks/LOCK.md`) — add to it
+  rather than working around it.
 - Errors are thrown, not returned, unless the surface already returns a result
   object. Do not mix the two in one function.
 - No `self`, `window` or `document`: this runs in Node. `globalThis` is the
@@ -38,5 +38,5 @@ DEPLOY.md            how it ships
 
 ## Docs
 
-`README.md` (users) · `labs/prd-lock.md` (why) · `labs/TASKS.md` (what is
-next) · `DEPLOY.md` (how it ships). Keep all four true in the same change.
+`README.md` (users) · `labs/prd-lock.md` (why) · `labs/tasks/LOCK.md` (what
+is next) · `DEPLOY.md` (how it ships). Keep all four true in the same change.

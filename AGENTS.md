@@ -67,13 +67,21 @@ Changing `release.packages` and running `sync` leaves `.github/workflows/publish
 stale; `publish declare --check` is what catches it.
 
 ## Tasks
-Work is tracked in `labs/TASKS.md` and, per component, in
-`lib/<name>/labs/TASKS.md`. Keys are `T<id>-<LANE>-<nonce>`, the lane is an area
-(`CORE`, `SITE`, `LIB`) or a component name (`CACHE`), and the nonce is minted
-at allocation:
+Work is tracked in `labs/tasks/`, one file per lane: `CORE.md`, `PAY.md`,
+`CACHE.md`. Every task in the repo lives there, components included - a lane is
+the area (`CORE`, `SITE`) or the component (`CACHE`), and one lane lives in
+exactly one file so a duplicate key cannot hide in a store the check never reads.
+What shipped goes in `labs/tasks/log/<date>.md`, which is the only append point.
 
-    python scripts/task_ids.py next --lane CORE      # mint; do not choose your own
-    python scripts/task_ids.py check                 # duplicates, lane clashes, orphan reports
+Keys are `T<number>-<LANE>-<nonce>`; the number is a global counter (never shared
+by two lanes) and the nonce is minted at allocation:
+
+    npx creadev-tasks mint --lane CORE --count 1   # after a build; do not choose your own
+    npx creadev-tasks check                        # duplicates, lane clashes, bad rows
+    npx creadev-tasks index                        # rewrite labs/tasks/README.md
+
+The format and the rules are `@creadev.org/tasks` (`lib/tasks/`), so every repo
+in the family can adopt the same store instead of re-inventing the table.
 
 This is the mycelium/synmergia system. A component task goes in that component's
 table, not the root one.
@@ -90,7 +98,7 @@ table, not the root one.
     srv/             assembles services into a process
     sidecar/         runs code we did not write, out of process (stdio default, HTTP opt-in)
     schemas/         composition as data; `everything.json` is the retired framework
-    labs/            prd-appstruct.md, TASKS.md, reports/
+    labs/            prd-appstruct.md, tasks/ (the store), reports/
     web/             the landing (React + prestruct); `npm run build` prerenders to web/dist
     docs/            the Jekyll docs (the freestruct layer rides the deploy lane)
     packs/           the pack slot (one packstruct manifest per pack)
@@ -107,8 +115,8 @@ table, not the root one.
     npm run release:check rehearse the tag: receipt, dist, and tarball contents
     python scripts/gen_component_docs.py         render each component's docs
     python scripts/gen_component_docs.py --check refuse drift
-    python scripts/task_ids.py next --lane X     mint a task key
-    python scripts/task_ids.py check             validate every key
+    npx creadev-tasks mint --lane X --count 1     mint a task key
+    npx creadev-tasks check                       validate every key and row
     node bin/appstruct.js check                  the layer law + the component contract
     node bin/appstruct.js list                   every declared package and its tag
     node bin/appstruct.js resolve [schema]       a schema into namespaces (--imports, --allow-unbuilt)
@@ -136,7 +144,7 @@ Promote `staging` -> `main` with a **merge commit**, never a squash (PRs #3-#10
 did this; the `Merge pull request #N from dhaupin/staging` commits are the model).
 A squash rewrites the PR's commits, so `staging` keeps commits `main` lacks,
 `staging-ff-sync` cannot fast-forward it, and every later PR conflicts on
-`labs/TASKS.md` because the status cell is one line edited twice.
+`labs/tasks/<LANE>.md` because the status cell is one line edited twice.
 
 `staging` carries a non-fast-forward rule, so the mirror cannot be repaired with
 a force-push - deliberately: a mirror that can be rewritten is a mirror that can
@@ -146,16 +154,15 @@ which puts staging's commits back into main's history and lets the FF resume.
 The sync workflow states the diagnosis in the failure, because the correct
 failure is invisible: six red runs looked like a workflow bug, not a flow bug.
 
-`labs/TASKS.md` is where this bites twice: the status cell is a single line, so
-the second branch to edit it always conflicts. Update it in the PR that ships the
-work, reset before editing it again, and put "what shipped" notes in the dated
-session section rather than in the cell.
+Tasks no longer share a file, which is the structural half of the same fix: a
+lane file is edited by one line of work at a time, and `log/<date>.md` takes the
+"what shipped" notes that used to make every branch edit the same cell.
 
 ## Ownership and updates
 Shell-owned files (the web components, the docs layout, the workflows, the packs shell files) may be replaced by `coreforge update` only when this site has not modified them. A modified shell file is never clobbered; the new version lands in `.coreforge/updates/` and the report names it. Site-owned files (`site.config.js`, the pages, the docs, the art, the repo docs, `package.json`) are never overwritten; the JSON manifests get a managed-key merge. The receipt `.coreforge/stamp.json` is committed. `coreforge update --check` is the fleet/CI probe; the doctor prints a one-line notice when the installed coreforge is newer than the receipt.
 
 ## The log
-Every session appends to `labs/TASKS.md`. This repo is a site, not a package: the release surface is `CHANGELOG.md` and the deploy lanes.
+Every session appends to `labs/tasks/log/<date>.md`. This repo is a site, not a package: the release surface is `CHANGELOG.md` and the deploy lanes.
 
 ## Recent component work (0.4.0 wave)
 

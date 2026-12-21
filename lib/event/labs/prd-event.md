@@ -1,7 +1,7 @@
 # PRD — @creadev.org/event
 
-Status: 0.3.1 · 2026-12-20 · lane `EVENT`
-Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [TASKS.md](./TASKS.md)
+Status: 0.4.0 · 2026-12-21 · lane `EVENT`
+Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [EVENT.md](../../labs/tasks/EVENT.md)
 
 ## What it is for
 
@@ -13,9 +13,9 @@ beyond what it declares.
 
 ## Surface
 
-`EventEmitter`, `EventHandler`, `EventOptions`, `PubSub`, `Queue`, `QueueJob`, `createEvent`, `createPubSub`, `createQueue`
+`EventEmitter`, `EventHandler`, `EventOptions`, `JournalCorruptError`, `PubSub`, `Queue`, `QueueJob`, `createEvent`, `createJournal`, `createPubSub`, `createQueue`
 
-2 test(s).
+12 test(s).
 
 ## Depends on
 

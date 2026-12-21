@@ -1,7 +1,7 @@
 # PRD — @creadev.org/network
 
-Status: 0.3.1 · 2026-12-20 · lane `NETWORK`
-Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [TASKS.md](./TASKS.md)
+Status: 0.3.2 · 2026-12-21 · lane `NETWORK`
+Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [NETWORK.md](../../labs/tasks/NETWORK.md)
 
 ## What it is for
 
@@ -13,9 +13,9 @@ beyond what it declares.
 
 ## Surface
 
-`CONFIG`, `CircuitBreaker`, `CircuitStatus`, `FetchOptions`, `LatencyStats`, `NetworkConfig`, `NetworkStatus`, `cacheClear`, `cacheGet`, `cacheSet`, `checkOnline`, `clear`, `fetchJson`, `fetchJsonWithRetry`, `fetchText`, `fetchWithRetry`, `getAllowedDomains`, `getCircuitStatus`, `getLatency`, `getLatencyStats`, `getStatus`, `isCacheEnabled`, `isDomainAllowed`, `isExpired`, `isOnline`, `measureLatency`, `network`, `networkFetch`, `online`, `setAllowedDomains`, `setCacheEnabled`, `setOnline`, `sleep`, `withRetry`, `withTimeout`
+`CONFIG`, `CircuitBreaker`, `CircuitStatus`, `FetchOptions`, `LatencyStats`, `NetworkConfig`, `NetworkStatus`, `cacheClear`, `cacheGet`, `cacheSet`, `checkOnline`, `clear`, `fetchJson`, `fetchJsonWithRetry`, `fetchText`, `fetchWithRetry`, `getAllowedDomains`, `getCircuitStatus`, `getLatency`, `getLatencyStats`, `getStatus`, `isCacheEnabled`, `isDomainAllowed`, `isExpired`, `isOnline`, `isPrivateAddress`, `measureLatency`, `network`, `networkFetch`, `online`, `setAllowedDomains`, `setCacheEnabled`, `setOnline`, `sleep`, `withRetry`, `withTimeout`
 
-2 test(s).
+10 test(s).
 
 ## Depends on
 

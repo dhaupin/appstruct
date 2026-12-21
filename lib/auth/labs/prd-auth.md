@@ -1,7 +1,7 @@
 # PRD — @creadev.org/auth
 
-Status: 0.3.1 · 2026-12-20 · lane `AUTH`
-Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [TASKS.md](./TASKS.md)
+Status: 0.3.2 · 2026-12-21 · lane `AUTH`
+Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [AUTH.md](../../labs/tasks/AUTH.md)
 
 ## What it is for
 
@@ -15,7 +15,7 @@ beyond what it declares.
 
 `Auth`, `AuthOptions`, `AuthSession`, `createAuth`, `createSession`, `validateSession`, `validateToken`
 
-2 test(s).
+6 test(s).
 
 ## Depends on
 

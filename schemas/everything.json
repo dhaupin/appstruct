@@ -70,6 +70,10 @@
     {
       "use": "@creadev.org/storage",
       "as": "storage"
+    },
+    {
+      "use": "@creadev.org/tasks",
+      "as": "tasks"
     }
   ]
 }

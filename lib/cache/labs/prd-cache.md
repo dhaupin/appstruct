@@ -1,7 +1,7 @@
 # PRD — @creadev.org/cache
 
-Status: 0.3.1 · 2026-12-20 · lane `CACHE`
-Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [TASKS.md](./TASKS.md)
+Status: 0.4.0 · 2026-12-21 · lane `CACHE`
+Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [CACHE.md](../../labs/tasks/CACHE.md)
 
 ## What it is for
 
@@ -13,9 +13,9 @@ beyond what it declares.
 
 ## Surface
 
-`Cache`, `CacheEntry`, `CacheOptions`, `CacheStats`, `LRU`, `createCache`
+`Cache`, `CacheEntry`, `CacheOptions`, `CacheStats`, `LRU`, `createCache`, `estimateBytes`
 
-1 test(s).
+17 test(s).
 
 ## Depends on
 

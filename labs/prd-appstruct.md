@@ -1,7 +1,7 @@
 # PRD — appstruct
 
 Status: draft · 2026-12-20 · lane `CORE`
-Companions: [TASKS.md](./TASKS.md) · [prd-repo.md](./prd-repo.md) · `docs/` (site)
+Companions: [tasks/](./tasks/) · [prd-repo.md](./prd-repo.md) · `docs/` (site)
 
 ## 1. The shape of the thing
 
@@ -65,7 +65,7 @@ A package qualifies as a component when all of this is true. `appstruct check
 | Tarball carries `dist/` and docs, never `src/` or tests | the last publish shipped compiled tests; `release:check` refuses it now |
 | A dated `CHANGELOG` receipt matching the version | the release lane reads it |
 | Tests that can fail | `sandbox` shipped `expect(true).toBe(true)` for months |
-| `README.md` with crosslinks, `AGENTS.md`, `DEPLOY.md`, `labs/prd-<name>.md`, `labs/TASKS.md` | a component renders as its own repo |
+| `README.md` with crosslinks, `AGENTS.md`, `DEPLOY.md`, `labs/prd-<name>.md` | a component renders as its own repo |
 | Declared `@creadev.org/*` dependencies at the range it was tested against | `framework` listed two of fifteen |
 | No import of `appstruct` | the dependency arrow only ever points up |
 | No reading of a sibling's `src/` | the published surface is the contract |
@@ -173,7 +173,6 @@ lib/<name>/
   SECURITY.md    where components that guard things say so
   labs/
     prd-<name>.md  what it is for, what it refuses to do
-    TASKS.md       its own task table, lane = the package name
   src/, docs/, dist/, package.json, tsconfig.json
 ```
 

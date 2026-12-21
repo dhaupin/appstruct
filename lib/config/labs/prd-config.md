@@ -1,7 +1,7 @@
 # PRD — @creadev.org/config
 
-Status: 0.3.1 · 2026-12-20 · lane `CONFIG`
-Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [TASKS.md](./TASKS.md)
+Status: 0.3.1 · 2026-12-21 · lane `CONFIG`
+Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [CONFIG.md](../../labs/tasks/CONFIG.md)
 
 ## What it is for
 

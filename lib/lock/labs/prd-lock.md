@@ -1,7 +1,7 @@
 # PRD — @creadev.org/lock
 
-Status: 0.3.1 · 2026-12-20 · lane `LOCK`
-Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [TASKS.md](./TASKS.md)
+Status: 0.4.0 · 2026-12-21 · lane `LOCK`
+Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [LOCK.md](../../labs/tasks/LOCK.md)
 
 ## What it is for
 
@@ -13,9 +13,9 @@ beyond what it declares.
 
 ## Surface
 
-`AcquireResult`, `Lock`, `LockOptions`, `LockToken`
+`AcquireResult`, `Lock`, `LockBusyError`, `LockOptions`, `LockToken`, `acquireFileLock`
 
-1 test(s).
+14 test(s).
 
 ## Depends on
 
