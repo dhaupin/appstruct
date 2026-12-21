@@ -50,7 +50,7 @@ Each component ships on its own tag, and appstruct ships on its own:
 ```bash
 npx appstruct list
 # .             1.0.0     v1.0.0
-# lib/api       0.3.3     @creadev.org/api@0.3.3
+# lib/api       0.3.4     @creadev.org/api@0.3.4
 # lib/auth      0.3.3     @creadev.org/auth@0.3.3
 # lib/cache     0.4.1     @creadev.org/cache@0.4.1
 # lib/config    0.3.3     @creadev.org/config@0.3.3

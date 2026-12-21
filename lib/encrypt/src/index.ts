@@ -232,5 +232,5 @@ export {
   seal,
   setNonceBudget,
   toBase64Url,
-} from './envelope';
-export type { EnvelopeHeader, OpenOptions, SealOptions } from './envelope';
+} from './envelope.js';
+export type { EnvelopeHeader, OpenOptions, SealOptions } from './envelope.js';
