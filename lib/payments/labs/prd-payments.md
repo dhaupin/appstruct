@@ -33,6 +33,39 @@ request is retried. This package is that model, and nothing else.
    external call, because an unrecorded charge is unrecoverable. `refund` calls
    the provider first, because a failed provider call should change nothing.
 
+## Consumers
+
+Five lanes, and one rule: **they adapt to the model**. A lane that cannot express
+its case files a change here with a conformance case; it does not fork the model
+and it does not put `db` into core.
+
+| Lane | State | What it gives us |
+| --- | --- | --- |
+| `dhaupin/gistory` | requirements in `labs/prd-tiers.md`; prototype somewhere | tiers and pricing — the first real shape |
+| `dhaupin/railyard` | named in T052 | |
+| `dhaupin/synmergia` | named in T052 | |
+| `weisync` | more built than Gistory, older, predates this model | prior art to read, not to copy |
+| dogfood app | unnamed | if it needs a special case, the model is wrong |
+
+Per lane we need: currencies (any zero-decimal?), refund policy (full, partial,
+both), one-shot vs recurring, payouts or charges only, webhook events and who
+verifies them, and whether stored amounts are tax-inclusive.
+
+Those answers decide the next two ports — subscriptions/orders and webhooks —
+which is why they are an issue (appstruct#27) rather than a guess in code.
+
+## Producer adapter: Stripe first
+
+PaymentIntents, not Charges: card data never enters this model, so there is no
+PAN in any type and no PCI surface we own. The caller's idempotency key goes to
+Stripe as `Idempotency-Key` — our store guarantees one payment per key and Stripe
+guarantees one charge per key, and a retry after a timeout is exactly where those
+two disagree.
+
+`requires_action` is not one of our states and does not become one: the adapter
+resolves it (fail with a reason, or hold in `processing` and look it up) and says
+which.
+
 ## Not in scope
 
 | Excluded | Why |
@@ -42,11 +75,18 @@ request is retried. This package is that model, and nothing else.
 | a bundled provider | a socket stack in every consumer, and a dialect decision nobody asked for |
 | auto-migrating | a dependency you cannot roll back |
 
-## Open
+## Open, with an issue each
 
-- Webhooks: delivery, retry and signature verification. `qos` has the retry
-  already; the signature and the replay defence are the work.
-- Subscriptions and orders: the shapes are not settled, and guessing here would
-  freeze them into a port.
-- Metadata validation: `Record<string, string>` today, unvalidated. Whoever
-  reconciles on it will need a contract.
+| Issue | Subject |
+| --- | --- |
+| appstruct#25 | Stripe producer adapter |
+| appstruct#26 | the db-backed store must pass `storeConformance` |
+| appstruct#27 | consumer lanes and the use-case inventory |
+| appstruct#28 | `lock`: port vant's stale+grace takeover (ours is behind) |
+| appstruct#29 | `qos`: a monotonic clock cannot answer freshness after a forwards step |
+
+Webhooks stay unscheduled until #27 says which events the lanes need: delivery,
+retry and signature are three decisions and `qos` already owns the retry.
+Subscriptions stay unscheduled for the same reason.
+Metadata is `Record<string, string>` and unvalidated; whoever reconciles on it
+needs a contract first.
