@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-21
+
+### Fixed
+
+- A re-cut, with no change to the package. 0.3.4 shipped this code, and the
+  ladder that judged it asked the registry about the monorepo's own
+  `appstruct@1.0.0` instead of the package being cut, so it reported a 404 on a
+  tarball that was correct. The tree now pins the coreforge that takes the
+  package identity from the lane, and 0.3.5 is the cut that proves the ladder.
+
 ## [0.3.4] - 2026-12-21
 
 ### Added
