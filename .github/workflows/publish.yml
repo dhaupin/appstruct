@@ -189,12 +189,13 @@ jobs:
             for (const k of ['aud','repository','workflow_ref','environment','ref','event_name'])
               console.log('claim '+k+'='+(c[k] ?? '(absent)'));
           "
-          NAME=$(node -p "require('./${{ steps.resolve.outputs.dir }}/package.json').name")
-          echo "probing $NAME"
-          curl -sS -o /tmp/body -w "exchange HTTP %{http_code}\n" -X POST \
-            -H "Authorization: Bearer $TOKEN" \
-            "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/${NAME//\//%2f}"
-          head -c 300 /tmp/body; echo
+          for NAME in appstruct @creadev.org/api @creadev.org/escrow; do
+            echo "probing $NAME"
+            curl -sS -o /tmp/body -w "exchange HTTP %{http_code}\n" -X POST \
+              -H "Authorization: Bearer $TOKEN" \
+              "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/${NAME//\//%2f}"
+            head -c 300 /tmp/body; echo
+          done
 
       - name: Install (hermetic when a lockfile ships)
         working-directory: ${{ steps.resolve.outputs.dir }}
