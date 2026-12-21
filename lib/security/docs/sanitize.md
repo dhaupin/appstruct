@@ -2,7 +2,7 @@
 permalink: sanitize/
 layout: default
 title: Sanitizers and WAF
-description: "Paths, URLs, filenames, HTML, headers, and the WAF: what each sanitizer returns and where it refuses."
+description: "Paths, URLs, filenames, HTML, headers, and the WAF - what each sanitizer returns and where it refuses."
 nav_order: 4
 ---
 

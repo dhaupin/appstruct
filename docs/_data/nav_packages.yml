@@ -1,0 +1,36 @@
+- title: "@creadev.org/security"
+  items:
+  - title: creadev-security docs
+    url: /security/
+  - title: Trust model
+    url: /security/trust-model/
+  - title: Firewall
+    url: /security/firewall/
+  - title: Sanitizers and WAF
+    url: /security/sanitize/
+  - title: Rate limiting
+    url: /security/rate-limit/
+  - title: CORS
+    url: /security/cors/
+  - title: Validation
+    url: /security/validation/
+  - title: Use with Vant
+    url: /security/vant/
+- title: "@creadev.org/qos"
+  items:
+  - title: creadev-qos docs
+    url: /qos/
+  - title: Retry and circuit breaking
+    url: /qos/retry/
+  - title: Timeouts
+    url: /qos/timeout/
+  - title: qosFetch
+    url: /qos/qos-fetch/
+  - title: Bulkhead
+    url: /qos/bulkhead/
+  - title: Throttler
+    url: /qos/throttler/
+  - title: isSecureRequest
+    url: /qos/http/
+  - title: Use with Vant
+    url: /qos/vant/
