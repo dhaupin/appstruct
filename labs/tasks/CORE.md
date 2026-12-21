@@ -35,3 +35,5 @@ refs. What shipped belongs in `log/<date>.md`, not in a row.
 | T067-CORE-59PE0 | appstruct's own first publish waits on coreforge 1.10.0: prepublishOnly runs sync:check | todo | - | 2026-12-21 | - |
 | T068-CORE-S3VMC | node_modules is tracked as a symlink to /tmp/deps/node_modules | todo | - | 2026-12-21 | - |
 | T069-CORE-QPG6P | README standard: one link bar (creadev, appstruct site, docs, npm, appstruct npm, source) on every package | done | - | 2026-12-21 | - |
+| T070-CORE-GR0AZ | The six published versions still carry the old README: a patch release is what updates the npm pages | todo | - | 2026-12-21 | - |
+| T071-CORE-1B4Z4 | No per-component docs pages exist for db, payments, runtime and tasks, so their README docs links answer 404 | todo | - | 2026-12-21 | - |
