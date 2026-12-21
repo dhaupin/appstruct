@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-21
+
+### Added
+
+- A CommonJS build. `require('@creadev.org/api')` used to throw
+  `ERR_PACKAGE_PATH_NOT_EXPORTED`: the exports map named only an `import`
+  condition, so a CJS consumer could not load the package at all. The tarball now
+  carries `dist/cjs/` beside `dist/`, the same shape qos and security ship.
+
 ## [0.3.3] - 2026-12-21
 
 The package ships its own docs page, in the tarball and on the site.
