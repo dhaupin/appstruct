@@ -22,4 +22,4 @@ refs. What shipped belongs in `log/<date>.md`, not in a row.
 | T048-CORE-E7091 | first manual publish of the 15 components | todo | - | - | - |
 | T049-CORE-0BJY6 | cut appstruct 0.9.0 | todo | - | - | - |
 | T050-CORE-Y23MM | typed config and `bind` members | todo | - | - | - |
-| T057-CORE-8Y0TP | port the hardening `vant` has since built | in progress | - | - | - |
+| T057-CORE-8Y0TP | port the hardening `vant` has since built | done | openhands | 2026-12-21 | appstruct#22 appstruct#31 |
