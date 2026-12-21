@@ -23,6 +23,7 @@
     "release:check": "node scripts/release-check.mjs",
     "appstruct": "node bin/appstruct.js",
     "check:components": "node bin/appstruct.js check",
+    "pretasks": "npm run build --workspace lib/tasks",
     "tasks": "node lib/tasks/dist/cli.js"
   },
   "engines": {
