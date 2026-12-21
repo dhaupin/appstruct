@@ -44,6 +44,10 @@
       "as": "network"
     },
     {
+      "use": "@creadev.org/payments",
+      "as": "payments"
+    },
+    {
       "use": "@creadev.org/qos",
       "as": "qos"
     },
