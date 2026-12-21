@@ -4,6 +4,11 @@
  * Event emitter, pub/sub, queue.
  */
 
+import { randomBytes } from 'node:crypto';
+
+export { createJournal, JournalCorruptError } from './journal.js';
+export type { DurableEvent, Journal, JournalOptions, JournalRead } from './journal.js';
+
 export type EventHandler<T = unknown> = (data: T) => void;
 
 export interface EventOptions {
@@ -75,7 +80,9 @@ export class Queue {
   private queue: string[] = [];
 
   enqueue(type: string, data: unknown): string {
-    const id = Math.random().toString(36).substring(2, 10);
+    // Job ids address stored work; a collision loses a job and a predictable
+    // id is guessable by anything that can submit one.
+    const id = randomBytes(12).toString('base64url');
     const job: QueueJob = { id, type, data, status: 'pending', createdAt: Date.now() };
     this.jobs.set(id, job);
     this.queue.push(id);
