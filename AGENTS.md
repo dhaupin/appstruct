@@ -118,6 +118,16 @@ table, not the root one.
     npm run update:check report what an update would do (exit 1 when behind)
     npx coreforge doctor the truth battery
 
+## tsconfig rules (learned the hard way)
+
+- `exclude` is a top-level key. Inside `compilerOptions` it is not a setting,
+  it is `TS5023: Unknown compiler option`, and `tsc` exits non-zero while still
+  emitting `dist/`. That combination is why it survived: the release check reads
+  `dist/` and passes, so nothing ever failed loudly.
+- `moduleResolution: "bundler"` is for ESM only. A `tsconfig.cjs.json` that
+  inherits it and sets `module: "CommonJS"` is `TS5095`; the CJS config needs
+  `moduleResolution: "node"`.
+
 ## The staging loop
 
 `staging` is the working lane; `main` is the release. PRs squash.
