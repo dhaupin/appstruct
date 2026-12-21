@@ -1,0 +1,32 @@
+{
+  "_": "Which lane file owns which component, and which lanes are areas rather than components. `node bin/appstruct.js check` refuses a component with no lane, a lane file nothing owns, and a doc that names a lane file that is not there.",
+  "components": {
+    "api": "API",
+    "auth": "AUTH",
+    "cache": "CACHE",
+    "config": "CONFIG",
+    "db": "DB",
+    "encrypt": "ENCRYPT",
+    "escrow": "ESCROW",
+    "event": "EVENT",
+    "lock": "LOCK",
+    "network": "NETWORK",
+    "payments": "PAY",
+    "qos": "QOS",
+    "runtime": "RUNTIME",
+    "sandbox": "SANDBOX",
+    "security": "SECURITY",
+    "server": "SERVER",
+    "storage": "STORAGE",
+    "tasks": "CORE"
+  },
+  "areas": {
+    "CORE": "repo-level work: the manager, the release lanes, the tooling every component uses",
+    "FILES": "the file and path surface shared across components",
+    "I18N": "translation and locale handling",
+    "JOBS": "scheduled and background work",
+    "MAIL": "outbound mail",
+    "SITE": "the docs site and its deployment",
+    "LIB": "work that spans the library rather than one component: the build, the READMEs, a cycle between packages"
+  }
+}

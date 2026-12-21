@@ -40,6 +40,14 @@ schema.sql          DDL as data, never applied
   `PAYMENT_NOT_FOUND`, `DUPLICATE_IDEMPOTENCY_KEY`, `VERSION_CONFLICT`,
   `PAYMENT_INVALID`.
 
+## Tasks
+
+Rows are in the `PAY` lane, [`labs/tasks/PAY.md`](../../labs/tasks/PAY.md) — the
+lane keeps the name it already had rather than `PAYMENTS`. Add one with
+`node lib/tasks/dist/cli.js add --lane PAY --title "..."` rather than by hand: a
+hand-written row is how the `QOS` lane got two `T001`s. What shipped belongs in
+`labs/tasks/log/<date>.md`.
+
 ## Open
 
 - No provider adapter ships yet. It needs a real sandbox to test.

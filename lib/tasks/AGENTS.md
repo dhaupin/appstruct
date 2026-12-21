@@ -40,5 +40,11 @@ src/cli.ts       check, mint, index, migrate
 
 ## Where the tasks live
 
-`labs/tasks/` in the repo root, not per package. This package's own lane is at
-the root like everyone else's.
+`labs/tasks/` in the repo root, not per package. This package does not get a lane
+of its own: its work is repo-level, so its rows are in `CORE`,
+[`labs/tasks/CORE.md`](../../labs/tasks/CORE.md), next to the release lanes and
+the manager itself. `labs/tasks/components.json` records that mapping so the
+doc contract can check it.
+
+The formats and rules here are the ones the family uses, which means this package
+is edited by the same CLI it ships: dogfood it, do not hand-edit a row.

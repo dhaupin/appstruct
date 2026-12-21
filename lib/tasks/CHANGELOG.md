@@ -1,5 +1,26 @@
 # Changelog
 
+## [Unreleased]
+
+The commands that make a row an edit rather than a careful transcription.
+
+- **`add`, `close`, `set`**: mint the key, append the row, move its status. They
+  refuse what the table cannot represent - a title with a pipe or a newline, a
+  status outside the four, a date that is not `YYYY-MM-DD`, a ref that is not a
+  ref - so the failure happens at the command instead of at the next `check`.
+  Both adopters hand-wrote their first rows and one minted `T001` twice in one
+  lane; nothing in the format could catch that, and a command can.
+- **`log`**: append to `log/<date>.md`, creating the file with its `# <date>`
+  heading. Existing text is never rewritten.
+- **`fmt`**: rewrite rows and the README canonically. On appstruct's own store it
+  is a no-op, which is the point: it is safe to run after any edit.
+- **`list`**: open rows, as text or `--json`.
+- **`formatLane` refuses a cell it cannot round-trip** rather than escaping the
+  pipe. The old escape produced a row that split into the wrong number of cells
+  and failed to read back.
+- **`addTask`/`updateTask`/`appendLog`** are exported, so a caller does not have
+  to shell out to keep a store.
+
 ## [0.1.0] - 2026-12-21
 
 The format, the rules, and the migration off a single `TASKS.md`.

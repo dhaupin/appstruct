@@ -62,15 +62,52 @@ append, which is what keeps it conflict-free.
 ## Commands
 
 ```sh
-creadev-tasks check [dir]                  # validate (default: labs/tasks)
-creadev-tasks mint --lane PAY --count 2    # print fresh keys
-creadev-tasks index [dir]                  # rewrite the store README
-creadev-tasks migrate <file> --out <dir>   # TASKS.md -> lane files
+creadev-tasks check [dir]                     # validate (default: labs/tasks)
+creadev-tasks list  [--status todo] [--json]  # what is open, by lane
+creadev-tasks add   --lane PAY --title "..." [--owner x] [--link #25] [--date YYYY-MM-DD]
+creadev-tasks close <KEY> [--link #26]        # status done, links unioned
+creadev-tasks set   <KEY> [--status ...] [--owner ...] [--title ...] [--link ...]
+creadev-tasks log   --title "..." --body "..."   # append to log/<date>.md
+creadev-tasks mint  --lane PAY --count 2      # print fresh keys
+creadev-tasks fmt   [dir]                     # rewrite rows and the README canonically
+creadev-tasks index [dir]                     # rewrite the store README only
+creadev-tasks migrate <file> --out <dir>      # TASKS.md -> lane files
 ```
 
 `check` exits 1 and names every problem with a file and line. It catches what a
 careful read of one file cannot: the duplicate key, the number two lanes both
 claimed, the report citing a task that does not exist.
+
+`add` is the command to use instead of typing a row. It mints the key, refuses a
+title the table cannot represent (a pipe splits the cell, a newline ends the row),
+checks the status, the date and every link, and prints the key so the shell can
+keep it:
+
+```sh
+K=$(creadev-tasks add --lane PAY --title "write the producer" --link #26)
+creadev-tasks close "$K" --link dhaupin/appstruct#34
+```
+
+Both adopters hand-wrote their first rows, and one of them minted `T001` twice in
+a single lane. The format cannot stop that; the command can.
+
+## Which component owns which lane
+
+A repo that hosts several packages needs one answer to "where does a change to
+`payments` go". Declare it once, in `labs/tasks/components.json`:
+
+```json
+{
+  "components": { "payments": "PAY", "tasks": "CORE" },
+  "areas": { "CORE": "repo-level work", "SITE": "the docs site" }
+}
+```
+
+Two components in the appstruct tree do not follow the "name uppercased" rule:
+`payments` keeps the `PAY` lane it already had, and `tasks` shares `CORE` because
+its work is repo-level. With the map in place, a doc contract check can refuse
+three things: a component with no lane, a doc that names a lane file that is not
+there, and a lane file nothing owns.
 
 ## Adopting it in a repo that has a `TASKS.md`
 

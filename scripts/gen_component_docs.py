@@ -25,6 +25,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+# Which lane file owns each component. The map is data, not a convention, because
+# two components do not follow the "name uppercased" rule: `payments` keeps the
+# lane it already had, and `tasks` shares the repo-level CORE lane rather than
+# claiming a lane of its own.
+LANES = json.loads((ROOT / "labs/tasks/components.json").read_text())["components"]
+
 SITE = "https://creadev.org"
 PROJECT = "https://appstruct.creadev.org"
 DOCS = "https://docs.creadev.org/appstruct"
@@ -157,7 +163,7 @@ def readme(name: str, d: dict) -> str:
 
 def agents(name: str, d: dict, f: dict) -> str:
     deps = ", ".join(f"`{k}`" for k in f["deps"]) or "none"
-    lane = name.upper()
+    lane = LANES.get(name, name.upper())
     return f"""# AGENTS.md — @creadev.org/{name}
 
 > Canonical guide for agents working in this package. Part of
@@ -186,11 +192,25 @@ labs/prd-{name}.md   what this is for and what it refuses to do
 DEPLOY.md            how it ships
 ```
 
+## Tasks
+
+Rows are in the `{lane}` lane of the repo store, [`labs/tasks/{lane}.md`](../../labs/tasks/{lane}.md).
+Do not add a task file to this package: one lane lives in one file, or two
+branches edit one table and a duplicate key hides where nothing reads it. Add a
+row with the tool rather than by hand —
+
+```bash
+node lib/tasks/dist/cli.js add --lane {lane} --title "..." --link #25
+node lib/tasks/dist/cli.js close <KEY> --link #26
+```
+
+A hand-written row is how the `QOS` lane got two `T001`s. What shipped belongs in
+`labs/tasks/log/<date>.md`, and a row's title says what is left, not what is done.
+
 ## Conventions
 
-- {f['tests']} test(s) today. A thin suite is a known gap, listed in the
-  `{lane}` lane of the repo task store (`labs/tasks/{lane}.md`) — add to it
-  rather than working around it.
+- {f['tests']} test(s) today. A thin suite is a known gap: add the row for it
+  before working around it.
 - Errors are thrown, not returned, unless the surface already returns a result
   object. Do not mix the two in one function.
 - No `self`, `window` or `document`: this runs in Node. `globalThis` is the
@@ -247,7 +267,7 @@ publishing lands in `dhaupin/coreforge`.
 
 
 def prd(name: str, d: dict, f: dict) -> str:
-    lane = name.upper()
+    lane = LANES.get(name, name.upper())
     exports = ", ".join(f"`{e}`" for e in f["exports"]) or "(namespaced re-exports)"
     deps = "\n".join(f"- `{k}`" for k in f["deps"]) or "- none"
     refuses = "\n".join(f"- {r}" for r in d["refuses"])

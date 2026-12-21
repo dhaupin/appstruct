@@ -3,8 +3,15 @@
  * creadev-tasks - the store from a shell.
  *
  *   creadev-tasks check  [dir]           validate (default: labs/tasks)
+ *   creadev-tasks list   [dir]           open rows, as text or --json
+ *   creadev-tasks add    --lane PAY --title "..." [--status todo] [--owner x]
+ *                        [--link #12 ...] [--date YYYY-MM-DD]
+ *   creadev-tasks close  <KEY> [--link ...] [--date ...]
+ *   creadev-tasks set    <KEY> [--status ...] [--owner ...] [--title ...] [--link ...]
+ *   creadev-tasks log    [dir] --title "..." (--body "..." | --file <path> | --stdin)
  *   creadev-tasks mint   --lane PAY -n 2 print new keys for a lane
- *   creadev-tasks index  [dir]           rewrite the store's README
+ *   creadev-tasks fmt    [dir]           rewrite every lane file and the README
+ *   creadev-tasks index  [dir]           rewrite the store's README only
  *   creadev-tasks migrate <file> --out <dir> --date YYYY-MM-DD
  *
  * Exit codes: 0 clean, 1 problems found, 2 the command was wrong.
@@ -13,9 +20,11 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { mintKeys, scanKeys } from './key.js'
+import { mintKeys, parseKey, scanKeys } from './key.js'
 import { migrateLegacy, migrationFiles } from './migrate.js'
+import { addTask, appendLog, type LogEntry, updateTask } from './mutate.js'
 import { readStore } from './read.js'
+import { formatLane, parseLane, type Task, type TaskStatus } from './store.js'
 import { renderIndex } from './validate.js'
 import { validateReports } from './validate.js'
 
@@ -109,15 +118,175 @@ function migrate(source: string, out: string, date: string): number {
   return 0
 }
 
+
+const today = (): string => new Date().toISOString().slice(0, 10)
+
+/** Every key in the store under `dir`, so a mint cannot collide across lanes. */
+function storeKeys(dir: string): Set<string> {
+  return new Set(readStore({ dir }).report.tasks.map((task) => task.id))
+}
+
+/** The rows of one lane, or none when the file does not exist yet. */
+function laneTasks(dir: string, lane: string): Task[] {
+  const path = join(dir, `${lane}.md`)
+  if (!existsSync(path)) return []
+  const parsed = parseLane(lane, readFileSync(path, 'utf8'), `${dir}/${lane}.md`)
+  if (parsed.problems.length) {
+    const [problem] = parsed.problems
+    throw new Error(`${problem.where}: ${problem.message} [${problem.code}]`)
+  }
+  return parsed.tasks
+}
+
+function writeLane(dir: string, lane: string, tasks: Task[]): void {
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, `${lane}.md`), formatLane(lane, tasks))
+}
+
+function refuse(command: string, error: unknown): number {
+  console.error(`tasks: ${command}: ${(error as Error).message}`)
+  return 2
+}
+
+function add(dir: string, flags: Record<string, string>, extra: string[]): number {
+  const lane = (flags.lane ?? '').toUpperCase()
+  if (!lane) return refuse('add', new Error('--lane is required'))
+  try {
+    const tasks = laneTasks(dir, lane)
+    const existing = storeKeys(dir)
+    const { task, tasks: next } = addTask(tasks, {
+      lane,
+      title: flags.title ?? '',
+      status: flags.status as TaskStatus | undefined,
+      owner: flags.owner,
+      updated: flags.date ?? today(),
+      links: [...(flags.link ? [flags.link] : []), ...extra],
+      existing,
+    })
+    writeLane(dir, lane, next)
+    console.log(task.id)
+    return 0
+  } catch (error) {
+    return refuse('add', error)
+  }
+}
+
+function move(dir: string, id: string | undefined, flags: Record<string, string>, extra: string[], close: boolean): number {
+  if (!id) return refuse('set', new Error('a task key is required, e.g. T052-PAY-EJ2DK'))
+  const lane = parseKey(id)?.lane
+  if (!lane) return refuse('set', new Error(`"${id}" is not a task key`))
+  try {
+    const tasks = laneTasks(dir, lane)
+    const before = tasks.find((task) => task.id === id)
+    if (!before) throw new Error(`no task ${id} in ${lane}.md`)
+    const links = flags.link || extra.length
+      ? [...new Set([...before.links, ...(flags.link ? [flags.link] : []), ...extra])]
+      : undefined
+    const { task, tasks: next } = updateTask(tasks, id, {
+      title: flags.title,
+      status: close ? 'done' : (flags.status as TaskStatus | undefined),
+      owner: flags.owner,
+      updated: flags.date ?? today(),
+      links,
+    })
+    writeLane(dir, lane, next)
+    console.log(`${task.id} ${task.status}${task.links.length ? ' ' + task.links.join(' ') : ''}`)
+    return 0
+  } catch (error) {
+    return refuse(close ? 'close' : 'set', error)
+  }
+}
+
+function list(dir: string, flags: Record<string, string>): number {
+  const store = readStore({ dir })
+  const wanted = flags.status
+  const lane = flags.lane?.toUpperCase()
+  const rows = store.report.tasks.filter(
+    (task) => (!wanted || task.status === wanted) && (!lane || task.lane === lane),
+  )
+  if (flags.json === 'true') {
+    console.log(JSON.stringify(rows, null, 2))
+    return store.problems.length ? 1 : 0
+  }
+  for (const task of rows) {
+    const refs = task.links.length ? ` ${task.links.join(' ')}` : ''
+    console.log(`${task.id}  ${task.status.padEnd(11)} ${task.title}${refs}`)
+  }
+  const open = rows.filter((task) => task.status !== 'done').length
+  console.log(`tasks: ${rows.length} row(s), ${open} open`)
+  return store.problems.length ? 1 : 0
+}
+
+function log(dir: string, flags: Record<string, string>): number {
+  const date = flags.date ?? today()
+  const body = flags.stdin === 'true'
+    ? readFileSync(0, 'utf8')
+    : flags.file
+      ? readFileSync(flags.file, 'utf8')
+      : flags.body ?? ''
+  try {
+    const path = join(dir, 'log', `${date}.md`)
+    const entry: LogEntry = { heading: flags.title, body }
+    const existing = existsSync(path) ? readFileSync(path, 'utf8') : null
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, appendLog(existing, date, entry))
+    console.log(`tasks: appended to ${path}`)
+    return 0
+  } catch (error) {
+    return refuse('log', error)
+  }
+}
+
+function fmt(dir: string): number {
+  const store = readStore({ dir })
+  if (store.problems.length) {
+    for (const problem of store.problems) console.error(`tasks: ${problem.where}: ${problem.message} [${problem.code}]`)
+    console.error('tasks: fmt: refusing to rewrite a store that does not validate')
+    return 1
+  }
+  let changed = 0
+  for (const file of store.files) {
+    const text = formatLane(file.lane, store.report.tasks.filter((task) => task.lane === file.lane))
+    if (text !== file.text) {
+      writeFileSync(join(dir, `${file.lane}.md`), text)
+      changed++
+    }
+  }
+  const lanes = store.files.map((file) => file.lane).sort()
+  const indexText = renderIndex(store.report, lanes)
+  if (!existsSync(join(dir, 'README.md')) || readFileSync(join(dir, 'README.md'), 'utf8') !== indexText) {
+    writeFileSync(join(dir, 'README.md'), indexText)
+    changed++
+  }
+  console.log(`tasks: fmt wrote ${changed} file(s)`)
+  return 0
+}
+
 function main(argv: string[]): number {
   const { command, positional, flags } = parseArgs(argv)
+  // Where the store is: `--dir` always wins. Only the commands whose first
+  // positional really is a directory fall back to it, so `close <KEY>` cannot
+  // read the key as a path.
   const dir = flags.dir ?? positional[0] ?? 'labs/tasks'
+  const storeDir = flags.dir ?? 'labs/tasks'
 
   switch (command) {
     case 'check':
       return check(dir, flags.json === 'true')
+    case 'list':
+      return list(dir, flags)
+    case 'add':
+      return add(storeDir, flags, positional)
+    case 'close':
+      return move(storeDir, positional[0], flags, positional.slice(1), true)
+    case 'set':
+      return move(storeDir, positional[0], flags, positional.slice(1), false)
+    case 'log':
+      return log(storeDir, flags)
+    case 'fmt':
+      return fmt(dir)
     case 'mint':
-      return mint(flags.lane, Number(flags.n ?? flags.count ?? 1), dir, flags.scan ? [flags.scan] : [])
+      return mint(flags.lane, Number(flags.n ?? flags.count ?? 1), storeDir, flags.scan ? [flags.scan] : [])
     case 'index':
       return index(dir)
     case 'migrate': {
@@ -129,7 +298,7 @@ function main(argv: string[]): number {
       return migrate(source, flags.out ?? 'labs/tasks', flags.date ?? new Date().toISOString().slice(0, 10))
     }
     default:
-      console.error(`tasks: unknown command "${command}" (check, mint, index, migrate)`)
+      console.error(`tasks: unknown command "${command}" (check, list, add, close, set, log, mint, fmt, index, migrate)`)
       return 2
   }
 }

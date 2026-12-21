@@ -22,7 +22,8 @@
     "build:lib": "node scripts/build-workspaces.mjs",
     "release:check": "node scripts/release-check.mjs",
     "appstruct": "node bin/appstruct.js",
-    "check:components": "node bin/appstruct.js check"
+    "check:components": "node bin/appstruct.js check",
+    "tasks": "node lib/tasks/dist/cli.js"
   },
   "engines": {
     "node": ">=20.19"

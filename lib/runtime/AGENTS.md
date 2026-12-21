@@ -26,11 +26,25 @@ labs/prd-runtime.md   what this is for and what it refuses to do
 DEPLOY.md            how it ships
 ```
 
+## Tasks
+
+Rows are in the `RUNTIME` lane of the repo store, [`labs/tasks/RUNTIME.md`](../../labs/tasks/RUNTIME.md).
+Do not add a task file to this package: one lane lives in one file, or two
+branches edit one table and a duplicate key hides where nothing reads it. Add a
+row with the tool rather than by hand —
+
+```bash
+node lib/tasks/dist/cli.js add --lane RUNTIME --title "..." --link #25
+node lib/tasks/dist/cli.js close <KEY> --link #26
+```
+
+A hand-written row is how the `QOS` lane got two `T001`s. What shipped belongs in
+`labs/tasks/log/<date>.md`, and a row's title says what is left, not what is done.
+
 ## Conventions
 
-- 4 test(s) today. A thin suite is a known gap, listed in the
-  `RUNTIME` lane of the repo task store (`labs/tasks/RUNTIME.md`) — add to it
-  rather than working around it.
+- 4 test(s) today. A thin suite is a known gap: add the row for it
+  before working around it.
 - Errors are thrown, not returned, unless the surface already returns a result
   object. Do not mix the two in one function.
 - No `self`, `window` or `document`: this runs in Node. `globalThis` is the

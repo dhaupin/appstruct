@@ -137,6 +137,20 @@ function checkComponents(problems) {
       if (!existsSync(join(dir, doc))) problems.push(`${at}: no ${doc}`)
     }
 
+    // The task store: a component names its lane, and the lane exists. A doc
+    // pointing at a file that is not there is worse than no pointer: it reads as
+    // "your work is recorded somewhere", and it is not.
+    const lane = laneOf(name)
+    if (!lane) problems.push(`${at}: no lane in labs/tasks/components.json, so its work has no home`)
+    else {
+      const ref = `labs/tasks/${lane}.md`
+      const agentsPath = join(dir, 'AGENTS.md')
+      if (existsSync(agentsPath) && !read(agentsPath).includes(ref)) {
+        problems.push(`${at}: AGENTS.md never points at ${ref}`)
+      }
+      if (!existsSync(join(ROOT, ref))) problems.push(`${at}: ${ref} does not exist`)
+    }
+
     const files = pkg.files || []
     if (!files.includes('dist')) problems.push(`${at}: files does not ship dist`)
     if (files.some((f) => f.includes('src') || f.includes('test'))) {
@@ -164,7 +178,41 @@ function checkComponents(problems) {
       if (!imported.has(dep)) problems.push(`${at}: declares ${dep} but never imports it`)
     }
   }
+  problems.push(...taskStoreProblems())
   return names.length
+}
+
+/** `labs/tasks/components.json`: the component lanes and the area lanes. */
+function laneRegistry() {
+  const path = join(ROOT, 'labs/tasks/components.json')
+  if (!existsSync(path)) return { components: {}, areas: {} }
+  return JSON.parse(read(path))
+}
+
+const laneOf = (name) => laneRegistry().components[name]
+
+/**
+ * Store-level coverage: every lane file is owned, and the retired single file
+ * has not come back. This is the rule no single component's docs can see.
+ */
+function taskStoreProblems() {
+  const problems = []
+  if (existsSync(join(ROOT, 'labs/TASKS.md'))) {
+    problems.push('labs/TASKS.md is back: the store replaced it, and two tables is how keys diverge')
+  }
+  const { components, areas } = laneRegistry()
+  const owned = new Set([...Object.values(components), ...Object.keys(areas)])
+  const storeDir = join(ROOT, 'labs/tasks')
+  if (!isDir(storeDir)) return [...problems, 'labs/tasks: no store']
+  for (const entry of readdirSync(storeDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.md')) continue
+    const lane = entry.name.replace(/\.md$/, '')
+    if (lane === 'README') continue
+    if (!owned.has(lane)) {
+      problems.push(`labs/tasks/${entry.name}: no component and no area owns this lane; add it to components.json or fold the rows in`)
+    }
+  }
+  return problems
 }
 
 // What the caller knows about each component: where it lives, what version it
