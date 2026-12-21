@@ -38,6 +38,58 @@ something inside one process, so there is no global one to reach for.
 | `forceRelease(agentId)`, `clear()` | Break a lock regardless of token |
 | `getStatus()` | `{ locks, uptime }` |
 
+`Lock` is a `Map`. It coordinates callers inside one process and nothing else:
+two CLIs pointed at the same directory, or a cron run overlapping the one before
+it, both hold "the lock" and both proceed. That is not a bug in `Lock`, it is the
+wrong tool when the contender is another process.
+
+### FileLock
+
+A lock file, for when the contenders are processes:
+
+```typescript
+import { acquireFileLock, LockBusyError } from '@creadev.org/lock';
+
+let lock;
+try {
+  lock = await acquireFileLock({ path: '/var/run/appeals/run.lock', staleMs: 30_000, timeoutMs: 5_000 });
+} catch (error) {
+  if (error instanceof LockBusyError) {
+    console.error(`another run is in progress: pid ${error.owner?.pid}`);
+    process.exit(1);
+  }
+  throw error;
+}
+try {
+  await run();
+} finally {
+  lock.release();
+}
+```
+
+| Member | Description |
+|---|---|
+| `acquireFileLock({ path, staleMs?, timeoutMs?, retryMs? })` | Take the lock, wait, or throw `LockBusyError` |
+| `handle.release()` | Remove it if this handle still owns it; `false` otherwise |
+| `handle.owner` | `{ pid, host, created, nonce }` as written to the file |
+| `LockBusyError` | `code: 'LOCK_BUSY'`, `owner` is the record the file held |
+
+**What the file proves.** That the creation was atomic: `open(path, 'wx')` is one
+syscall, so two writers cannot both succeed. That is the whole lock.
+
+**What it does not prove.** That the holder is alive. A record older than
+`staleMs`, or naming a dead pid **on this host**, is treated as abandoned and
+broken. A pid from another host proves nothing — process tables are not shared —
+so a cross-host lock never breaks on liveness, only on age.
+
+**Nonce-checked release.** `release()` removes the file only if it still holds
+this handle's nonce. After a stale break, the file belongs to whoever took it
+next, and a late `release()` from the old holder must not delete their lock.
+
+**Exit hook.** One `process.once('exit')` listener covers every lock the process
+holds, so a clean exit releases without a listener leak. `SIGKILL` bypasses it
+entirely — `staleMs` is the guarantee, the hook is a convenience.
+
 ## License
 
 MIT

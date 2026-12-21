@@ -15,7 +15,11 @@
  * ============================================================================
  */
 
+import { randomBytes } from 'node:crypto';
 import { withTimeout } from '@creadev.org/qos/timeout';
+
+export { acquireFileLock, LockBusyError } from './file-lock.js';
+export type { FileLockHandle, FileLockOptions, FileLockOwner } from './file-lock.js';
 
 // ============================================================================
 // CONFIG
@@ -69,9 +73,9 @@ export class Lock {
   // ---------------------------------------------------------------------------
 
   private _generateToken(agentId: string): string {
-    const timestamp = Date.now().toString(36);
-    const random = Math.random().toString(36).slice(2, 10);
-    return `${agentId}-${timestamp}-${random}`;
+    // A token guards a mutual-exclusion decision, so it must not be guessable;
+    // Math.random() is a PRNG with a recoverable state.
+    return `${agentId}-${randomBytes(16).toString('base64url')}`;
   }
 
   // ---------------------------------------------------------------------------
