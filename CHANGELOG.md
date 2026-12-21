@@ -8,10 +8,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ### Added
 
-- Docs pages for `@creadev.org/db`, `@creadev.org/payments` and
-  `@creadev.org/tasks`, owned by the packages (`lib/<name>/docs/`) and
-  projected by `coreforge sync`. These are the three the README table had
-  lost, so they were also the three whose docs link could not be filled.
+- Docs pages for fifteen packages, owned by the package (`lib/<name>/docs/`)
+  and projected by `coreforge sync`: db, payments and tasks first - the three
+  the README table had lost - then api, auth, cache, config, event, encrypt,
+  lock, network, runtime, sandbox, server and storage. Each page states the
+  contract the README buries in an API table: what a call refuses, what it
+  retries, what it does not persist, and which option does nothing.
+- `@creadev.org/escrow` is the one package still without a page: its
+  `approvalRequired` operations cannot be reached through `execute`, and
+  `creditMode` and `holdTimeout` are accepted and never read. Documenting that
+  shape would freeze it, so the page waits for the decision.
+
+### Fixed
+
+- `@creadev.org/auth`: a lockout now ends when `lockoutDuration` does, and the
+  failure count resets with it. The option was accepted and never consulted, so
+  `isLockedOut` stayed true until `clearFailure` - a permanent lockout for the
+  account it protects, and a denial of service an attacker can aim at a user.
 
 ## [0.9.0] - 2026-12-21
 

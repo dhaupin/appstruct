@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- A lockout now ends when `lockoutDuration` does, and the failure count
+  resets with it. It was accepted and never consulted, so `isLockedOut`
+  stayed true until `clearFailure` - which is a permanent lockout for the
+  account it protects, and a denial of service an attacker can aim at a
+  named user.
+
 ## [0.3.2] - 2026-12-20
 
 - Tokens are compared in constant time, so a matching prefix no longer leaks
