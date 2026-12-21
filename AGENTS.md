@@ -132,20 +132,54 @@ table, not the root one.
 
 `staging` is the working lane; `main` is the release. PRs squash.
 
-Squash-merging leaves `staging` holding the pre-squash commits, so the *next* PR
-shows conflicts that are not real. Force-push is blocked on `staging` (correctly),
-so the fix is a merge-back before the next PR:
+Squash-merging rewrites the PR's commits, so `staging` ends up holding commits
+`main` does not have. `staging-ff-sync.yml` fast-forwards `staging` to `main` on
+every push to main, and a merge-back puts a commit on staging that main cannot be
+fast-forwarded past - so the sync job fails, and every later PR shows conflicts
+that are not real. Do not merge `main` into `staging`. Reset it:
 
     git fetch origin
-    git merge origin/main -X ours --no-edit     # ours: staging's tree is the truth
-    git push origin staging
+    git reset --hard origin/main
+    git push --force-with-lease origin staging
 
-`-X ours` is right because both sides carry the same content; the merge exists
-only to reconnect the graph. Skipping it does not lose work - it blocks the next
-merge with phantom conflicts.
+That is the whole repair: staging mirrors the integration state, and a mirror is
+reset, never merged. Content converges either way; only the reset keeps the
+history a mirror too.
+
+The sync workflow self-heals the common case - staging's tree equal to main's,
+only history differing - with a lease. When staging carries content main lacks it
+fails loudly rather than discarding work.
+
+`labs/TASKS.md` is where this bites twice: the status cell is a single line, so
+the second branch to edit it always conflicts. Update it in the PR that ships the
+work, reset before editing it again, and put "what shipped" notes in the dated
+session section rather than in the cell.
 
 ## Ownership and updates
 Shell-owned files (the web components, the docs layout, the workflows, the packs shell files) may be replaced by `coreforge update` only when this site has not modified them. A modified shell file is never clobbered; the new version lands in `.coreforge/updates/` and the report names it. Site-owned files (`site.config.js`, the pages, the docs, the art, the repo docs, `package.json`) are never overwritten; the JSON manifests get a managed-key merge. The receipt `.coreforge/stamp.json` is committed. `coreforge update --check` is the fleet/CI probe; the doctor prints a one-line notice when the installed coreforge is newer than the receipt.
 
 ## The log
 Every session appends to `labs/TASKS.md`. This repo is a site, not a package: the release surface is `CHANGELOG.md` and the deploy lanes.
+
+## Recent component work (0.4.0 wave)
+
+- **cache 0.4.0**: `maxBytes` budget; eviction by *access* (was insertion order,
+  i.e. a FIFO named LRU); a value larger than the budget is refused, not admitted
+  by emptying the cache; unmeasurable values refused (`measure` to override).
+- **qos 0.4.0**: `createClock()` - `performance.now()` by default, clamped
+  against backwards movement, `skew()` reported. `CircuitBreaker.clockSkew`,
+  `ThrottlerStats.skewMs`. A wall-clock step no longer stretches an open circuit.
+- **lock 0.4.0**: `acquireFileLock` - O_EXCL lock file with `{pid, host, created,
+  nonce}`; nonce-checked release; a foreign-host pid never breaks a lock; one
+  shared exit hook. In-memory `Lock` token moved off `Math.random` to CSPRNG.
+- **event 0.4.0**: `createJournal` - append-only JSONL, per-file `seq` that
+  continues across instances, torn final line reported and skipped, mid-file
+  corruption throws. `Queue` ids moved off `Math.random` to CSPRNG.
+- **payments 0.1.0**: money (integer minor units), closed state machine, store
+  port + `storeConformance` (9 cases, framework-free), `memoryStore` (reference,
+  not durable), provider port, `schema.sql` as data. Core imports no `db`.
+
+Patterns worth keeping: CSPRNG for anything that names or guards data; monotonic
+clocks for durations; refusal over silent degradation; conformance suites that
+ship with the port rather than living in one implementation's tests.
+
