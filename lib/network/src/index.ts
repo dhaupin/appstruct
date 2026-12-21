@@ -70,6 +70,48 @@ export function isDomainAllowed(url: string): boolean {
   }
 }
 
+// A name allowlist matches names, so a literal address walks past it:
+// http://169.254.169.254/ and http://[::ffff:127.0.0.1]/ are the same request
+// wearing different spellings. Node normalises the mapped form to hex, so both
+// spellings are read here.
+const PRIVATE_V4 = [
+  /^0\./,
+  /^10\./,
+  /^127\./,
+  /^169\.254\./,
+  /^172\.(1[6-9]|2\d|3[01])\./,
+  /^192\.168\./,
+  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./,
+];
+
+function embeddedIPv4(host: string): string | null {
+  const dotted = host.match(/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/);
+  if (dotted) return dotted[1];
+  const hex = host.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (!hex) return null;
+  const high = parseInt(hex[1], 16);
+  const low = parseInt(hex[2], 16);
+  return `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
+}
+
+/** True for a loopback, private, link-local or metadata address, however spelled. */
+export function isPrivateAddress(url: string): boolean {
+  let hostname: string;
+  try {
+    hostname = new URL(url).hostname.toLowerCase();
+  } catch {
+    return true;
+  }
+  const bare = hostname.replace(/^\[/, '').replace(/\]$/, '');
+  if (bare === 'localhost' || bare.endsWith('.localhost')) return true;
+  if (!bare.includes(':')) return PRIVATE_V4.some(p => p.test(bare));
+  if (bare === '::' || bare === '::1') return true;
+  if (/^f[cd][0-9a-f]{2}:/.test(bare)) return true;
+  if (/^fe[89ab][0-9a-f]:/.test(bare)) return true;
+  const embedded = embeddedIPv4(bare);
+  return embedded !== null && PRIVATE_V4.some(p => p.test(embedded));
+}
+
 export function setAllowedDomains(domains: string[]): void {
   _allowedDomains.length = 0;
   _allowedDomains.push(...domains);
@@ -260,6 +302,8 @@ export interface FetchOptions {
   maxBackoff?: number;
   headers?: Record<string, string>;
   skipDomainCheck?: boolean;
+  /** Opt in to loopback, private and link-local addresses. Off by default. */
+  allowPrivateHosts?: boolean;
   body?: string | FormData;
 }
 
@@ -275,6 +319,12 @@ export async function networkFetch(url: string, options: FetchOptions = {}): Pro
     headers = {},
     skipDomainCheck = false,
   } = options;
+
+  // Before the allowlist, and independent of skipDomainCheck: skipping the
+  // name check is not permission to reach the metadata service.
+  if (!options.allowPrivateHosts && isPrivateAddress(url)) {
+    throw new Error(`Network: refusing a private address - ${url}`);
+  }
 
   if (!skipDomainCheck && !isDomainAllowed(url)) {
     throw new Error(`Network: domain not allowed - ${url}`);

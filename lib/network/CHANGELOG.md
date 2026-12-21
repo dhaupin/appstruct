@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-20
+
+- A literal loopback, private, link-local or metadata address is refused before
+  the request is made, including when it is spelled as IPv4-mapped IPv6
+  (`http://[::ffff:127.0.0.1]/`). `allowPrivateHosts` opts back in, and
+  `skipDomainCheck` does not skip this check.
+
 ## [0.3.1] - 2026-05-11
 
 Carried over from the standalone `creadev-network` repo. That release predates this home, so the entry records the version and the day it shipped, not a written account of it.

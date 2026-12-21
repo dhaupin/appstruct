@@ -251,6 +251,13 @@ Settled 2026-12-20.
    implementation inherits them, rather than in one implementation's schema,
    where only that one does.
 
+   More than one product uses `payments`, and possibly many. That makes the
+   store port a public contract, versioned separately from the provider port:
+   additions are minor, and a change to what an existing method means is major
+   and needs a conformance case that fails on the old implementation. The suite
+   ships with the port, so the tenth store inherits the invariants instead of
+   rediscovering them.
+
 ## 11. Still open
 
 1. **Where the registry lives.** A static JSON on `appstruct.creadev.org` is
