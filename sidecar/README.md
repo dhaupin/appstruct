@@ -37,6 +37,47 @@ serveStdio({
 })
 ```
 
+## Trust tiers
+
+A process boundary contains a crash and a stray `process.env` read. It does not
+by itself say *which* methods this sidecar may call, or how much of the machine
+one request may take. That is the second half:
+
+```js
+const handle = createHandler(
+  {
+    ping: () => 'pong',
+    'files.read': { capabilities: ['fs:read'], handler: ({ path }) => read(path) },
+  },
+  {
+    granted: ['fs:read'],              // what this sidecar was started with
+    limits: { maxConcurrent: 4, timeoutMs: 5_000 },
+  },
+)
+```
+
+| Tier | Gate |
+|---|---|
+| first party, in process | nothing: it is our code |
+| verified, in process | a capability check before the call |
+| untrusted | the sidecar, and only the sidecar |
+
+| Refusal | Code | Meaning |
+|---|---|---|
+| method not registered | `-32601` | registering a method *is* the allowlist |
+| capability not granted | `-32001` | the handler never ran; `data.missing` lists what to grant |
+| concurrency exhausted | `-32002` | `data.maxConcurrent` says the ceiling |
+| handler over its deadline | `-32003` | `context.signal` is aborted first |
+
+A capability typo is refused when the handler is built, not when a request
+arrives: a gate that silently never opens is worse than one that fails loudly.
+
+The timeout frees the caller, not the CPU. A promise has no kill, so a handler
+that ignores `context.signal` keeps running; the deadline stops it holding a
+slot, and `maxConcurrent` stops it taking every slot. Memory and CPU ceilings
+are the spawner's business (`stdioClient` owns `execArgv`), because they are
+process flags and not something a message handler can promise.
+
 | Behaviour | Rule |
 |---|---|
 | a request | `{ "jsonrpc": "2.0", "id": 1, "method": "x", "params": {} }` -> one response, same id |
