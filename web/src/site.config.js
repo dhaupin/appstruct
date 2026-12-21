@@ -193,7 +193,7 @@ const site = {
       "priority": "1.0",
       "changefreq": "monthly",
       "meta": {
-        "title": "appstruct - The app layer, assembled from parts you can take one at a time.",
+        "title": "appstruct - The app layer, assembled from parts you can take.",
         "description": "The Creadev runtime components as a la carte npm packages: auth, cache, config, events, storage and more, with one site and one release lane."
       }
     },
