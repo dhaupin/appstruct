@@ -68,9 +68,21 @@ function tagFor(pkg, isRoot) {
 /** The package dirs release.packages declares, read from site.config.js. */
 function declaredPackages() {
   const text = read(join(ROOT, 'site.config.js'))
-  const block = text.match(/packages:\s*\[([\s\S]*?)\],\s*\n/)
-  if (!block) return []
-  return [...block[1].matchAll(/dir:\s*'([^']+)'/g)].map((m) => m[1])
+  const open = text.indexOf('[', text.search(/packages:\s*\[/))
+  if (open === -1) return []
+  // Bracket-match the array: a non-greedy regex runs past the closing `]` to
+  // the next one it finds, which would read a later block's `dir:` as a package.
+  let depth = 0
+  let close = -1
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '[') depth++
+    else if (text[i] === ']' && --depth === 0) {
+      close = i
+      break
+    }
+  }
+  if (close === -1) return []
+  return [...text.slice(open, close).matchAll(/dir:\s*'([^']+)'/g)].map((m) => m[1])
 }
 
 function checkLayers(problems) {

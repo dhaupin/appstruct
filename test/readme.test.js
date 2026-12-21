@@ -16,10 +16,11 @@ function fixture(dirs) {
   roots.push(root)
   cpSync(join(ROOT, 'bin'), join(root, 'bin'), { recursive: true })
   cpSync(join(ROOT, 'services'), join(root, 'services'), { recursive: true })
-  const declared = dirs.map((dir) => `      { dir: '${dir}', docker: false },`).join('\n')
+  const declared = dirs.map((dir) => `{ dir: '${dir}', docker: false }`).join(', ')
+  // The trailing `routes` array carries its own `dir:`, which is not a package.
   writeFileSync(
     join(root, 'site.config.js'),
-    `export default {\n  release: {\n    publishers: ['npm'],\n    packages: [\n${declared}\n    ],\n  },\n}\n`,
+    `export default {\n  release: { publishers: ['npm'], packages: [${declared}], },\n  routes: [{ path: '/', dir: 'web/pages' }],\n}\n`,
   )
   for (const dir of dirs) {
     const at = dir === '.' ? root : join(root, dir)
@@ -79,6 +80,7 @@ describe('appstruct readme', () => {
     expect(readme).toMatch(/^# lib\/cache\s+0\.2\.0\s+@fixture\/cache@0\.2\.0$/m)
     expect(readme).toMatch(/^# \.\s+0\.2\.0\s+v0\.2\.0$/m)
     expect(readme).not.toContain('| [`root`]')
+    expect(readme).not.toContain('web/pages')
     expect(readme).not.toContain('stale')
     expect(run(root, '--check')).toContain('PASS')
   })
