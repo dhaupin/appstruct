@@ -28,6 +28,9 @@ refs. What shipped belongs in `log/<date>.md`, not in a row.
 | T060-CORE-JQH21 | migrate 17 per-package tables into one store and retire `scripts/task_ids.py` | done | openhands | 2026-12-21 | appstruct#30 |
 | T061-CORE-ER97T | `battery` job cannot install `coreforge@1.10.0` (not on npm); every `test` run since 01:52 is red for that alone | todo | - | 2026-12-21 | appstruct#34 |
 | T062-CORE-1FF3F | publish @creadev.org/tasks, then point the adopters at npx instead of an appstruct checkout | todo | openhands | 2026-12-21 | dhaupin/appstruct#30 |
-| T063-CORE-G6F46 | First publish for db, payments, runtime, tasks and appstruct needs a token: OIDC cannot bootstrap a name the registry has never seen | todo | - | 2026-12-21 | - |
+| T063-CORE-G6F46 | First publish of db, payments, runtime and tasks: a one-time token bootstrapped all four | done | - | 2026-12-21 | - |
 | T064-CORE-8V67R | Decide the dormant lib/security (0.3.4) and lib/qos (0.4.0) entries in release.packages now that both have their own repos at 0.3.5 | todo | - | 2026-12-21 | - |
 | T065-CORE-HBB1H | Re-render appstruct publish.yml when coreforge 1.10.0 lands: release.packages lists db, payments and tasks, and the rendered PACKAGES line does not | todo | - | 2026-12-21 | #24 |
+| T066-CORE-AZ4GC | Register npm trusted publishers for the six published packages: npm trust refuses without a 2FA code | todo | - | 2026-12-21 | - |
+| T067-CORE-59PE0 | appstruct's own first publish waits on coreforge 1.10.0: prepublishOnly runs sync:check | todo | - | 2026-12-21 | - |
+| T068-CORE-S3VMC | node_modules is tracked as a symlink to /tmp/deps/node_modules | todo | - | 2026-12-21 | - |
