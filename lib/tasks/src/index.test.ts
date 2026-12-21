@@ -172,6 +172,29 @@ Another line.
     expect(logs[0].text).not.toMatch(/\|\s*---/)
   })
 
+  it('keeps an undated section instead of dropping the prose nobody dated', () => {
+    const text = `# Tasks
+
+An intro that describes the old file and is not work.
+
+## Initial stamp
+
+- replace the landing
+- replace the docs home
+
+## 2026-12-20 - adoption
+
+Dated work.
+`
+    const migration = migrateLegacy(text, '2026-12-21')
+    const bodies = migration.logs.map((log) => `${log.date}\n${log.body}`).join('\n')
+    expect(bodies).toContain('## Initial stamp')
+    expect(bodies).toContain('replace the landing')
+    expect(bodies).toContain('2026-12-20')
+    // The intro describes the file being retired, not the work, so it is not carried.
+    expect(bodies).not.toContain('An intro that describes the old file')
+  })
+
   it('normalises the status spellings a hand writes', () => {
     expect(normaliseStatus('In Progress')).toBe('in progress')
     expect(normaliseStatus('WIP')).toBe('in progress')
