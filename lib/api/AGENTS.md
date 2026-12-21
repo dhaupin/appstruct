@@ -34,8 +34,9 @@ branches edit one table and a duplicate key hides where nothing reads it. Add a
 row with the tool rather than by hand —
 
 ```bash
-node lib/tasks/dist/cli.js add --lane API --title "..." --link #25
-node lib/tasks/dist/cli.js close <KEY> --link #26
+npm run tasks -- add --lane API --title "..." --link #25
+npm run tasks -- close <KEY> --link #26
+npm run tasks -- list --status todo
 ```
 
 A hand-written row is how the `QOS` lane got two `T001`s. What shipped belongs in

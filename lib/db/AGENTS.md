@@ -34,7 +34,7 @@ labs/              component notes
 ## Tasks
 
 Rows are in the `DB` lane, [`labs/tasks/DB.md`](../../labs/tasks/DB.md). Add one
-with `node lib/tasks/dist/cli.js add --lane DB --title "..."` rather than by
+with `npm run tasks -- add --lane DB --title "..."` rather than by
 hand: a hand-written row is how the `QOS` lane got two `T001`s. What shipped
 belongs in `labs/tasks/log/<date>.md`.
 

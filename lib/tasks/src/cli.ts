@@ -277,7 +277,9 @@ function main(argv: string[]): number {
     case 'list':
       return list(dir, flags)
     case 'add':
-      return add(storeDir, flags, positional)
+      // `add [dir]` - the only positional an add can carry is the store, since a
+      // link is a flag. Anything after it is a link, not a second dir.
+      return add(flags.dir ?? positional[0] ?? 'labs/tasks', flags, positional.slice(1))
     case 'close':
       return move(storeDir, positional[0], flags, positional.slice(1), true)
     case 'set':
