@@ -55,7 +55,7 @@ one package, and refuses a tag that names two.
 
 ```bash
 npx appstruct check
-# appstruct check: PASS (15 component(s), 0 layer file(s), 1 schema(s))
+# appstruct check: PASS (16 component(s), 7 layer file(s), 1 schema(s))
 ```
 
 It enforces the layer law over `adapters/`, `connectors/`, `services/`, `srv/`

@@ -20,6 +20,10 @@
       "as": "config"
     },
     {
+      "use": "@creadev.org/db",
+      "as": "db"
+    },
+    {
       "use": "@creadev.org/encrypt",
       "as": "encrypt"
     },
