@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
+Durations are measured with a monotonic clock, not the wall clock.
+
+- New `createClock`: `performance.now()` by default, clamped so it cannot move
+  backwards, with `skew()` reporting the total movement it ignored.
+- `CircuitBreaker` and `Throttler` take `now?: () => number` for tests and use
+  the monotonic clock otherwise. A backwards wall-clock step (NTP, container
+  resync, resume from suspend) no longer holds a breaker open for the length of
+  the step, or locks a rate limiter out for it.
+- `CircuitBreaker.clockSkew` and `ThrottlerStats.skewMs` report what was clamped,
+  so the condition is visible rather than silent.
+- `Bulkhead` uptime uses the same clock; it could previously go negative.
+- A clock source that returns a non-finite number throws instead of poisoning
+  every comparison with `NaN`.
+
 ### Added
 
 - A docs site at https://docs.creadev.org/creadev-qos: the Jekyll rig from

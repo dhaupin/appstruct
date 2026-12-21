@@ -38,6 +38,9 @@ export type { TimeoutOptions } from './timeout.js';
 
 export { isSecureRequest } from './http.js';
 
+export { createClock } from './clock.js';
+export type { Clock } from './clock.js';
+
 // NEW from vant: Throttler
 export { Throttler, createThrottler } from './throttler.js';
 export type { ThrottlerOptions, ThrottlerStats } from './throttler.js';

@@ -7,14 +7,20 @@
  * Unlike debounce (waits for silence), throttle enforces a max rate.
  */
 
+import { createClock, type Clock } from './clock.js';
+
 export interface ThrottlerOptions {
   /** Max calls per window (default: 10) */
   limit?: number;
   /** Window size in ms (default: 1000) */
   window?: number;
+  /** Clock source in ms (default: the monotonic clock; inject for tests) */
+  now?: () => number;
 }
 
 export interface ThrottlerStats {
+  /** Milliseconds of backwards clock movement that was ignored. */
+  skewMs: number;
   tracked: number;
   uptime: number;
 }
@@ -30,9 +36,10 @@ export function createThrottler(options: ThrottlerOptions = {}): Throttler {
  * Throttler class - Rate limit function calls
  */
 export class Throttler {
-  private options: Required<ThrottlerOptions>;
+  private options: Required<Omit<ThrottlerOptions, 'now'>>;
+  private clock: Clock;
   private calls = new Map<string, number[]>();
-  private startTime = Date.now();
+  private startTime: number;
   private nextKey = 0;
 
   constructor(options: ThrottlerOptions = {}) {
@@ -45,6 +52,8 @@ export class Throttler {
       throw new RangeError('window must be > 0');
     }
     this.options = { limit, window };
+    this.clock = createClock(options.now);
+    this.startTime = this.clock.now();
   }
 
   /** Throttle a function */
@@ -52,7 +61,7 @@ export class Throttler {
     const key = `throttle:${++this.nextKey}`;
 
     return (...args: Parameters<T>) => {
-      const now = Date.now();
+      const now = this.clock.now();
       this.prune(now);
 
       const windowStart = now - this.options.window;
@@ -87,7 +96,8 @@ export class Throttler {
   stats(): ThrottlerStats {
     return {
       tracked: this.calls.size,
-      uptime: Date.now() - this.startTime,
+      skewMs: this.clock.skew(),
+      uptime: this.clock.now() - this.startTime,
     };
   }
 }
