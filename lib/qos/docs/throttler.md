@@ -24,6 +24,7 @@ throttled(); // runs while under the limit
 |---|---|---|
 | `limit` | `10` | Max calls per window; non-negative integer |
 | `window` | `1000` | Window size in ms; must be greater than 0 |
+| `now` | monotonic clock | Clock source in ms; inject one to drive time in a test |
 
 `throttle(fn)` returns a wrapper with the same parameters. The wrapper returns
 `fn(...args)` when the call is allowed and `undefined` when it is dropped. It
@@ -34,12 +35,16 @@ same function twice does not share a counter. Expired timestamps are pruned on
 each call and empty buckets are removed.
 
 `limit: 0` drops every call. `clear()` resets all buckets. `stats()` returns
-`{ tracked, uptime }`. `createThrottler(options)` is a factory equivalent.
+`{ skewMs, tracked, uptime }`, where `skewMs` is how far the clock source was
+pushed backwards and clamped away. `createThrottler(options)` is a factory
+equivalent.
 
 ## Caveats
 
 - The limiter is synchronous and per-instance. It is not a distributed rate
   limiter; use a shared store for multi-process limits.
-- It uses `Date.now()`; clock jumps can extend or shorten a window.
+- It measures the window on a [monotonic clock]({{ '/qos/clock/' | relative_url }}), so a
+  backwards wall-clock step cannot extend a window. A forwards step in a custom
+  source still can.
 - The wrapper is a drop policy, not a queue. If the caller needs every call,
   use a queue or backpressure mechanism instead.

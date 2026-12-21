@@ -32,5 +32,7 @@
     url: /qos/throttler/
   - title: isSecureRequest
     url: /qos/http/
+  - title: Clock
+    url: /qos/clock/
   - title: Use with Vant
     url: /qos/vant/

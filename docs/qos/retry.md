@@ -60,6 +60,7 @@ await breaker.execute(() => apiCall());
 | `failureThreshold` | `5` | Consecutive failures that open the circuit |
 | `successThreshold` | `3` | Half-open successes that close it again |
 | `resetTimeoutMs` | `30000` | Time the circuit stays open |
+| `now` | monotonic clock | Clock source in ms; inject one to drive time in a test |
 
 States are `closed` (calls pass), `open` (calls fail fast), and `half-open`
 (probes pass). Once `resetTimeoutMs` elapses, the next call moves the circuit to
@@ -67,8 +68,10 @@ States are `closed` (calls pass), `open` (calls fail fast), and `half-open`
 it. A single failure in `half-open` reopens the circuit and restarts the timer.
 
 `execute` throws `Circuit open. Retry after <n>ms` while the circuit is open.
-`status`, `retryAfter`, `canExecute`, and `reset()` are available for
-observability and tests.
+`status`, `retryAfter`, `canExecute`, `clockSkew`, and `reset()` are available
+for observability and tests. The timer runs on a
+[monotonic clock]({{ '/qos/clock/' | relative_url }}), so an NTP step back cannot hold the
+circuit open past `resetTimeoutMs`; `clockSkew` reports how far it was pushed.
 
 The breaker is per-instance and in-memory. It does not coordinate across
 processes or edge isolates.
