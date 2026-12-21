@@ -67,7 +67,26 @@ jobs:
             # Fast-forward only: the refspec requires staging to be an ancestor
             # of main. `git push` refuses a non-fast-forward update, so a
             # divergence fails the job instead of rewriting history.
-            git push origin origin/main:refs/heads/staging
+            if git push origin origin/main:refs/heads/staging; then
+              echo "staging fast-forwarded to main."
+              exit 0
+            fi
+
+            # A squash promotion rewrites the PR's commits, so staging keeps
+            # commits main does not have even when the FLOW was followed. When
+            # the two trees are identical nothing can be lost by mirroring, and
+            # a lease makes that safe against a concurrent writer. When staging
+            # carries content main lacks, refuse to touch it and fail loudly -
+            # the mirror is not worth discarding someone's work.
+            if [ -z "$(git diff --name-only origin/main origin/staging)" ]; then
+              echo "staging differs from main only by history; restoring the mirror."
+              git push --force-with-lease=refs/heads/staging:"$(git rev-parse origin/staging)" \
+                origin origin/main:refs/heads/staging
+            else
+              echo "::error::staging carries content main does not. Reset it onto main (see AGENTS.md); not discarding it here."
+              git --no-pager diff --stat origin/main origin/staging
+              exit 1
+            fi
           else
             echo "staging is missing - recreating it at main (the fast-forward target)."
             git push origin origin/main:refs/heads/staging

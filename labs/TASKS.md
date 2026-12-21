@@ -12,6 +12,32 @@ do not write a future key into this file.
 Each component carries its own table at `lib/<name>/labs/TASKS.md`, in the same
 format, with its own lane. A component task belongs there, not here.
 
+## Session 2026-12-21
+
+The 0.4.0 wave: cache, qos, lock, event hardened and `payments` started. 296
+tests, 17 components, `release check` 18/18.
+
+- **cache 0.4.0**: `maxBytes` budget; eviction by access (it was insertion order,
+  so `LRU` was a FIFO); an oversized value is refused rather than admitted by
+  emptying the cache.
+- **qos 0.4.0**: `createClock()` on `performance.now()`, clamped against
+  backwards movement, with `skew()` reported. A wall-clock step no longer holds a
+  circuit open or locks a rate limiter out.
+- **lock 0.4.0**: `acquireFileLock`, an O_EXCL lock file with a nonce-checked
+  release. `vant`'s `lib/lock.js` is *ahead* of this one - it has the stale+grace
+  takeover window - so the next movement there is `vant` -> here, not the reverse.
+- **event 0.4.0**: `createJournal`, an append-only JSONL sink with a per-file
+  sequence that survives a restart, a torn final line reported and skipped, and
+  mid-file corruption thrown.
+- **payments 0.1.0**: money in integer minor units, a closed state machine, the
+  store port with a nine-case conformance suite, the provider port, and DDL as
+  data. Consumers - railyard, weisync, synmergia, Gistory and the dogfood app -
+  adapt to this model; the Stripe adapter is next.
+
+Branch note: the merge-backs in this session put commits on `staging` that `main`
+lacks, which broke `staging-ff-sync` on every push and caused the TASKS conflicts.
+`staging` is reset to `main` now, and `AGENTS.md` says reset rather than merge.
+
 ## Session 2026-12-20
 
 The release set is sixteen packages, all building, all packing clean, 139 tests
@@ -70,9 +96,9 @@ becomes the manager, and the extension layers follow the pipestruct law. See
 | T054-FILES-KHWY4 | `@creadev.org/files`: a durable object store | todo | `storage` is in-memory by design; this is the one that survives a restart. Port: put, get, head, delete, list, presign. An S3-compatible adapter and a local-disk adapter for dev and tests. Sniff the content type, never trust the extension; a size ceiling; a checksum on put; path-traversal refusal in the disk adapter; presigned URLs that expire. Multi-registry name: `creadev-files`. |
 | T055-JOBS-38FAE | `@creadev.org/jobs`: scheduled and recurring work | todo | A cron parser (5 and 6 field), a due-queue on top of `event`, and one `lock` per job so two workers cannot run the same window. At-most-once vs at-least-once is a declared choice, not an accident. Catch-up policy for missed windows (skip, or run each) is explicit. Scheduling is drift-free: computed from the clock, not accumulated `setInterval`. Multi-registry name: `creadev-jobs`. |
 | T056-I18N-3DJT3 | `@creadev.org/i18n`: messages and locales | todo | Catalogues per locale, plural and select rules, locale negotiation from `Accept-Language`, and number/date/currency through `Intl` (never hand-rolled). A missing key throws in development and falls back in production - a silent `undefined` in a UI is worse. No concatenation of translated fragments: word order is not universal. Multi-registry name: `creadev-i18n`. |
-| T057-CORE-8Y0TP | port the hardening `vant` has since built | in progress | cache 0.4.0 done (byte budget, access-order LRU, refuse-not-evict); qos 0.4.0 done (monotonic clock, skew clamp); lock 0.4.0 done (O_EXCL file lock, nonce release); event 0.4.0 done (JSONL journal, sequence + torn-line handling); `dhaupin/vant` (vant-os 0.8.6, pushed today) still carries the `lib/` these components came from. Its files are coupled to vant internals (`_getSandbox`, `_emit`, brain config, relay contracts), so what ports is the pattern, never the code. Done: `auth` compares tokens with `timingSafeEqual` and mints ids from `randomBytes`; `network` refuses loopback, private, link-local and metadata addresses, including IPv4-mapped IPv6 (`::ffff:7f00:1`), with `allowPrivateHosts` as the documented opt-in; `encrypt` 0.4.0 has `seal`/`open` - a `enc.v2.` envelope whose header is GCM AAD, carrying key id, IV and KDF work factor, with a per-key nonce budget. Remaining, in value order: (1) `cache` a byte budget and gzip for large values; (3) `qos` a clock-skew guard, refusing a backwards jump rather than trusting it; (4) `lock` a file lock with owner pid and an exit hook, for more than one process; (5) `event` a durable sink (append and tail); (6) `server` a session store, a body-parser ceiling and a response-header assertion. Not worth porting: `api` (relay transport), `config` (brain config), `sandbox` and `escrow` (vant composition and ledger) - all vant-specific. `security` (2103 lines here vs 519 there) and `qos` are already ahead. |
+| T057-CORE-8Y0TP | port the hardening `vant` has since built | in progress | `dhaupin/vant` (vant-os 0.8.6, pushed today) still carries the `lib/` these components came from. Its files are coupled to vant internals (`_getSandbox`, `_emit`, brain config, relay contracts), so what ports is the pattern, never the code. Done: `auth` compares tokens with `timingSafeEqual` and mints ids from `randomBytes`; `network` refuses loopback, private, link-local and metadata addresses, including IPv4-mapped IPv6 (`::ffff:7f00:1`), with `allowPrivateHosts` as the documented opt-in; `encrypt` 0.4.0 has `seal`/`open` - a `enc.v2.` envelope whose header is GCM AAD, carrying key id, IV and KDF work factor, with a per-key nonce budget. Remaining, in value order: (1) `cache` a byte budget and gzip for large values; (3) `qos` a clock-skew guard, refusing a backwards jump rather than trusting it; (4) `lock` a file lock with owner pid and an exit hook, for more than one process; (5) `event` a durable sink (append and tail); (6) `server` a session store, a body-parser ceiling and a response-header assertion. Not worth porting: `api` (relay transport), `config` (brain config), `sandbox` and `escrow` (vant composition and ledger) - all vant-specific. `security` (2103 lines here vs 519 there) and `qos` are already ahead. |
 | T051-DB-E43VP | `@creadev.org/db`: connections and a common query API | done | Nothing in the family talks to a database. `storage` is named in-memory stores, `api` is a fetch client. Shape: a driver-agnostic surface (connect, query, one prepared statement, transaction, stream) with the driver injected, so no driver is a hard dependency and the component stays a-la-carte. Pooling, timeouts and a query log that never prints parameters. Postgres first; sqlite for tests and edge. Knows nothing about payments (PRD 10.5). Multi-registry name: `creadev-db`. |
-| T052-PAY-EJ2DK | `@creadev.org/payments`: a provider-agnostic payment rail | in progress | Gistory and railyard piggyback this. Shape: charge, refund, payout, webhook verify, idempotency key on every mutating call, integer minor units (never floats), and a ledger the caller owns. Providers injected as adapters (Stripe first), so the component holds no credentials and no network policy of its own. Webhook verification is the security-critical part: timing-safe compare, timestamp tolerance, replay refusal. Per PRD 10.5: core holds a store port and ships the DDL as data; `payments/store` is the only entry point that may import `db`; a conformance suite is what carries the invariants. Multi-registry name: `creadev-payments`. | (0.1.0: money, state machine, store port + conformance, provider port; webhooks/payout/subscriptions open)
+| T052-PAY-EJ2DK | `@creadev.org/payments`: a provider-agnostic payment rail | in progress | Gistory and railyard piggyback this. Shape: charge, refund, payout, webhook verify, idempotency key on every mutating call, integer minor units (never floats), and a ledger the caller owns. Providers injected as adapters (Stripe first), so the component holds no credentials and no network policy of its own. Webhook verification is the security-critical part: timing-safe compare, timestamp tolerance, replay refusal. Per PRD 10.5: core holds a store port and ships the DDL as data; `payments/store` is the only entry point that may import `db`; a conformance suite is what carries the invariants. Multi-registry name: `creadev-payments`. |
 
 | T048-CORE-E7091 | first manual publish of the 15 components | todo | `npm publish --access public` per package after `build:lib`; a package must exist before npm will attach a trusted publisher. |
 | T049-CORE-0BJY6 | cut appstruct 0.9.0 | todo | The first manual npm publish of the manager itself. Gated on T045 (resolver) and T043/T044 (sidecar): the number should describe what ships. |
