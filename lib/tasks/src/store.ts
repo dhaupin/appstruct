@@ -100,6 +100,7 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
     problems.push({ code: 'bad-separator', where: `${where}#L${headerIndex + 2}`, message: 'no separator row under the header' })
   }
 
+  let previous = 0
   for (let i = headerIndex + 2; i < lines.length; i++) {
     const line = lines[i]
     if (!line.trim().startsWith('|')) continue
@@ -133,6 +134,11 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
       if (!LINK_RE.test(link)) problems.push({ code: 'bad-link', where: at, message: `"${link}" is not a ref like #25, vant#809 or dhaupin/appstruct#26` })
     }
 
+    const number = Number(key?.number ?? 0)
+    if (number && number < previous) {
+      problems.push({ code: 'row-order', where: at, message: `${id} is out of order; run creadev-tasks fmt` })
+    }
+    if (number) previous = Math.max(previous, number)
     tasks.push({
       id,
       lane,

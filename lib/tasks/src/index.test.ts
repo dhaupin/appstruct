@@ -312,3 +312,12 @@ describe('log', () => {
     expect(() => appendLog(null, '21/12/2026', { body: 'x' })).toThrow(/YYYY-MM-DD/)
   })
 })
+
+describe('row order', () => {
+  it('reports a row that sits below a higher number, and fmt is the fix', () => {
+    const text = `# PAY\n\n| id | title | status | owner | updated | links |\n| --- | --- | --- | --- | --- | --- |\n| T002-PAY-8Y0TP | b | todo | - | - | - |\n| T001-PAY-3EVHT | a | todo | - | - | - |\n`
+    const parsed = parseLane('PAY', text)
+    expect(parsed.problems.map((p) => p.code)).toEqual(['row-order'])
+    expect(parseLane('PAY', formatLane('PAY', parsed.tasks)).problems).toEqual([])
+  })
+})

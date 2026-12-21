@@ -15,6 +15,10 @@ The commands that make a row an edit rather than a careful transcription.
 - **`fmt`**: rewrite rows and the README canonically. On appstruct's own store it
   is a no-op, which is the point: it is safe to run after any edit.
 - **`list`**: open rows, as text or `--json`.
+- **`row-order`**: a row below a higher number is a problem now, because the only
+  way to get one is to edit by hand. `fmt` repairs it, and refuses only the
+  problems a rewrite cannot fix - the first version refused this one too, which
+  made check's advice ("run fmt") impossible to follow.
 - **`formatLane` refuses a cell it cannot round-trip** rather than escaping the
   pipe. The old escape produced a row that split into the wrong number of cells
   and failed to read back.

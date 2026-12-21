@@ -239,9 +239,10 @@ function log(dir: string, flags: Record<string, string>): number {
 
 function fmt(dir: string): number {
   const store = readStore({ dir })
-  if (store.problems.length) {
-    for (const problem of store.problems) console.error(`tasks: ${problem.where}: ${problem.message} [${problem.code}]`)
-    console.error('tasks: fmt: refusing to rewrite a store that does not validate')
+  const unfixable = store.problems.filter((problem) => problem.code !== 'row-order')
+  if (unfixable.length) {
+    for (const problem of unfixable) console.error(`tasks: ${problem.where}: ${problem.message} [${problem.code}]`)
+    console.error('tasks: fmt: refusing to rewrite a store with problems a rewrite cannot fix')
     return 1
   }
   let changed = 0

@@ -74,7 +74,10 @@ creadev-tasks index [dir]                     # rewrite the store README only
 creadev-tasks migrate <file> --out <dir>      # TASKS.md -> lane files
 ```
 
-`check` exits 1 and names every problem with a file and line. It catches what a
+`check` exits 1 and names every problem with a file and line. Row order is one
+of them: a file the command wrote is sorted by number, so an unsorted file is a
+hand edit. `fmt` repairs that and the generated index, and refuses anything a
+rewrite cannot fix (a duplicate key, a bad status, a key in the wrong lane). It catches what a
 careful read of one file cannot: the duplicate key, the number two lanes both
 claimed, the report citing a task that does not exist.
 
