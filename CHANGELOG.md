@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-21
+
+The manager gets a version the components can point at, and the README stops
+being a claim nobody re-derives.
+
 ### Added
 
 - `appstruct readme` renders the README's package table and version sample from

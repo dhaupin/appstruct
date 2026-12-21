@@ -1,7 +1,7 @@
 {
   "name": "appstruct",
   "private": false,
-  "version": "0.1.0",
+  "version": "0.9.0",
   "type": "module",
   "description": "The manager for the Creadev runtime components: schema resolver, CLI, pack format, server and sidecar. The components themselves are @creadev.org/* and ship on their own tags.",
   "scripts": {
