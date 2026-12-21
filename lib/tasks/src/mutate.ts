@@ -31,12 +31,20 @@ export interface Update {
   links?: string[]
 }
 
-const cleanTitle = (title: string): string => {
-  const trimmed = title.trim()
-  if (!trimmed) throw new Error('a task needs a title')
-  if (trimmed.includes('|')) throw new Error('a title cannot contain "|": the table has no escape for it')
-  if (trimmed.includes('\n')) throw new Error('a title is one line')
+// A pipe splits the cell and a newline ends the row, and the table has no escape
+// for either - so refuse both here, where the message can name the field, rather
+// than in `formatLane`, where it can only name the string.
+const cleanCell = (value: string, field: string): string => {
+  const trimmed = value.trim()
+  if (trimmed.includes('|')) throw new Error(`a ${field} cannot contain "|": the table has no escape for it`)
+  if (trimmed.includes('\n')) throw new Error(`a ${field} is one line`)
   return trimmed
+}
+
+const cleanTitle = (title: string): string => {
+  const cleaned = cleanCell(title, 'title')
+  if (!cleaned) throw new Error('a task needs a title')
+  return cleaned
 }
 
 const cleanStatus = (status: string | undefined, fallback: TaskStatus): TaskStatus => {
@@ -70,7 +78,7 @@ export function addTask(tasks: Task[], input: AddInput): { task: Task; tasks: Ta
     lane: input.lane,
     title,
     status,
-    owner: (input.owner ?? '').trim(),
+    owner: cleanCell(input.owner ?? '', 'owner'),
     updated: cleanDate(input.updated),
     links: cleanLinks(input.links),
   }
@@ -85,7 +93,7 @@ export function updateTask(tasks: Task[], id: string, patch: Update): { task: Ta
     ...before,
     title: patch.title === undefined ? before.title : cleanTitle(patch.title),
     status: cleanStatus(patch.status, before.status),
-    owner: patch.owner === undefined ? before.owner : patch.owner.trim(),
+    owner: patch.owner === undefined ? before.owner : cleanCell(patch.owner, 'owner'),
     updated: patch.updated === undefined ? before.updated : cleanDate(patch.updated),
     links: patch.links === undefined ? before.links : cleanLinks(patch.links),
   }
