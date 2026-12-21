@@ -5,6 +5,8 @@ import { COLUMNS, formatLane, parseLane, type Task } from './store.js'
 import { renderIndex, validateIndex, validateReports, validateStore } from './validate.js'
 import { migrateLegacy, migrationFiles, normaliseStatus } from './migrate.js'
 import { addTask, appendLog, updateTask } from './mutate.js'
+import { VERSION } from './cli.js'
+import pkg from '../package.json'
 
 const task = (over: Partial<Task> = {}): Task => ({
   id: 'T001-CORE-8Y0TP',
@@ -337,5 +339,13 @@ describe('the index is a receipt', () => {
   it('reports a missing index and a stale one', () => {
     expect(validateIndex(report, ['PAY'], null).map((p) => p.code)).toEqual(['stale-index'])
     expect(validateIndex(report, ['PAY'], renderIndex(report, ['PAY']).replace('| 1 |', '| 0 |')).map((p) => p.code)).toEqual(['stale-index'])
+  })
+})
+
+describe('the bin', () => {
+  it('answers --version with the package version', () => {
+    // The release ladder probes an installed bin for its version, so the two
+    // have to agree.
+    expect(VERSION).toBe(pkg.version)
   })
 })
