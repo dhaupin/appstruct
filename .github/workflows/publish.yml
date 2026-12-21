@@ -179,7 +179,9 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Install (hermetic when a lockfile ships)
-        working-directory: ${{ steps.resolve.outputs.dir }}
+        # A workspace installs once, at the root: run inside one member, npm
+        # reifies that member alone and every sibling import misses.
+        working-directory: .
         run: |
           if [ -f package-lock.json ]; then npm ci --no-fund --no-audit
           else npm install --no-fund --no-audit; fi
