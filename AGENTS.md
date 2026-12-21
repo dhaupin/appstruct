@@ -152,6 +152,22 @@ lane - the one `labs/tasks/components.json` names - not in `CORE`.
   inherits it and sets `module: "CommonJS"` is `TS5095`; the CJS config needs
   `moduleResolution: "node"`.
 
+## Packaging: every component answers both loaders
+
+- Every `lib/*` package ships an ESM and a CommonJS leg. The post-publish
+  consumer probe loads the served tarball with `require()`, so a package with
+  only an `import` condition reds its own cut with
+  `ERR_PACKAGE_PATH_NOT_EXPORTED`.
+- Copy `lib/qos/tsconfig.cjs.json` and `lib/qos/scripts/write-cjs-package.mjs`
+  for a new package; mirror every `exports` subpath with a `require` leg
+  (`dist/cjs/...`), and let the build script write the nested
+  `{"type":"commonjs"}` marker.
+- A package that imports `@creadev.org/qos/<subpath>` needs that subpath named
+  in its CJS config's `paths` (`../qos/dist/*`): node10 resolution, the only
+  one `module: CommonJS` allows, does not read a sibling's `exports` map.
+- Relative imports in `src/` carry `.js`, because the ESM output is loaded by
+  Node as-is (`./envelope` was a broken `import` while `require` worked).
+
 ## The staging loop
 
 `staging` is the working lane; `main` is the release. PRs squash.
