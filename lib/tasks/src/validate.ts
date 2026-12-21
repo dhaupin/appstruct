@@ -88,6 +88,20 @@ export function validateReports(reports: { where: string; text: string }[], task
   return problems
 }
 
+/**
+ * The index is a receipt for the rows. If it does not match what the rows render
+ * to, a row moved and the index did not - and the next reader trusts the summary.
+ */
+export function validateIndex(report: StoreReport, lanes: string[], actual: string | null): Problem[] {
+  if (actual === null) {
+    return [{ code: 'stale-index', where: 'README.md', message: 'no index; run creadev-tasks index' }]
+  }
+  if (actual !== renderIndex(report, lanes)) {
+    return [{ code: 'stale-index', where: 'README.md', message: 'the index does not match the rows; run creadev-tasks fmt' }]
+  }
+  return []
+}
+
 /** The generated index: the whole store in one page, without the hot spot of a shared table. */
 export function renderIndex(report: StoreReport, lanes: string[]): string {
   const statuses = ['todo', 'in progress', 'blocked', 'done']

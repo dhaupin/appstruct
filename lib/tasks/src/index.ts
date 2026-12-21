@@ -53,6 +53,7 @@ export {
 
 export {
   renderIndex,
+  validateIndex,
   validateReports,
   validateStore,
   type StoreReport,

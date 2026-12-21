@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { formatKey, isKey, mintKeys, parseKey } from './key.js'
 import { COLUMNS, formatLane, parseLane, type Task } from './store.js'
-import { validateReports, validateStore } from './validate.js'
+import { renderIndex, validateIndex, validateReports, validateStore } from './validate.js'
 import { migrateLegacy, migrationFiles, normaliseStatus } from './migrate.js'
 import { addTask, appendLog, updateTask } from './mutate.js'
 
@@ -319,5 +319,22 @@ describe('row order', () => {
     const parsed = parseLane('PAY', text)
     expect(parsed.problems.map((p) => p.code)).toEqual(['row-order'])
     expect(parseLane('PAY', formatLane('PAY', parsed.tasks)).problems).toEqual([])
+  })
+})
+
+describe('the index is a receipt', () => {
+  const report = {
+    tasks: [task({ id: 'T001-PAY-8Y0TP', lane: 'PAY', status: 'todo' })],
+    problems: [],
+    counts: { PAY: { todo: 1 } },
+  }
+
+  it('is clean when the file is what the rows render to', () => {
+    expect(validateIndex(report, ['PAY'], renderIndex(report, ['PAY']))).toEqual([])
+  })
+
+  it('reports a missing index and a stale one', () => {
+    expect(validateIndex(report, ['PAY'], null).map((p) => p.code)).toEqual(['stale-index'])
+    expect(validateIndex(report, ['PAY'], renderIndex(report, ['PAY']).replace('| 1 |', '| 0 |')).map((p) => p.code)).toEqual(['stale-index'])
   })
 })
