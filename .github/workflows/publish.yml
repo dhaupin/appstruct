@@ -383,4 +383,7 @@ jobs:
           # The GH leg reads the repository's source tarball, which is rooted at
           # the repo - so it runs from the root, not from the package dir.
           cd "$(git rev-parse --show-toplevel)"
-          npx --no-install coreforge verify-release --gh --tag "${{ needs.publish.outputs.tag }}" --asset "$ASSET"
+          # From the root the checkout's package.json is the monorepo's own, so
+          # the leg is told which package it is judging.
+          npx --no-install coreforge verify-release --gh --tag "${{ needs.publish.outputs.tag }}" \
+            --asset "$ASSET" --name "$NAME" --version "$V"
