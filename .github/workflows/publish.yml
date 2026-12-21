@@ -76,9 +76,6 @@ jobs:
     name: ${{ inputs.mode == 'dry-run' && 'dry-run' || 'npm' }}
     if: github.event_name == 'push' || inputs.mode != 'verify-only'
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ${{ steps.resolve.outputs.dir }}
     permissions:
       contents: read
       id-token: write
@@ -144,12 +141,14 @@ jobs:
           if [ "$EVENT_NAME" = "push" ]; then echo "tag=$TAG_REF" >> "$GITHUB_OUTPUT"; else echo "tag=v$V" >> "$GITHUB_OUTPUT"; fi
           echo "resolve: shipping $NAME@$V from $DIR (docker: $DOCKER)"
       - name: npm floor for trusted publishing (11.5.1+)
+        working-directory: ${{ steps.resolve.outputs.dir }}
         run: npm install -g npm@^11
       - id: gate
         name: the gate - tag == packaged version
         env:
           TAG_REF: ${{ github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}
+        working-directory: ${{ steps.resolve.outputs.dir }}
         run: |
           set -e
           V='${{ steps.resolve.outputs.version }}'
@@ -174,15 +173,18 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Install (hermetic when a lockfile ships)
+        working-directory: ${{ steps.resolve.outputs.dir }}
         run: |
           if [ -f package-lock.json ]; then npm ci --no-fund --no-audit
           else npm install --no-fund --no-audit; fi
 
       - name: what will ship (a files mistake is cheaper to catch here)
+        working-directory: ${{ steps.resolve.outputs.dir }}
         run: npm pack --dry-run
 
       - name: npm publish (OIDC - no token secret; skip if the registry already has this version)
         if: inputs.mode != 'dry-run'
+        working-directory: ${{ steps.resolve.outputs.dir }}
         run: |
           LOCAL=$(node -p "require('./package.json').version")
           NAME=$(node -p "require('./package.json').name")
@@ -227,6 +229,7 @@ jobs:
       # so these are the bytes npm received; the verify leg's --asset check
       # still proves them against the registry's integrity.
       - name: pack the tarball the registry received
+        working-directory: ${{ steps.resolve.outputs.dir }}
         run: mkdir -p "$RUNNER_TEMP/ship" && npm pack --pack-destination "$RUNNER_TEMP/ship"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

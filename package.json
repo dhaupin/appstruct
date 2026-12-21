@@ -30,7 +30,7 @@
     "node": ">=20.19"
   },
   "devDependencies": {
-    "coreforge": "1.10.0",
+    "coreforge": "1.10.2",
     "packstruct": "1.1.5",
     "poststruct": "1.6.1",
     "vitest": "^1.6.1"
