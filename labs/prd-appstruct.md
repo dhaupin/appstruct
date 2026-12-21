@@ -223,6 +223,41 @@ Settled 2026-12-20.
    Nothing bumps appstruct until the resolver and the sidecar land; a version
    that outruns the features is a claim, not a release.
 
+5. **`db` and `payments` are two concerns, and the arrow between them runs
+   one way.** They intertwine at the persistence boundary, not in their logic:
+   payments knows a payment's state machine, its invariants and its provider;
+   it knows nothing about connections. So:
+
+   | Owner | What it owns |
+   |---|---|
+   | `payments` | the model: state machine, money in integer minor units, the provider port, the store port |
+   | `db` | the mechanism: connections, pooling, transactions, statements. It never learns what a payment is |
+   | the app | the schema: it applies the DDL with its own migration tool |
+
+   `payments` ships the DDL as data (`schema.sql`), never auto-applied. A library
+   that migrates your production database on upgrade is a dependency you cannot
+   roll back, and two products (Gistory, railyard) will want different
+   reconciliation columns on the same tables.
+
+   The single permitted arrow is a separate entry point,
+   `@creadev.org/payments/store` -> `@creadev.org/db`. Core `payments` imports
+   neither `db` nor a driver, which is what keeps it runnable where `db` cannot
+   go: tests, an edge runtime, or a hosted ledger.
+
+   What replaces "payments owns the tables" as the correctness story is a
+   **conformance suite**: any store must pass the same cases - an idempotency
+   key that races is rejected, the ledger is append-only, ordering holds under
+   concurrent writers. Invariants live in the port's contract, where every
+   implementation inherits them, rather than in one implementation's schema,
+   where only that one does.
+
+   More than one product uses `payments`, and possibly many. That makes the
+   store port a public contract, versioned separately from the provider port:
+   additions are minor, and a change to what an existing method means is major
+   and needs a conformance case that fails on the old implementation. The suite
+   ships with the port, so the tenth store inherits the invariants instead of
+   rediscovering them.
+
 ## 11. Still open
 
 1. **Where the registry lives.** A static JSON on `appstruct.creadev.org` is

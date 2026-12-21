@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/network",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "type": "module",
   "description": "Network tooling, connection management, poor-internet handling, and other client network tooling",
   "keywords": [

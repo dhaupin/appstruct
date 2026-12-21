@@ -4,6 +4,8 @@
  * Auth - token validation, session management.
  */
 
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+
 // ============================================================================
 // TYPES
 // ============================================================================
@@ -26,6 +28,16 @@ export interface AuthSession {
 // ============================================================================
 // AUTH
 // ============================================================================
+
+// A token is a bearer credential: `===` compares until the first difference and
+// leaks how much of the prefix matched, one request at a time. Compare the whole
+// value instead. The length is still observable; that is the usual trade.
+function tokensEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a, 'utf8');
+  const right = Buffer.from(b, 'utf8');
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
 
 export class Auth {
   private sessions = new Map<string, AuthSession>();
@@ -77,7 +89,7 @@ export class Auth {
   /** Validate token */
   validateToken(token: string): string | undefined {
     for (const [id, session] of this.sessions) {
-      if (session.token === token && this.validateSession(id)) {
+      if (tokensEqual(session.token, token) && this.validateSession(id)) {
         return id;
       }
     }
@@ -122,8 +134,9 @@ export class Auth {
   }
 
   private generateId(): string {
-    return Math.random().toString(36).substring(2, 15) + 
-           Math.random().toString(36).substring(2, 15);
+    // A session id is a bearer credential too: Math.random() is not a CSPRNG,
+    // and 26 base36 characters of it are guessable.
+    return randomBytes(24).toString('base64url');
   }
 }
 
