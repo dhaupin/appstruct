@@ -1,0 +1,128 @@
+# @creadev.org/payments
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/payments/) · [npm](https://www.npmjs.com/package/@creadev.org/payments) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/payments)
+
+[![npm](https://img.shields.io/npm/v/@creadev.org/payments)](https://www.npmjs.com/package/@creadev.org/payments)
+
+The model: money in integer minor units, a payment state machine, a store port
+with a conformance suite, and a provider port. No provider and no driver is
+bundled, and this package imports neither `@creadev.org/db` nor a database.
+
+## Usage
+
+```typescript
+import { createPayments, money, memoryStore } from '@creadev.org/payments';
+
+const payments = createPayments({ store: myStore(), provider: myProvider() });
+
+const payment = await payments.create({
+  amount: money(1_099, 'USD'),      // $10.99, as an integer
+  idempotencyKey: 'order-4411',
+});
+
+await payments.charge(payment.id);
+await payments.refund(payment.id, { amount: money(99, 'USD'), idempotencyKey: 'refund-4411-a' });
+```
+
+## Money
+
+`{ amount: number, currency: string }`, where `amount` is a **safe integer of
+minor units** and `currency` is upper-case ISO-4217. `1099 USD` is $10.99;
+`1000 JPY` is ¥1000. Floats are refused at construction, because a payment
+library that accepts `10.99` accepts rounding drift, and drift in a ledger is a
+reconciliation ticket six weeks later.
+
+| Function | Description |
+|---|---|
+| `money(amount, currency)` | Validate and freeze; refuses floats, negatives, bad codes |
+| `add(a, b)`, `subtract(a, b)` | Same currency only; `subtract` throws rather than going negative |
+| `sum(list)` | Non-empty list only: an empty sum has no currency |
+| `equals(a, b)`, `isZero(a)` | Comparison |
+
+## State machine
+
+`created → requires_payment → processing → succeeded → partially_refunded → refunded`,
+with `failed` and `canceled` reachable from the states that can actually fail or
+be abandoned. Everything terminal is terminal: a failed payment is not retried in
+place, so the attempt that failed stays legible in the ledger.
+
+```typescript
+assertTransition(payment.status, 'refunded');  // throws InvalidTransitionError, naming the legal set
+canTransition(from, to);
+allowedFrom(status);
+isTerminal(status);
+```
+
+## The store port
+
+```typescript
+interface PaymentStore {
+  insert(payment: Payment): Promise<void>;                                  // unique idempotency key
+  get(id: string): Promise<Payment | null>;
+  findByIdempotencyKey(key: string): Promise<Payment | null>;
+  update(payment: Omit<Payment, 'version'>, expectedVersion: number): Promise<Payment>;
+  append(entry: Omit<LedgerEntry, 'seq'>): Promise<LedgerEntry>;
+  ledger(paymentId: string): Promise<LedgerEntry[]>;
+}
+```
+
+| Invariant | Where it is enforced |
+|---|---|
+| an idempotency key is unique | the **store**, not a caller's read-then-write |
+| two writers cannot both win | `update` at `expectedVersion`; the store assigns `+1` |
+| the ledger is append-only and ordered | `append` never rewrites; `seq` strictly increases |
+
+There is deliberately **no transaction** in this port. A database-backed store
+can offer one through its own interface; requiring it here would exclude the
+stores that are not.
+
+### Conformance
+
+```typescript
+import { storeConformance } from '@creadev.org/payments';
+
+for (const testCase of storeConformance(() => myStore())) {
+  it(testCase.name, () => testCase.run());
+}
+```
+
+Nine cases, no test framework imported. Any store that passes them inherits the
+invariants above; a change to what an existing method *means* should arrive with
+a case that fails on the old implementation.
+
+### `memoryStore()`
+
+A reference implementation and a way to start without a database. It passes the
+conformance suite. It is **not durable** - a restart loses every payment - so do
+not put it behind anything that takes money.
+
+## The provider port
+
+```typescript
+interface Provider {
+  charge(request: { payment: Payment; idempotencyKey: string }): Promise<ChargeResult>;
+  refund?(request: { payment: Payment; amount: Money; idempotencyKey: string }): Promise<void>;
+}
+```
+
+Nothing is bundled: Stripe, Paddle and a bank transfer are all "something with
+charge()", and this package knows none of their names.
+
+## Order of operations
+
+`charge()` records `processing` **before** calling the provider, so a crash in
+between leaves a payment that can be resolved by a provider lookup. The reverse
+order would leave a charge with no record, which nothing can recover.
+
+`refund()` calls the provider **before** recording, so a provider failure changes
+nothing locally.
+
+## Schema
+
+`schema.sql` ships as data and is never applied automatically. Apply it with your
+own migration tool; expect to extend it, since two products will want different
+reconciliation columns on the same tables.
+
+## License
+
+MIT

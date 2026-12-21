@@ -1,0 +1,45 @@
+{
+  "name": "@creadev.org/payments",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Payments - money, state machine, store port",
+  "keywords": [
+    "payments",
+    "money",
+    "ledger",
+    "idempotency"
+  ],
+  "author": "dhaupin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dhaupin/appstruct.git",
+    "directory": "lib/payments"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest --run"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "vitest": "^1.6.1"
+  },
+  "files": [
+    "dist",
+    "schema.sql",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "homepage": "https://docs.creadev.org/appstruct/payments/"
+}
