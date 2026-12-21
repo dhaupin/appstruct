@@ -20,4 +20,7 @@ The format, the rules, and the migration off a single `TASKS.md`.
   rather than being dropped; `In Progress`, `WIP` and `done ✅` normalise, and an
   unknown status is reported and recorded as `todo` rather than invented.
 - **`creadev-tasks`**: `check`, `mint`, `index`, `migrate`.
-- 24 tests.
+- **Undated sections survive**: `## Initial stamp` is carried into the run-date
+  log with its heading, because a repo's undated section is often the one that
+  says why it exists. Only the retired file's own intro prose is dropped.
+- 25 tests.

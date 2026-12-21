@@ -82,7 +82,12 @@ npx creadev-tasks index labs/tasks
 
 The migration moves each row into the lane its key already names, and moves the
 free-text note column into `log/<run-date>.md` - the notes are the valuable half,
-so they are carried rather than dropped. Rows become id, title, status.
+so they are carried rather than dropped. Rows become id, title, status. A section
+whose heading is not a date (`## Initial stamp`) is carried too, under the run
+date, rather than lost: only the retired file's own intro prose is dropped.
+
+A repo that used the file as a notebook and never had a table migrates to a log
+and no lanes; add a lane file when the first task exists.
 
 If a repo keeps per-package tables, migrate them into the same root store and
 delete the package copies: one lane must live in exactly one file, or a

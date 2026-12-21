@@ -22,7 +22,8 @@ export interface Migration {
   problems: string[]
 }
 
-const SECTION_RE = /^##\s+Session\s+(\d{4}-\d{2}-\d{2})\s*$/
+const SECTION_RE = /^##\s+(?:Session\s+)?(\d{4}-\d{2}-\d{2})\s*$/
+const ANY_SECTION_RE = /^##\s+(.+?)\s*$/
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 /** `In progress`, `IN-PROGRESS`, `wip` and `done ✅` all mean one of four things. */
@@ -66,8 +67,11 @@ const cells = (line: string): string[] =>
  * Read one legacy file. Table rows become tasks keyed by the lane inside their
  * key; `## Session <date>` sections become log entries under that date.
  *
- * `runDate` dates the notes carried out of the table's last column, which had no
- * date of their own.
+ * Two things had no date of their own and are dated with `runDate` rather than
+ * dropped: the notes carried out of the table's last column, and a section whose
+ * heading is not a date (`## Initial stamp`). A migration that loses prose is a
+ * migration nobody trusts, and the undated sections are often the ones that say
+ * why the repo exists.
  */
 export function migrateLegacy(text: string, runDate: string): Migration {
   if (!DATE_RE.test(runDate)) throw new Error(`tasks: runDate must be YYYY-MM-DD, got "${runDate}"`)
@@ -78,27 +82,39 @@ export function migrateLegacy(text: string, runDate: string): Migration {
   const carried: string[] = []
 
   let section: MigratedLog | null = null
+  let heading: string | null = null
   let buffer: string[] = []
 
   const flush = () => {
     if (section) {
       const body = buffer.join('\n').trim()
       if (body) logs.push({ date: section.date, body })
+    } else if (heading) {
+      // Undated section: keep it, under the day the migration ran.
+      const body = buffer.join('\n').trim()
+      if (body) logs.push({ date: runDate, body: `## ${heading}\n\n${body}` })
     }
     section = null
+    heading = null
     buffer = []
   }
 
   for (const line of text.split('\n')) {
-    const heading = SECTION_RE.exec(line)
-    if (heading) {
+    const dated = SECTION_RE.exec(line)
+    if (dated) {
       flush()
-      section = { date: heading[1], body: '' }
+      section = { date: dated[1], body: '' }
+      continue
+    }
+    const undated = ANY_SECTION_RE.exec(line)
+    if (undated) {
+      flush()
+      heading = undated[1]
       continue
     }
 
     if (!line.trim().startsWith('|')) {
-      if (section) buffer.push(line)
+      if (section || heading) buffer.push(line)
       continue
     }
 
@@ -106,7 +122,7 @@ export function migrateLegacy(text: string, runDate: string): Migration {
     const key = row[0] ?? ''
     if (!/^T\d{3,}-[A-Z][A-Z0-9]{1,11}-[0-9A-HJKMNP-TV-Z]{5}$/.test(key)) {
       // Header, separator and prose tables fall through here.
-      if (section) buffer.push(line)
+      if (section || heading) buffer.push(line)
       continue
     }
 
