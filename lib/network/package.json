@@ -42,7 +42,7 @@
   },
   "files": [
     "dist",
-    "docs/**/*.md",
+    "docs",
     "README.md",
     "CHANGELOG.md"
   ],

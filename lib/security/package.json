@@ -19,7 +19,7 @@
   "license": "MIT",
   "files": [
     "dist",
-    "docs/**/*.md",
+    "docs",
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
