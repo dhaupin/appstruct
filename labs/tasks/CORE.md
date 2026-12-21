@@ -23,3 +23,7 @@ refs. What shipped belongs in `log/<date>.md`, not in a row.
 | T049-CORE-0BJY6 | cut appstruct 0.9.0 | todo | - | - | - |
 | T050-CORE-Y23MM | typed config and `bind` members | todo | - | - | - |
 | T057-CORE-8Y0TP | port the hardening `vant` has since built | done | openhands | 2026-12-21 | appstruct#22 appstruct#31 |
+| T058-CORE-V6AV9 | retire `labs/TASKS.md` for `labs/tasks/<LANE>.md` | done | openhands | 2026-12-21 | appstruct#30 |
+| T059-CORE-YTJMW | ship `@creadev.org/tasks`: lane file codec, keys, rule set, CLI | done | openhands | 2026-12-21 | appstruct#30 |
+| T060-CORE-JQH21 | migrate 17 per-package tables into one store and retire `scripts/task_ids.py` | done | openhands | 2026-12-21 | appstruct#30 |
+| T061-CORE-ER97T | `battery` job cannot install `coreforge@1.10.0` (not on npm); every `test` run since 01:52 is red for that alone | todo | - | 2026-12-21 | appstruct#34 |

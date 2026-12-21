@@ -13,7 +13,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { KEY_RE, mintKeys } from './key.js'
+import { mintKeys, scanKeys } from './key.js'
 import { migrateLegacy, migrationFiles } from './migrate.js'
 import { readStore } from './read.js'
 import { renderIndex } from './validate.js'
@@ -73,7 +73,7 @@ function mint(lane: string | undefined, count: number, dir: string, extra: strin
   const store = readStore({ dir })
   const existing = new Set(store.report.tasks.map((task) => task.id))
   for (const path of extra) {
-    for (const match of readFileSync(path, 'utf8').match(KEY_RE) ?? []) existing.add(match)
+    for (const key of scanKeys(readFileSync(path, 'utf8'))) existing.add(key)
   }
   try {
     for (const key of mintKeys(lane, existing, { count })) console.log(key)

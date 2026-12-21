@@ -14,7 +14,18 @@ export const NONCE_LEN = 5
 export const LANE_RE = /^[A-Z][A-Z0-9]{1,11}$/
 const KEY_BODY = 'T(\\d{3,})-([A-Z][A-Z0-9]{1,11})-([0-9A-HJKMNP-TV-Z]{5})'
 export const KEY_RE = new RegExp(`\\b${KEY_BODY}\\b`)
+/**
+ * Every key in a body of text. Scanning needs its own pattern: a non-global
+ * regex matches once, so a store checked with `KEY_RE` would only ever see the
+ * first key in each file and a duplicate could sit in row three unnoticed.
+ *
+ * Read with `matchAll`, which clones the pattern, so no `lastIndex` survives
+ * from one document to the next.
+ */
+export const KEY_SCAN_RE = new RegExp(KEY_BODY, 'g')
 const EXACT_KEY_RE = new RegExp(`^${KEY_BODY}$`)
+
+export const scanKeys = (text: string): string[] => [...text.matchAll(KEY_SCAN_RE)].map((match) => match[0])
 
 // `T12-CORE-ABCDE` is what a hurried hand writes; the number must be padded.
 export const SHORT_KEY_RE = /\bT\d{1,2}-[A-Z][A-Z0-9]{1,11}-[0-9A-HJKMNP-TV-Z]{5}\b/

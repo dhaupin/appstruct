@@ -113,7 +113,34 @@ describe('store rules', () => {
       { lane: 'CORE', text: formatLane('CORE', [task({ id: 'T007-CORE-11111' })]) },
       { lane: 'PAY', text: formatLane('PAY', [task({ id: 'T007-PAY-22222', lane: 'PAY' })]) },
     ])
-    expect(report.problems.map((problem) => problem.message).join(' ')).toMatch(/T007 is claimed by CORE and PAY/)
+    expect(report.problems.map((problem) => problem.message).join(' ')).toMatch(/T007 is claimed by T007-CORE-11111 and T007-PAY-22222; numbers are global/)
+  })
+
+  it('scans every key in a file, not only the first', () => {
+    // The regression: a non-global pattern matched once per document, so a
+    // duplicate in row three was invisible while the check reported clean.
+    const text = formatLane('QOS', [
+      task({ id: 'T001-QOS-11111', lane: 'QOS' }),
+      task({ id: 'T002-QOS-22222', lane: 'QOS' }),
+      task({ id: 'T003-QOS-33333', lane: 'QOS' }),
+      task({ id: 'T002-QOS-44444', lane: 'QOS' }),
+    ])
+    const report = validateStore([{ lane: 'QOS', text }])
+    expect(report.problems.map((problem) => problem.code)).toContain('number-collision')
+  })
+
+  it('refuses one number minted twice inside a lane', () => {
+    const report = validateStore([
+      {
+        lane: 'QOS',
+        text: formatLane('QOS', [
+          task({ id: 'T001-QOS-11111', lane: 'QOS' }),
+          task({ id: 'T001-QOS-22222', lane: 'QOS' }),
+        ]),
+      },
+    ])
+    const collision = report.problems.find((problem) => problem.code === 'number-collision')
+    expect(collision?.message).toMatch(/one number belongs to one task/)
   })
 
   it('refuses a two-digit number written into prose', () => {

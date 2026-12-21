@@ -23,4 +23,11 @@ The format, the rules, and the migration off a single `TASKS.md`.
 - **Undated sections survive**: `## Initial stamp` is carried into the run-date
   log with its heading, because a repo's undated section is often the one that
   says why it exists. Only the retired file's own intro prose is dropped.
-- 25 tests.
+- **Every key is scanned**: `KEY_RE` is not global, so scanning a document with
+  `.match()` saw one key per file - a duplicate in row three was invisible while
+  the check reported clean. `scanKeys` uses a global pattern with `matchAll`
+  (which clones it, so no `lastIndex` survives between documents). Found by the
+  first adopter's own store.
+- **One number, one task**: a number claimed by two keys is a collision even
+  inside one lane, not only across two.
+- 27 tests.

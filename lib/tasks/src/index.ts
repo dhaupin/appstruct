@@ -11,6 +11,7 @@
 export {
   ALPHABET,
   KEY_RE,
+  KEY_SCAN_RE,
   LANE_RE,
   NONCE_LEN,
   SHORT_KEY_RE,
@@ -20,6 +21,7 @@ export {
   mintKeys,
   parseKey,
   randomNonce,
+  scanKeys,
   type TaskKey,
 } from './key.js'
 
