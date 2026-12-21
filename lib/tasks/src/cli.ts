@@ -25,7 +25,7 @@ import { migrateLegacy, migrationFiles } from './migrate.js'
 import { addTask, appendLog, type LogEntry, updateTask } from './mutate.js'
 import { readStore } from './read.js'
 import { formatLane, parseLane, type Task, type TaskStatus } from './store.js'
-import { renderIndex } from './validate.js'
+import { renderIndex, validateIndex } from './validate.js'
 import { validateReports } from './validate.js'
 
 interface Args {
@@ -61,7 +61,10 @@ function check(dir: string, json: boolean): number {
         .filter((name) => name.endsWith('.md'))
         .map((name) => ({ where: `labs/reports/${name}`, text: readFileSync(join('labs/reports', name), 'utf8') }))
     : []
-  const problems = [...store.problems, ...validateReports(reports, store.report.tasks)]
+  const lanes = store.files.map((file) => file.lane).sort()
+  const readme = join(dir, 'README.md')
+  const index = validateIndex(store.report, lanes, existsSync(readme) ? readFileSync(readme, 'utf8') : null)
+  const problems = [...store.problems, ...index, ...validateReports(reports, store.report.tasks)]
 
   if (json) {
     console.log(JSON.stringify({ tasks: store.report.tasks.length, counts: store.report.counts, problems }, null, 2))
@@ -239,7 +242,12 @@ function log(dir: string, flags: Record<string, string>): number {
 
 function fmt(dir: string): number {
   const store = readStore({ dir })
-  const unfixable = store.problems.filter((problem) => problem.code !== 'row-order')
+  // Problems a rewrite repairs: order, and the index that summarises it.
+  const FIXABLE = new Set(['row-order', 'stale-index'])
+  const lanes = store.files.map((file) => file.lane).sort()
+  const readme = join(dir, 'README.md')
+  const index = validateIndex(store.report, lanes, existsSync(readme) ? readFileSync(readme, 'utf8') : null)
+  const unfixable = [...store.problems, ...index].filter((problem) => !FIXABLE.has(problem.code))
   if (unfixable.length) {
     for (const problem of unfixable) console.error(`tasks: ${problem.where}: ${problem.message} [${problem.code}]`)
     console.error('tasks: fmt: refusing to rewrite a store with problems a rewrite cannot fix')
@@ -253,7 +261,6 @@ function fmt(dir: string): number {
       changed++
     }
   }
-  const lanes = store.files.map((file) => file.lane).sort()
   const indexText = renderIndex(store.report, lanes)
   if (!existsSync(join(dir, 'README.md')) || readFileSync(join(dir, 'README.md'), 'utf8') !== indexText) {
     writeFileSync(join(dir, 'README.md'), indexText)

@@ -77,7 +77,7 @@ jobs:
       # structural line only. A bad row is a merge conflict waiting to happen,
       # and a duplicate key is a task nobody owns.
       - name: Task store
-        run: node lib/tasks/dist/cli.js check labs/tasks
+        run: npm run tasks -- check labs/tasks
 
       # Rehearse the cut on every PR: a dated receipt for each version, dist
       # present, and a tarball that carries dist without source or tests. The

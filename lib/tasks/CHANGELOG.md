@@ -15,6 +15,9 @@ The commands that make a row an edit rather than a careful transcription.
 - **`fmt`**: rewrite rows and the README canonically. On appstruct's own store it
   is a no-op, which is the point: it is safe to run after any edit.
 - **`list`**: open rows, as text or `--json`.
+- **`stale-index`**: `check` compares `README.md` against what the rows render to.
+  A summary that outlives the rows it summarises is worse than none: the next
+  reader trusts the counts. `fmt` rewrites it.
 - **`row-order`**: a row below a higher number is a problem now, because the only
   way to get one is to edit by hand. `fmt` repairs it, and refuses only the
   problems a rewrite cannot fix - the first version refused this one too, which

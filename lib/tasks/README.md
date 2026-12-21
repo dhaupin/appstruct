@@ -77,7 +77,9 @@ creadev-tasks migrate <file> --out <dir>      # TASKS.md -> lane files
 `check` exits 1 and names every problem with a file and line. Row order is one
 of them: a file the command wrote is sorted by number, so an unsorted file is a
 hand edit. `fmt` repairs that and the generated index, and refuses anything a
-rewrite cannot fix (a duplicate key, a bad status, a key in the wrong lane). It catches what a
+rewrite cannot fix (a duplicate key, a bad status, a key in the wrong lane). It
+also checks the generated index against the rows, so a summary cannot outlive the
+table it summarises. It catches what a
 careful read of one file cannot: the duplicate key, the number two lanes both
 claimed, the report citing a task that does not exist.
 
