@@ -9,6 +9,10 @@
  *
  * const id = generateId();
  * const hash = await hash('data');
+ *
+ * // A versioned envelope: the format to use for anything you must read later.
+ * const sealed = await seal('secret', 'password', { kid: 'k1' });
+ * const opened = await open(sealed, { keys: { k1: 'password' } });
  * ```
  * ============================================================================
  */
@@ -211,3 +215,22 @@ export async function verify(
     Uint8Array.from(signature.match(/.{1,2}/g)!, hex => parseInt(hex, 16))
   );
 }
+// ============================================================================
+// ENVELOPES
+// ============================================================================
+
+// `encrypt`/`decrypt` above are the original format and stay as they are.
+// Anything written to storage or the wire should use `seal`/`open`: only the
+// envelope records its version, its key id and the KDF parameters it was made
+// with, which is what makes key rotation and a raised work factor possible.
+export {
+  DEFAULT_ITERATIONS,
+  fromBase64Url,
+  inspectEnvelope,
+  nonceUsage,
+  open,
+  seal,
+  setNonceBudget,
+  toBase64Url,
+} from './envelope';
+export type { EnvelopeHeader, OpenOptions, SealOptions } from './envelope';
