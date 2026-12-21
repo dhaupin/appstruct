@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/escrow",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "type": "module",
   "description": "Transactional escrow, usage handling, budget awareness, token transparency",
   "keywords": [
@@ -41,6 +41,7 @@
   },
   "files": [
     "dist",
+    "docs/**/*.md",
     "README.md",
     "CHANGELOG.md"
   ],

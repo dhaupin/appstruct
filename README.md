@@ -20,7 +20,7 @@ they never compose into appstruct.
 | [`@creadev.org/config`](https://www.npmjs.com/package/@creadev.org/config) | Environment configuration, read once, with defaults. | [docs](https://docs.creadev.org/appstruct/config/) · [src](lib/config) |
 | [`@creadev.org/db`](https://www.npmjs.com/package/@creadev.org/db) | Connections, pooling and transactions for SQL databases, with the driver injected. | [docs](https://docs.creadev.org/appstruct/db/) · [src](lib/db) |
 | [`@creadev.org/encrypt`](https://www.npmjs.com/package/@creadev.org/encrypt) | Hashing and symmetric ciphers behind one API. | [docs](https://docs.creadev.org/appstruct/encrypt/) · [src](lib/encrypt) |
-| [`@creadev.org/escrow`](https://www.npmjs.com/package/@creadev.org/escrow) | Budgets, holds, approvals and quota windows in front of an operation. | [src](lib/escrow) |
+| [`@creadev.org/escrow`](https://www.npmjs.com/package/@creadev.org/escrow) | Budgets, holds, approvals and quota windows in front of an operation. | [docs](https://docs.creadev.org/appstruct/escrow/) · [src](lib/escrow) |
 | [`@creadev.org/event`](https://www.npmjs.com/package/@creadev.org/event) | An emitter, a queue and pub/sub. | [docs](https://docs.creadev.org/appstruct/event/) · [src](lib/event) |
 | [`@creadev.org/lock`](https://www.npmjs.com/package/@creadev.org/lock) | A per-agent mutex with expiring tokens. | [docs](https://docs.creadev.org/appstruct/lock/) · [src](lib/lock) |
 | [`@creadev.org/network`](https://www.npmjs.com/package/@creadev.org/network) | Fetch with a host allowlist, a circuit breaker and a response cache. | [docs](https://docs.creadev.org/appstruct/network/) · [src](lib/network) |
@@ -49,25 +49,25 @@ Each component ships on its own tag, and appstruct ships on its own:
 
 ```bash
 npx appstruct list
-# .             0.9.0     v0.9.0
-# lib/api       0.3.2     @creadev.org/api@0.3.2
-# lib/auth      0.3.2     @creadev.org/auth@0.3.2
-# lib/cache     0.4.0     @creadev.org/cache@0.4.0
-# lib/config    0.3.2     @creadev.org/config@0.3.2
-# lib/db        0.1.1     @creadev.org/db@0.1.1
-# lib/encrypt   0.4.0     @creadev.org/encrypt@0.4.0
-# lib/escrow    0.3.2     @creadev.org/escrow@0.3.2
-# lib/event     0.4.0     @creadev.org/event@0.4.0
-# lib/lock      0.4.0     @creadev.org/lock@0.4.0
-# lib/network   0.3.2     @creadev.org/network@0.3.2
-# lib/payments  0.1.1     @creadev.org/payments@0.1.1
-# lib/sandbox   0.3.2     @creadev.org/sandbox@0.3.2
-# lib/server    0.3.2     @creadev.org/server@0.3.2
-# lib/storage   0.3.2     @creadev.org/storage@0.3.2
+# .             1.0.0     v1.0.0
+# lib/api       0.3.3     @creadev.org/api@0.3.3
+# lib/auth      0.3.3     @creadev.org/auth@0.3.3
+# lib/cache     0.4.1     @creadev.org/cache@0.4.1
+# lib/config    0.3.3     @creadev.org/config@0.3.3
+# lib/db        0.1.2     @creadev.org/db@0.1.2
+# lib/encrypt   0.4.1     @creadev.org/encrypt@0.4.1
+# lib/escrow    0.3.3     @creadev.org/escrow@0.3.3
+# lib/event     0.4.1     @creadev.org/event@0.4.1
+# lib/lock      0.4.1     @creadev.org/lock@0.4.1
+# lib/network   0.3.3     @creadev.org/network@0.3.3
+# lib/payments  0.1.2     @creadev.org/payments@0.1.2
+# lib/sandbox   0.3.3     @creadev.org/sandbox@0.3.3
+# lib/server    0.3.3     @creadev.org/server@0.3.3
+# lib/storage   0.3.3     @creadev.org/storage@0.3.3
 # lib/security  0.3.6     @creadev.org/security@0.3.6
-# lib/tasks     0.1.1     @creadev.org/tasks@0.1.1
+# lib/tasks     0.1.2     @creadev.org/tasks@0.1.2
 # lib/qos       0.4.0     @creadev.org/qos@0.4.0
-# lib/runtime   0.3.2     @creadev.org/runtime@0.3.2
+# lib/runtime   0.3.3     @creadev.org/runtime@0.3.3
 ```
 <!-- versions:end -->
 

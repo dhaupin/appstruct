@@ -42,8 +42,8 @@ by the account.
 
 | Package | npm owner | tag |
 |---|---|---|
-| `appstruct` | `dhaupin` (user) | `v0.9.0` |
-| `@creadev.org/*` (15) | `creadev.org` (org) | `@creadev.org/cache@0.3.1` |
+| `appstruct` | `dhaupin` (user) | `v1.0.0` |
+| `@creadev.org/*` (18) | `creadev.org` (org) | `@creadev.org/cache@0.4.1` |
 
 The org owns the *scope*; it has nothing to do with the trusted publisher. That
 field names the **GitHub** owner, which is `dhaupin` for every package here,

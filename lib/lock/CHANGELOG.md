@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-21
+
+The package ships its own docs page, in the tarball and on the site.
+
+- `docs/index.md` states which lock belongs to which contender, which the
+  README's API table cannot carry.
+
 ## [0.4.0] - 2026-12-21
 
 A lock that other processes can see.

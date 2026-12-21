@@ -22,6 +22,10 @@
   items:
   - title: creadev-encrypt docs
     url: /encrypt/
+- title: "@creadev.org/escrow"
+  items:
+  - title: creadev-escrow docs
+    url: /escrow/
 - title: "@creadev.org/event"
   items:
   - title: creadev-event docs

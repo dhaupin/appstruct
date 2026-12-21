@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/runtime",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "type": "module",
   "description": "Runtime consumer app - uses framework, sandbox, security, qos, network, escrow, lock",
   "keywords": [

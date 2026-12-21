@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-21
+
+The package ships its own docs page, in the tarball and on the site.
+
+- `docs/index.md` states the session id is not the token, and that the
+  lockout ends with its window.
 - A lockout now ends when `lockoutDuration` does, and the failure count
   resets with it. It was accepted and never consulted, so `isLockedOut`
   stayed true until `clearFailure` - which is a permanent lockout for the

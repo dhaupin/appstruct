@@ -4,20 +4,24 @@ All notable changes to appstruct.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/).
 
-## [Unreleased]
+## [1.0.0] - 2026-12-21
+
+The components are published, documented and cut from one lane.
 
 ### Added
 
-- Docs pages for fifteen packages, owned by the package (`lib/<name>/docs/`)
-  and projected by `coreforge sync`: db, payments and tasks first - the three
-  the README table had lost - then api, auth, cache, config, event, encrypt,
-  lock, network, runtime, sandbox, server and storage. Each page states the
-  contract the README buries in an API table: what a call refuses, what it
-  retries, what it does not persist, and which option does nothing.
-- `@creadev.org/escrow` is the one package still without a page: its
-  `approvalRequired` operations cannot be reached through `execute`, and
-  `creditMode` and `holdTimeout` are accepted and never read. Documenting that
-  shape would freeze it, so the page waits for the decision.
+- A docs page for all eighteen components, owned by the package
+  (`lib/<name>/docs/index.md`) and projected by `coreforge sync`. db, payments
+  and tasks went first - the three the README table had lost - then api, auth,
+  cache, config, encrypt, escrow, event, lock, network, runtime, sandbox, server
+  and storage. Each page states what the README's API table cannot: what a call
+  refuses, what it retries, what it does not persist, and which option does
+  nothing. The pages ship in the tarball, so the npm page and the site agree.
+- Every package README carries the same link bar - Creadev, the appstruct site,
+  its own docs page, its npm page, appstruct on npm, and the source - so a
+  component found on npm reaches the docs in one click.
+- A tag trigger on the publish lane: `v<version>` cuts the root package and
+  `<name>@<version>` cuts a component, one tag per package.
 
 ### Fixed
 
@@ -25,6 +29,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
   failure count resets with it. The option was accepted and never consulted, so
   `isLockedOut` stayed true until `clearFailure` - a permanent lockout for the
   account it protects, and a denial of service an attacker can aim at a user.
+
+### Known limits
+
+- `@creadev.org/escrow`: `execute` refuses every operation on `approvalRequired`
+  and never consults the approval records, so an approval cannot unlock it;
+  `creditMode` and `holdTimeout` are accepted and never read. Documented on the
+  package's own page rather than fixed, because the fix is a decision about what
+  an approval should be scoped to.
+- `@creadev.org/runtime` and `@creadev.org/server` are scaffolds: `think` and
+  `act` are placeholders, and `listen()` opens no port. Both pages say so.
 
 ## [0.9.0] - 2026-12-21
 

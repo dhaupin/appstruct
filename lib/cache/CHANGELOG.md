@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-21
+
+The package ships its own docs page, in the tarball and on the site.
+
+- `docs/index.md` states the byte budget, and what a read does to eviction
+  order, which the README's API table cannot carry.
+
 ## [0.4.0] - 2026-12-21
 
 The entry ceiling bounded the count, not the memory.

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-21
+
+The package ships its own docs page, in the tarball and on the site.
+
+- `docs/index.md` states the store layout, and what the validator catches,
+  which the README's API table cannot carry.
+
 ## [0.1.1] - 2026-12-21
 
 The commands that make a row an edit rather than a careful transcription.
