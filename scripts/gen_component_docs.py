@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
-"""Render each component as a repo: README crosslinks, AGENTS.md, DEPLOY.md,
-labs/prd-<name>.md and labs/TASKS.md.
+"""Render each component as a repo: README crosslinks, AGENTS.md, DEPLOY.md and
+labs/prd-<name>.md.
+
+Tasks are not rendered: they live in the repo store at labs/tasks/<LANE>.md, one
+file per lane, so a component's work never edits a file another component's work
+also edits.
 
 Content only the author knows (purpose, what it refuses, open work) lives in
 DATA. Everything else — surface, dependencies, version, test count — is read
@@ -20,7 +24,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
-import task_ids  # noqa: E402
 
 SITE = "https://creadev.org"
 PROJECT = "https://appstruct.creadev.org"
@@ -154,6 +157,7 @@ def readme(name: str, d: dict) -> str:
 
 def agents(name: str, d: dict, f: dict) -> str:
     deps = ", ".join(f"`{k}`" for k in f["deps"]) or "none"
+    lane = name.upper()
     return f"""# AGENTS.md — @creadev.org/{name}
 
 > Canonical guide for agents working in this package. Part of
@@ -179,14 +183,14 @@ src/index.ts         the whole package
 src/index.test.ts    vitest, collected from the repo root
 dist/                build output (never edited, never committed)
 labs/prd-{name}.md   what this is for and what it refuses to do
-labs/TASKS.md        this component's task table
 DEPLOY.md            how it ships
 ```
 
 ## Conventions
 
-- {f['tests']} test(s) today. A thin suite is a known gap, listed in
-  `labs/TASKS.md` — add to it rather than working around it.
+- {f['tests']} test(s) today. A thin suite is a known gap, listed in the
+  `{lane}` lane of the repo task store (`labs/tasks/{lane}.md`) — add to it
+  rather than working around it.
 - Errors are thrown, not returned, unless the surface already returns a result
   object. Do not mix the two in one function.
 - No `self`, `window` or `document`: this runs in Node. `globalThis` is the
@@ -194,8 +198,8 @@ DEPLOY.md            how it ships
 
 ## Docs
 
-`README.md` (users) · `labs/prd-{name}.md` (why) · `labs/TASKS.md` (what is
-next) · `DEPLOY.md` (how it ships). Keep all four true in the same change.
+`README.md` (users) · `labs/prd-{name}.md` (why) · `labs/tasks/{lane}.md` (what
+is next) · `DEPLOY.md` (how it ships). Keep all four true in the same change.
 """
 
 
@@ -243,14 +247,15 @@ publishing lands in `dhaupin/coreforge`.
 
 
 def prd(name: str, d: dict, f: dict) -> str:
+    lane = name.upper()
     exports = ", ".join(f"`{e}`" for e in f["exports"]) or "(namespaced re-exports)"
     deps = "\n".join(f"- `{k}`" for k in f["deps"]) or "- none"
     refuses = "\n".join(f"- {r}" for r in d["refuses"])
     work = "\n".join(f"- **{t}** — {n}" for t, n in d["tasks"])
     return f"""# PRD — @creadev.org/{name}
 
-Status: {f['version']} · 2026-12-20 · lane `{name.upper()}`
-Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [TASKS.md](./TASKS.md)
+Status: {f['version']} · 2026-12-21 · lane `{lane}`
+Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [{lane}.md](../../labs/tasks/{lane}.md)
 
 ## What it is for
 
@@ -286,31 +291,6 @@ can fail, and a repo's worth of docs. No import of appstruct, ever.
 """
 
 
-def tasks(name: str, d: dict, f: dict) -> str:
-    lane = name.upper()
-    keys = task_ids.next_keys(lane, len(d["tasks"]), include_github=False)
-    rows = "\n".join(f"| {k} | {t} | todo | {n} |" for k, (t, n) in zip(keys, d["tasks"]))
-    return f"""# TASKS — {name}
-
-Last updated: 2026-12-20 · lane `{lane}`
-Keys are minted with `python scripts/task_ids.py next --lane {lane}` and
-validated with `python scripts/task_ids.py check` from the repo root. Do not
-choose your own ID.
-
-Repo-wide work lives in [labs/TASKS.md](../../labs/TASKS.md); this file holds
-only what belongs to this package.
-
-## Session 2026-12-20
-
-{f['version']} with {f['tests']} test(s). The suite builds, packs clean and
-passes. The gaps below are what the current tests do not prove.
-
-| ID | Task | Status | Notes |
-| --- | --- | --- | --- |
-{rows}
-"""
-
-
 def render(name: str) -> dict[str, str]:
     d, f = DATA[name], facts(name)
     return {
@@ -340,13 +320,6 @@ def main() -> int:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content)
                 print(f"wrote: lib/{name}/{rel}")
-
-        # TASKS.md mints keys, so it is written once and owned by hand after that
-        path = ROOT / "lib" / name / "labs" / "TASKS.md"
-        if not args.check and not path.exists():
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(tasks(name, DATA[name], facts(name)))
-            print(f"wrote: lib/{name}/labs/TASKS.md")
 
     if args.check:
         print(f"component docs: {'FAIL' if drift else 'PASS'} ({drift} file(s) drifted)")

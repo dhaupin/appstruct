@@ -6,6 +6,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https
 
 ## [Unreleased]
 
+### Added
+
+- `@creadev.org/tasks` - the task store format and its rules: one file per lane
+  (`labs/tasks/<LANE>.md`), a dated log (`labs/tasks/log/<date>.md`), keys minted
+  at allocation, and a validator that catches what a per-file check cannot (a
+  duplicate key, one number in two lanes, a report citing a task nobody
+  allocated). `creadev-tasks check|mint|index|migrate`.
+- `appstruct check` now holds the task store to that contract.
+
+### Changed
+
+- Tasks moved out of one `labs/TASKS.md` and out of every
+  `lib/<name>/labs/TASKS.md` into `labs/tasks/`, one file per lane, with the
+  notes columns carried into `labs/tasks/log/<date>.md`. A shared status cell was
+  the file every branch conflicted on; a lane file is edited by one line of work.
+- `scripts/task_ids.py` is retired in favour of `creadev-tasks`. Its checks moved
+  with it, and the per-file blind spot did not.
+
 ## [0.1.0] - 2026-12-20
 
 appstruct becomes the manager, and gets a version of its own. The components keep

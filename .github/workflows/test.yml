@@ -72,6 +72,13 @@ jobs:
         if: ${{ hashFiles('lib/*/package.json') != '' }}
         run: npm run build:lib
 
+      # The task store's rules live in @creadev.org/tasks, so the deep pass runs
+      # once the package is built - before that `appstruct check` holds the
+      # structural line only. A bad row is a merge conflict waiting to happen,
+      # and a duplicate key is a task nobody owns.
+      - name: Task store
+        run: node lib/tasks/dist/cli.js check labs/tasks
+
       # Rehearse the cut on every PR: a dated receipt for each version, dist
       # present, and a tarball that carries dist without source or tests. The
       # publish lane is the last place to discover any of that, and by then the

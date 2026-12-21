@@ -9,7 +9,7 @@
 
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { join, dirname, relative } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { formatProblems, resolveSchema } from '../services/resolver.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -133,7 +133,7 @@ function checkComponents(problems) {
       }
     }
 
-    for (const doc of ['AGENTS.md', 'DEPLOY.md', `labs/prd-${name}.md`, 'labs/TASKS.md']) {
+    for (const doc of ['AGENTS.md', 'DEPLOY.md', `labs/prd-${name}.md`]) {
       if (!existsSync(join(dir, doc))) problems.push(`${at}: no ${doc}`)
     }
 
@@ -185,6 +185,42 @@ function available() {
 }
 
 // Structure only: `check` must pass on a fresh clone, before anything is built.
+/**
+ * The task store: `labs/tasks/<LANE>.md` plus `log/<date>.md`.
+ *
+ * The rules live in `@creadev.org/tasks`, so the gate reads them from the built
+ * package when it is there. Before a build (`npm test` checks first) the store is
+ * still checked structurally - a missing store, a missing table, a lane file
+ * that is not a lane. The deep pass (keys, statuses, collisions across lanes)
+ * runs the moment `lib/tasks/dist` exists, which CI guarantees.
+ */
+function checkTasks(problems) {
+  const dir = join(ROOT, 'labs', 'tasks')
+  if (!isDir(dir)) {
+    problems.push('labs/tasks: no task store; see lib/tasks/README.md for the migration')
+    return 0
+  }
+  const files = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.md') && e.name !== 'README.md')
+  if (!files.length) problems.push('labs/tasks: no lane files')
+
+  for (const entry of files) {
+    const lane = entry.name.replace(/\.md$/, '')
+    if (!/^[A-Z][A-Z0-9]{1,11}$/.test(lane)) problems.push(`labs/tasks/${entry.name}: the file name is the lane (CORE, PAY, SANDWICH)`)
+    else if (!read(join(dir, entry.name)).includes('| id | title | status | owner | updated | links |')) {
+      problems.push(`labs/tasks/${entry.name}: no task table with the fixed columns`)
+    }
+  }
+  return files.length
+}
+
+async function checkTaskRules(problems) {
+  const module = join(ROOT, 'lib', 'tasks', 'dist', 'index.js')
+  if (!existsSync(module)) return
+  const { readStore } = await import(pathToFileURL(module).href)
+  const store = readStore({ dir: join(ROOT, 'labs', 'tasks'), label: 'labs/tasks' })
+  for (const problem of store.problems) problems.push(`${problem.where}: ${problem.message}`)
+}
+
 function checkSchemas(problems) {
   const dir = join(ROOT, 'schemas')
   if (!isDir(dir)) return 0
@@ -230,11 +266,13 @@ function list() {
   return 0
 }
 
-function check() {
+async function check() {
   const problems = []
   const layers = checkLayers(problems)
   const components = checkComponents(problems)
   const schemas = checkSchemas(problems)
+  checkTasks(problems)
+  await checkTaskRules(problems)
 
   if (problems.length) {
     for (const p of problems) console.log(`appstruct check: ${p}`)
@@ -250,7 +288,7 @@ function check() {
 const [verb, ...args] = process.argv.slice(2)
 const positional = args.filter((a) => !a.startsWith('--'))
 
-if (verb === 'check') process.exit(check())
+if (verb === 'check') process.exit(await check())
 else if (verb === 'list') process.exit(list())
 else if (verb === 'resolve') {
   process.exit(
@@ -260,13 +298,14 @@ else if (verb === 'resolve') {
   console.log(`appstruct — the manager
 
 Usage:
-  appstruct check     the layer law, the component contract, the schema bindings
+  appstruct check     the layer law, the component contract, the schema bindings,
+                      the task store
   appstruct list      every declared package, its version and its tag
   appstruct resolve   a schema into namespaces (default schemas/everything.json)
                       --imports         print the import line per namespace
                       --allow-unbuilt   resolve before 'npm run build:lib'
 
-Planned, each with its task in labs/TASKS.md:
+Planned, each with its task in labs/tasks/<LANE>.md:
   init, add, lock, run, pack, publish, doctor   (T002, T003, T004)
 `)
   process.exit(verb && verb !== 'help' ? 2 : 0)

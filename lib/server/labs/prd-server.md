@@ -1,7 +1,7 @@
 # PRD — @creadev.org/server
 
-Status: 0.3.1 · 2026-12-20 · lane `SERVER`
-Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [TASKS.md](./TASKS.md)
+Status: 0.3.1 · 2026-12-21 · lane `SERVER`
+Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [SERVER.md](../../labs/tasks/SERVER.md)
 
 ## What it is for
 

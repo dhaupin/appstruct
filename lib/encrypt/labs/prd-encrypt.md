@@ -1,7 +1,7 @@
 # PRD — @creadev.org/encrypt
 
-Status: 0.3.1 · 2026-12-20 · lane `ENCRYPT`
-Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [TASKS.md](./TASKS.md)
+Status: 0.4.0 · 2026-12-21 · lane `ENCRYPT`
+Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [ENCRYPT.md](../../labs/tasks/ENCRYPT.md)
 
 ## What it is for
 
@@ -13,9 +13,9 @@ beyond what it declares.
 
 ## Surface
 
-`decrypt`, `encrypt`, `generateId`, `generateKey`, `generateShortId`, `generateSignKey`, `generateToken`, `hash`, `sign`, `verify`
+`DEFAULT_ITERATIONS`, `decrypt`, `encrypt`, `fromBase64Url`, `generateId`, `generateKey`, `generateShortId`, `generateSignKey`, `generateToken`, `hash`, `inspectEnvelope`, `nonceUsage`, `open`, `seal`, `setNonceBudget`, `sign`, `toBase64Url`, `verify`
 
-2 test(s).
+18 test(s).
 
 ## Depends on
 
