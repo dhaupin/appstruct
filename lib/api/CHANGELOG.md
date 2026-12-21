@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-21
+
+### Fixed
+
+- A request that threw left its abort timer armed for the rest of the timeout,
+  so a long-lived client accumulated one timer per attempt and a process that
+  had finished its work could not exit until the last one fired.
+
 ## [0.3.5] - 2026-12-21
 
 ### Fixed

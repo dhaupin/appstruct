@@ -289,6 +289,26 @@ describe('security regressions', () => {
     expect(sanitizeHtml('<script>alert(1)</script>')).not.toContain('<script');
   });
 
+  it('reads an attribute value the way a browser does before judging it', () => {
+    // A newline or a numeric reference inside the scheme is javascript: to a
+    // browser, so it has to be javascript: to the fallback too.
+    for (const href of ['java\nscript:alert(1)', 'java\tscript:alert(1)', 'jav&#x09;ascript:alert(1)', '&#106;avascript:alert(1)', 'JaVaScRiPt:alert(1)']) {
+      const out = sanitizeHtml(`<a href="${href}">x</a>`);
+      expect(out).toBe('<a href="#">x</a>');
+    }
+    expect(sanitizeHtml('<div style="background:url(javascript:alert(1))">x</div>')).not.toContain('javascript');
+  });
+
+  it('replaces the whole quoted value rather than leaving a tail behind', () => {
+    // The old fallback stopped at the first space inside the quotes and emitted
+    // `href="#"` followed by the rest of the payload as stray markup.
+    const out = sanitizeHtml('<a href="java\nscript:alert(1)">x</a>');
+    expect(out).not.toContain('script:');
+    expect(out).not.toContain('"\n');
+    expect(sanitizeHtml('<img srcset="x 1x" onerror=1>')).toBe('<img srcset="x 1x">');
+    expect(sanitizeHtml('<a href="https://example.com/a b">x</a>')).toBe('<a href="https://example.com/a b">x</a>');
+  });
+
   it('uses the URL allowlist in validators', () => {
     expect(secureValidators.url('javascript:alert(1)').valid).toBe(false);
     expect(secureValidators.url('data:text/html,x').valid).toBe(false);

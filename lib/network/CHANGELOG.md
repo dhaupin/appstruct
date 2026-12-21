@@ -9,6 +9,13 @@ The package ships its own docs page, in the tarball and on the site.
 - `docs/index.md` states the private-address refusal, and that it runs before
   the allowlist, which the README's API table cannot carry.
 
+### Fixed
+
+- `isPrivateAddress` answered false for the root-qualified spelling
+  `http://localhost./`, which resolves to the loopback address, so a trailing
+  dot walked past the guard. `isDomainAllowed` reads the same spelling as the
+  allowlist entry it names.
+
 ## [0.3.2] - 2026-12-20
 
 - A literal loopback, private, link-local or metadata address is refused before
