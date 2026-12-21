@@ -7,7 +7,7 @@
  * careful reading of one file.
  */
 
-import { KEY_RE, SHORT_KEY_RE, parseKey } from './key.js'
+import { SHORT_KEY_RE, parseKey, scanKeys } from './key.js'
 import { type LaneInput, type Problem, type Task, parseStore } from './store.js'
 
 export interface StoreReport {
@@ -21,14 +21,14 @@ export function validateStore(files: LaneInput[]): StoreReport {
   const { tasks, problems } = parseStore(files)
 
   const seen = new Map<string, string>()
-  const claimed = new Map<string, Set<string>>()
+  const claimed = new Map<string, { id: string; lane: string }[]>()
 
   for (const file of files) {
     const where = file.where ?? `labs/tasks/${file.lane}.md`
     for (const short of file.text.match(SHORT_KEY_RE) ?? []) {
       problems.push({ code: 'short-key', where, message: `${short} needs a three-digit number, e.g. T052-...` })
     }
-    for (const match of file.text.match(KEY_RE) ?? []) {
+    for (const match of scanKeys(file.text)) {
       const key = parseKey(match)
       if (!key) continue
       const first = seen.get(key.id)
@@ -37,17 +37,25 @@ export function validateStore(files: LaneInput[]): StoreReport {
       } else {
         seen.set(key.id, where)
       }
-      if (!claimed.has(key.number)) claimed.set(key.number, new Set())
-      claimed.get(key.number)!.add(key.lane)
+      const claims = claimed.get(key.number) ?? []
+      claimed.set(key.number, [...claims, { id: key.id, lane: key.lane }])
     }
   }
 
-  for (const [number, lanes] of [...claimed].sort(([a], [b]) => Number(a) - Number(b))) {
-    if (lanes.size > 1) {
+  for (const [number, claims] of [...claimed].sort(([a], [b]) => Number(a) - Number(b))) {
+    // A number belongs to one task. Two keys sharing it - in one lane or across
+    // two - means one was typed rather than minted, and the ordering it carries
+    // is now a lie.
+    const ids = [...new Set(claims.map((claim) => claim.id))].sort()
+    if (ids.length > 1) {
+      const lanes = [...new Set(claims.map((claim) => claim.lane))].sort()
       problems.push({
         code: 'number-collision',
         where: 'labs/tasks',
-        message: `T${number} is claimed by ${[...lanes].sort().join(' and ')}; numbers are global, so two lanes cannot share one`,
+        message:
+          lanes.length > 1
+            ? `T${number} is claimed by ${ids.join(' and ')}; numbers are global, so two lanes cannot share one`
+            : `T${number} is claimed by ${ids.join(' and ')}; one number belongs to one task`,
       })
     }
   }
@@ -70,7 +78,7 @@ export function validateReports(reports: { where: string; text: string }[], task
   const known = new Set(tasks.map((task) => task.id))
   const problems: Problem[] = []
   for (const report of reports) {
-    for (const match of report.text.match(KEY_RE) ?? []) {
+    for (const match of scanKeys(report.text)) {
       const key = parseKey(match)
       if (key && !known.has(key.id)) {
         problems.push({ code: 'unknown-report-key', where: report.where, message: `${key.id} is not listed in any lane file` })
