@@ -34,9 +34,15 @@ tests, 17 components, `release check` 18/18.
   data. Consumers - railyard, weisync, synmergia, Gistory and the dogfood app -
   adapt to this model; the Stripe adapter is next.
 
-Branch note: the merge-backs in this session put commits on `staging` that `main`
-lacks, which broke `staging-ff-sync` on every push and caused the TASKS conflicts.
-`staging` is reset to `main` now, and `AGENTS.md` says reset rather than merge.
+Branch note: PRs #18-#23 were squashed, which put commits on `staging` that
+`main` lacked, broke `staging-ff-sync` on every push, and made each following PR
+conflict on this file's status cell. Repaired in #24 by promoting with a merge
+commit, restoring `staging` as an ancestor of `main`; the six red runs are gone.
+`AGENTS.md` now says: promotions use a merge commit, never a squash.
+
+Follow-ups filed: appstruct#25 (Stripe adapter), #26 (db-backed store), #27
+(consumer lanes), #28 (lock grace window), #29 (clock trust); vant#809 (cache
+FIFO), #810 (qos wall-clock durations).
 
 ## Session 2026-12-20
 
