@@ -28,7 +28,10 @@ This repo is the home of the Creadev runtime components. Each one is an
   `npm run build --workspace lib/security` writes `dist/` (ESM) and `dist/cjs`.
 - **Releasing** is a tag per package, not a version bump for the tree:
   `cache@0.3.1`. `v*` resolves to nothing here because the root is not a
-  declared package.
+  declared package. `npm run release:check` rehearses it and reads the registry
+  too: a version already on npm cannot be published again, and a copy older
+  than what npm serves is drift against the repo that owns the package (both
+  refuse; `--offline` skips the query).
 - **Each component renders as a repo.** `lib/<name>/` carries `README.md` with
   crosslinks, `AGENTS.md`, `DEPLOY.md`, `CHANGELOG.md`, and `labs/prd-<name>.md`.
   Tasks are not rendered per component: they live in the one store at

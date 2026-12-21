@@ -23,12 +23,12 @@ promises, what it refuses, and which decisions stay with the caller.
 
 | Page | Covers |
 |---|---|
-| [Trust model](/creadev-security/trust-model/) | What these helpers promise, and what they do not |
-| [Firewall](/creadev-security/firewall/) | Threat detection, actions, custom patterns, whitelists |
-| [Sanitizers and WAF](/creadev-security/sanitize/) | Paths, URLs, filenames, HTML, headers, client IP |
-| [Rate limiting](/creadev-security/rate-limit/) | The per-key limiter and the throttle helpers |
-| [CORS](/creadev-security/cors/) | Origin allowlists and the null-origin rule |
-| [Validation](/creadev-security/validation/) | UUID, branch, path, SHA, repo name, commit message |
+| [Trust model]({{ '/security/trust-model/' | relative_url }}) | What these helpers promise, and what they do not |
+| [Firewall]({{ '/security/firewall/' | relative_url }}) | Threat detection, actions, custom patterns, whitelists |
+| [Sanitizers and WAF]({{ '/security/sanitize/' | relative_url }}) | Paths, URLs, filenames, HTML, headers, client IP |
+| [Rate limiting]({{ '/security/rate-limit/' | relative_url }}) | The per-key limiter and the throttle helpers |
+| [CORS]({{ '/security/cors/' | relative_url }}) | Origin allowlists and the null-origin rule |
+| [Validation]({{ '/security/validation/' | relative_url }}) | UUID, branch, path, SHA, repo name, commit message |
 
 Exports are additive across minor versions. A changed return type is a release
 note item, because a caller that read `string` and now gets `string | null` has

@@ -13,6 +13,18 @@
 
 - title: Reference
   items:
+  - title: What this is
+    url: /what/
+  - title: Why
+    url: /why/
+  - title: How it works
+    url: /how/
+  - title: Connectors
+    url: /connectors/
+  - title: Theme
+    url: /theme/
+  - title: Release lanes
+    url: /release-lanes/
   - title: Release Posts
     url: /discussions/
 

@@ -1,6 +1,6 @@
 # PRD — @creadev.org/security
 
-Status: 0.3.4 · 2026-12-21 · lane `SECURITY`
+Status: 0.3.5 · 2026-12-21 · lane `SECURITY`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [SECURITY.md](../../labs/tasks/SECURITY.md)
 
 ## What it is for

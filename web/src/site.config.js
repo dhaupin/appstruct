@@ -37,6 +37,10 @@ const site = {
         "docker": false
       },
       {
+        "dir": "lib/db",
+        "docker": false
+      },
+      {
         "dir": "lib/encrypt",
         "docker": false
       },
@@ -57,6 +61,10 @@ const site = {
         "docker": false
       },
       {
+        "dir": "lib/payments",
+        "docker": false
+      },
+      {
         "dir": "lib/sandbox",
         "docker": false
       },
@@ -70,6 +78,10 @@ const site = {
       },
       {
         "dir": "lib/security",
+        "docker": false
+      },
+      {
+        "dir": "lib/tasks",
         "docker": false
       },
       {
