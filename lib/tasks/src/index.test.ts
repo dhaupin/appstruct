@@ -272,6 +272,7 @@ describe('mutations', () => {
     expect(() => addTask([], { lane: 'PAY', title: 'x', status: 'doing' as never, existing: [] })).toThrow(/not one of/)
     expect(() => addTask([], { lane: 'PAY', title: 'x', links: ['no-ref'], existing: [] })).toThrow(/is not a ref/)
     expect(() => addTask([], { lane: 'PAY', title: 'x', updated: '21-12-2026', existing: [] })).toThrow(/YYYY-MM-DD/)
+    expect(() => addTask([], { lane: 'PAY', title: 'x', owner: 'a|b', existing: [] })).toThrow(/owner cannot contain/)
   })
 
   it('closes a row and unions links instead of replacing them', () => {
