@@ -173,3 +173,103 @@ describe('the HTTP transport', () => {
     }
   })
 })
+
+describe('trust tiers', () => {
+  it('refuses a method whose capability was not granted, before running it', async () => {
+    let ran = false
+    const handle = createHandler(
+      { readFile: { capabilities: ['fs:read'], handler: () => { ran = true; return 'bytes' } } },
+      { granted: [] },
+    )
+
+    const reply = await handle({ jsonrpc: '2.0', id: 1, method: 'readFile' })
+    expect(reply.error.code).toBe(CODES.capability)
+    expect(reply.error.data).toEqual({ method: 'readFile', missing: ['fs:read'] })
+    expect(ran).toBe(false)
+  })
+
+  it('runs it once every capability is granted', async () => {
+    const handle = createHandler(
+      { readFile: { capabilities: ['fs:read'], handler: () => 'bytes' } },
+      { granted: ['fs:read'] },
+    )
+
+    expect((await handle({ jsonrpc: '2.0', id: 1, method: 'readFile' })).result).toBe('bytes')
+  })
+
+  it('reports every missing capability, not just the first', async () => {
+    const handle = createHandler(
+      { fetch: { capabilities: ['fs:read', 'net:get'], handler: () => 'x' } },
+      { granted: ['fs:read'] },
+    )
+
+    expect((await handle({ jsonrpc: '2.0', id: 1, method: 'fetch' })).error.data.missing).toEqual(['net:get'])
+  })
+
+  it('does not require a grant for a method that declares none', async () => {
+    const handle = createHandler({ ping: () => 'pong' }, { granted: [] })
+    expect((await handle({ jsonrpc: '2.0', id: 1, method: 'ping' })).result).toBe('pong')
+  })
+
+  it('refuses a typo in a capability at construction, not at request time', () => {
+    expect(() => createHandler({ m: { capabilities: ['FS:Read'], handler: () => {} } })).toThrow(/invalid capability/)
+    expect(() => createHandler({ m: { capabilities: 'fs:read', handler: () => {} } })).toThrow(/must be an array/)
+    expect(() => createHandler({ m: { handler: 'not a function' } })).toThrow(/needs a function/)
+  })
+})
+
+describe('limits', () => {
+  it('times out and tells the handler to stop', async () => {
+    let aborted = false
+    const handle = createHandler(
+      {
+        slow: (_params, context) =>
+          new Promise((_resolve, reject) => {
+            context.signal.addEventListener('abort', () => {
+              aborted = true
+              reject(new Error('aborted'))
+            })
+          }),
+      },
+      { limits: { timeoutMs: 20 } },
+    )
+
+    const reply = await handle({ jsonrpc: '2.0', id: 1, method: 'slow' })
+    expect(reply.error.code).toBe(CODES.timeout)
+    expect(reply.error.data).toEqual({ method: 'slow', timeoutMs: 20 })
+    expect(aborted).toBe(true)
+  })
+
+  it('stops a slow handler taking every slot', async () => {
+    let release
+    const handle = createHandler(
+      { hold: () => new Promise((resolve) => { release = resolve }) },
+      { limits: { maxConcurrent: 1 } },
+    )
+
+    const first = handle({ jsonrpc: '2.0', id: 1, method: 'hold' })
+    const second = await handle({ jsonrpc: '2.0', id: 2, method: 'hold' })
+    expect(second.error.code).toBe(CODES.busy)
+    expect(second.error.data).toEqual({ maxConcurrent: 1 })
+
+    release('done')
+    expect((await first).result).toBe('done')
+  })
+
+  it('gives the slot back when a handler throws', async () => {
+    let calls = 0
+    const handle = createHandler(
+      { boom: () => { calls += 1; throw new Error('no') } },
+      { limits: { maxConcurrent: 1 } },
+    )
+
+    expect((await handle({ jsonrpc: '2.0', id: 1, method: 'boom' })).error.code).toBe(CODES.internal)
+    expect((await handle({ jsonrpc: '2.0', id: 2, method: 'boom' })).error.code).toBe(CODES.internal)
+    expect(calls).toBe(2)
+  })
+
+  it('refuses a limit it cannot honour', () => {
+    expect(() => createHandler({}, { limits: { maxConcurrent: 0 } })).toThrow(/positive integer/)
+    expect(() => createHandler({}, { limits: { timeoutMs: -1 } })).toThrow(/non-negative integer/)
+  })
+})
