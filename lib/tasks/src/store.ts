@@ -42,8 +42,8 @@ export interface ParsedLane {
   problems: Problem[]
 }
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-const LINK_RE = /^[A-Za-z0-9_./-]*#\d+$/
+export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+export const LINK_RE = /^[A-Za-z0-9_./-]*#\d+$/
 
 export const laneFileHeader = (lane: string): string =>
   [
@@ -100,6 +100,7 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
     problems.push({ code: 'bad-separator', where: `${where}#L${headerIndex + 2}`, message: 'no separator row under the header' })
   }
 
+  let previous = 0
   for (let i = headerIndex + 2; i < lines.length; i++) {
     const line = lines[i]
     if (!line.trim().startsWith('|')) continue
@@ -133,6 +134,11 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
       if (!LINK_RE.test(link)) problems.push({ code: 'bad-link', where: at, message: `"${link}" is not a ref like #25, vant#809 or dhaupin/appstruct#26` })
     }
 
+    const number = Number(key?.number ?? 0)
+    if (number && number < previous) {
+      problems.push({ code: 'row-order', where: at, message: `${id} is out of order; run creadev-tasks fmt` })
+    }
+    if (number) previous = Math.max(previous, number)
     tasks.push({
       id,
       lane,
@@ -149,11 +155,16 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
 
 export function formatLane(lane: string, tasks: Task[]): string {
   const ordered = [...tasks].sort((a, b) => Number(parseKey(a.id)?.number ?? 0) - Number(parseKey(b.id)?.number ?? 0))
-  const rows = ordered.map((task) =>
-    [task.id, task.title, task.status, task.owner || '-', task.updated || '-', task.links.length ? task.links.join(' ') : '-']
-      .map((cell) => cell.replace(/\|/g, '\\|'))
-      .join(' | '),
-  )
+  const rows = ordered.map((task) => {
+    const values = [task.id, task.title, task.status, task.owner || '-', task.updated || '-', task.links.length ? task.links.join(' ') : '-']
+    // A pipe or a newline in a cell cannot round-trip: the parser splits on the
+    // first and the row ends at the second. Refuse rather than emit a row that
+    // will fail to read back.
+    for (const cell of values) {
+      if (cell.includes('|') || cell.includes('\n')) throw new Error(`cannot format "${cell}": a cell holds no "|" and no newline`)
+    }
+    return values.join(' | ')
+  })
   return [
     laneFileHeader(lane),
     `| ${COLUMNS.join(' | ')} |`,

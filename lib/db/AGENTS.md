@@ -31,6 +31,13 @@ labs/              component notes
 - `stats()` is for operators: size, idle, borrowed, waiting, opened.
 - Timeouts reject the caller; they do not cancel the server.
 
+## Tasks
+
+Rows are in the `DB` lane, [`labs/tasks/DB.md`](../../labs/tasks/DB.md). Add one
+with `node lib/tasks/dist/cli.js add --lane DB --title "..."` rather than by
+hand: a hand-written row is how the `QOS` lane got two `T001`s. What shipped
+belongs in `labs/tasks/log/<date>.md`.
+
 ## Open
 
 - A Postgres adapter belongs here eventually, but it needs a live database to

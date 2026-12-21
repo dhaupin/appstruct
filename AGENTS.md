@@ -77,15 +77,27 @@ What shipped goes in `labs/tasks/log/<date>.md`, which is the only append point.
 Keys are `T<number>-<LANE>-<nonce>`; the number is a global counter (never shared
 by two lanes) and the nonce is minted at allocation:
 
-    npx creadev-tasks mint --lane CORE --count 1   # after a build; do not choose your own
-    npx creadev-tasks check                        # duplicates, lane clashes, bad rows
-    npx creadev-tasks index                        # rewrite labs/tasks/README.md
+    npm run tasks -- add --lane CORE --title "..."  # mint a key and append the row
+    npm run tasks -- close T061-CORE-ER97T          # status done, links unioned
+    npm run tasks -- list --status todo             # what is open
+    npm run tasks -- check                          # duplicates, lane clashes, bad rows
+    npm run tasks -- fmt                            # canonical rows and index
+
+Add rows with the command, not by hand. A hand-written row is how the `QOS`
+adopter minted `T001` twice in one lane while `check` reported clean: the format
+cannot see a duplicate you type, and the command cannot mint one.
+
+`labs/tasks/components.json` maps every component to its lane (`payments` → `PAY`,
+`tasks` → `CORE`) and names the lanes that are areas rather than components.
+`node bin/appstruct.js check` enforces both directions: a component with no lane,
+a doc naming a lane file that is not there, and a lane file nothing owns all fail
+the build.
 
 The format and the rules are `@creadev.org/tasks` (`lib/tasks/`), so every repo
 in the family can adopt the same store instead of re-inventing the table.
 
 This is the mycelium/synmergia system. A component task goes in that component's
-table, not the root one.
+lane - the one `labs/tasks/components.json` names - not in `CORE`.
 
 ## Layout
     site.config.js   the identity (name, url, repo, docs, nav, theme, robots, apps)
@@ -116,8 +128,8 @@ table, not the root one.
     npm run release:check rehearse the tag: receipt, dist, and tarball contents
     python scripts/gen_component_docs.py         render each component's docs
     python scripts/gen_component_docs.py --check refuse drift
-    npx creadev-tasks mint --lane X --count 1     mint a task key
-    npx creadev-tasks check                       validate every key and row
+    npm run tasks -- mint --lane X --count 1      mint a task key
+    npm run tasks -- check                        validate every key and row
     node bin/appstruct.js check                  the layer law + the component contract
     node bin/appstruct.js list                   every declared package and its tag
     node bin/appstruct.js resolve [schema]       a schema into namespaces (--imports, --allow-unbuilt)

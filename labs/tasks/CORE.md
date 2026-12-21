@@ -27,3 +27,4 @@ refs. What shipped belongs in `log/<date>.md`, not in a row.
 | T059-CORE-YTJMW | ship `@creadev.org/tasks`: lane file codec, keys, rule set, CLI | done | openhands | 2026-12-21 | appstruct#30 |
 | T060-CORE-JQH21 | migrate 17 per-package tables into one store and retire `scripts/task_ids.py` | done | openhands | 2026-12-21 | appstruct#30 |
 | T061-CORE-ER97T | `battery` job cannot install `coreforge@1.10.0` (not on npm); every `test` run since 01:52 is red for that alone | todo | - | 2026-12-21 | appstruct#34 |
+| T062-CORE-1FF3F | publish @creadev.org/tasks, then point the adopters at npx instead of an appstruct checkout | todo | openhands | 2026-12-21 | dhaupin/appstruct#30 |

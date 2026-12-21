@@ -27,6 +27,8 @@ export {
 
 export {
   COLUMNS,
+  DATE_RE,
+  LINK_RE,
   STATUSES,
   formatLane,
   laneFileHeader,
@@ -38,6 +40,16 @@ export {
   type Task,
   type TaskStatus,
 } from './store.js'
+
+export {
+  addTask,
+  appendLog,
+  taskNumber,
+  updateTask,
+  type AddInput,
+  type LogEntry,
+  type Update,
+} from './mutate.js'
 
 export {
   renderIndex,

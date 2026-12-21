@@ -4,6 +4,7 @@ import { formatKey, isKey, mintKeys, parseKey } from './key.js'
 import { COLUMNS, formatLane, parseLane, type Task } from './store.js'
 import { validateReports, validateStore } from './validate.js'
 import { migrateLegacy, migrationFiles, normaliseStatus } from './migrate.js'
+import { addTask, appendLog, updateTask } from './mutate.js'
 
 const task = (over: Partial<Task> = {}): Task => ({
   id: 'T001-CORE-8Y0TP',
@@ -240,5 +241,83 @@ Dated work.
     const files = migrationFiles(migrateLegacy(legacy, '2026-12-21')).filter((file) => !file.path.startsWith('log/'))
     const report = validateStore(files.map((file) => ({ lane: file.path.replace('.md', ''), text: file.text })))
     expect(report.problems).toEqual([])
+  })
+})
+
+describe('mutations', () => {
+  it('adds a row with a minted key and reads it back through a format round-trip', () => {
+    const { task, tasks } = addTask([], {
+      lane: 'PAY',
+      title: 'write the producer',
+      owner: 'openhands',
+      updated: '2026-12-21',
+      links: ['dhaupin/appstruct#26'],
+      existing: [],
+    })
+    expect(parseKey(task.id)?.lane).toBe('PAY')
+    expect(task.status).toBe('todo')
+
+    const text = formatLane('PAY', tasks)
+    const parsed = parseLane('PAY', text)
+    expect(parsed.problems).toEqual([])
+    expect(parsed.tasks).toHaveLength(1)
+    expect(parsed.tasks[0].links).toEqual(['dhaupin/appstruct#26'])
+  })
+
+  it('refuses what the table cannot represent', () => {
+    // A pipe would split the cell, a newline would end the row: both would read
+    // back as a different task than the one written.
+    expect(() => addTask([], { lane: 'PAY', title: 'a | b', existing: [] })).toThrow(/cannot contain/)
+    expect(() => addTask([], { lane: 'PAY', title: 'a\nb', existing: [] })).toThrow(/one line/)
+    expect(() => addTask([], { lane: 'PAY', title: 'x', status: 'doing' as never, existing: [] })).toThrow(/not one of/)
+    expect(() => addTask([], { lane: 'PAY', title: 'x', links: ['no-ref'], existing: [] })).toThrow(/is not a ref/)
+    expect(() => addTask([], { lane: 'PAY', title: 'x', updated: '21-12-2026', existing: [] })).toThrow(/YYYY-MM-DD/)
+  })
+
+  it('closes a row and unions links instead of replacing them', () => {
+    const { tasks } = addTask([], { lane: 'PAY', title: 'ship it', existing: [], links: ['#26'] })
+    const [only] = tasks
+    const { task } = updateTask(tasks, only.id, { status: 'done', updated: '2026-12-22' })
+    expect(task.status).toBe('done')
+    expect(task.links).toEqual(['#26'])
+    expect(task.updated).toBe('2026-12-22')
+  })
+
+  it('refuses to update a key that is not in the lane', () => {
+    expect(() => updateTask([], 'T001-PAY-8Y0TP', { status: 'done' })).toThrow(/no task/)
+  })
+
+  it('formatLane refuses a cell it cannot round-trip', () => {
+    expect(() => formatLane('PAY', [task({ title: 'a|b' })])).toThrow(/cannot format/)
+  })
+})
+
+describe('log', () => {
+  it('starts a dated file with the heading and the entry', () => {
+    const text = appendLog(null, '2026-12-21', { heading: 'Session', body: 'Did a thing.' })
+    expect(text).toBe('# 2026-12-21\n\n## Session\n\nDid a thing.\n')
+  })
+
+  it('appends without touching what is already there', () => {
+    const first = appendLog(null, '2026-12-21', { heading: 'One', body: 'first' })
+    const second = appendLog(first, '2026-12-21', { heading: 'Two', body: 'second' })
+    expect(second.startsWith(first)).toBe(true)
+    expect(second).toContain('## Two\n\nsecond')
+    expect(second.match(/^# 2026-12-21$/gm)).toHaveLength(1)
+  })
+
+  it('refuses a body that is really a heading, a missing date heading and a bad date', () => {
+    expect(() => appendLog(null, '2026-12-21', { body: '## nope' })).toThrow(/use --title/)
+    expect(() => appendLog('# 2026-12-20\n', '2026-12-21', { body: 'x' })).toThrow(/no "# 2026-12-21"/)
+    expect(() => appendLog(null, '21/12/2026', { body: 'x' })).toThrow(/YYYY-MM-DD/)
+  })
+})
+
+describe('row order', () => {
+  it('reports a row that sits below a higher number, and fmt is the fix', () => {
+    const text = `# PAY\n\n| id | title | status | owner | updated | links |\n| --- | --- | --- | --- | --- | --- |\n| T002-PAY-8Y0TP | b | todo | - | - | - |\n| T001-PAY-3EVHT | a | todo | - | - | - |\n`
+    const parsed = parseLane('PAY', text)
+    expect(parsed.problems.map((p) => p.code)).toEqual(['row-order'])
+    expect(parseLane('PAY', formatLane('PAY', parsed.tasks)).problems).toEqual([])
   })
 })
