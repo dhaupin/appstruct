@@ -34,3 +34,4 @@ refs. What shipped belongs in `log/<date>.md`, not in a row.
 | T066-CORE-AZ4GC | Register npm trusted publishers for the six published packages: npm trust refuses without a 2FA code | todo | - | 2026-12-21 | - |
 | T067-CORE-59PE0 | appstruct's own first publish waits on coreforge 1.10.0: prepublishOnly runs sync:check | todo | - | 2026-12-21 | - |
 | T068-CORE-S3VMC | node_modules is tracked as a symlink to /tmp/deps/node_modules | todo | - | 2026-12-21 | - |
+| T069-CORE-QPG6P | README standard: one link bar (creadev, appstruct site, docs, npm, appstruct npm, source) on every package | done | - | 2026-12-21 | - |

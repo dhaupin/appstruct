@@ -2,10 +2,11 @@
 
 > The init/think/act/state loop.
 
-[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/runtime/) · [npm](https://www.npmjs.com/package/@creadev.org/runtime) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/runtime)
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/runtime/) · [npm](https://www.npmjs.com/package/@creadev.org/runtime) · [appstruct npm](https://www.npmjs.com/package/appstruct) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/runtime)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/runtime)](https://www.npmjs.com/package/@creadev.org/runtime)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Creadev](https://img.shields.io/badge/Creadev-creadev.org-6f42c1)](https://creadev.org)
 
 ## Install
 

@@ -1,12 +1,22 @@
 # @creadev.org/payments
 
-[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/payments/) · [npm](https://www.npmjs.com/package/@creadev.org/payments) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/payments)
+> Money in integer minor units, a payment state machine, and ports for the store and the provider.
+
+[Creadev](https://creadev.org) · [appstruct](https://appstruct.creadev.org) · [docs](https://docs.creadev.org/appstruct/payments/) · [npm](https://www.npmjs.com/package/@creadev.org/payments) · [appstruct npm](https://www.npmjs.com/package/appstruct) · [source](https://github.com/dhaupin/appstruct/tree/main/lib/payments)
 
 [![npm](https://img.shields.io/npm/v/@creadev.org/payments)](https://www.npmjs.com/package/@creadev.org/payments)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Creadev](https://img.shields.io/badge/Creadev-creadev.org-6f42c1)](https://creadev.org)
 
 The model: money in integer minor units, a payment state machine, a store port
 with a conformance suite, and a provider port. No provider and no driver is
 bundled, and this package imports neither `@creadev.org/db` nor a database.
+
+## Install
+
+```bash
+npm install @creadev.org/payments
+```
 
 ## Usage
 
