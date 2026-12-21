@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-21
+
+The package ships its own docs page, in the tarball and on the site.
+
+- `docs/index.md` states the failure rules that a pool hides, which the
+  README's API table cannot carry.
+
+## [0.1.1] - 2026-12-21
+
+Released from the appstruct monorepo, which is now this package's home.
+The API is unchanged.
+
 ## [0.1.0] - 2026-12-21
 
 First cut: mechanism only.

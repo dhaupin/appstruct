@@ -42,6 +42,7 @@ function tokensEqual(a: string, b: string): boolean {
 export class Auth {
   private sessions = new Map<string, AuthSession>();
   private failedAttempts = new Map<string, number>();
+  private lockedUntil = new Map<string, number>();
   private maxAttempts: number;
   private lockoutDuration: number;
 
@@ -100,17 +101,29 @@ export class Auth {
   recordFailure(id: string): void {
     const attempts = (this.failedAttempts.get(id) ?? 0) + 1;
     this.failedAttempts.set(id, attempts);
+    // A lockout that never expires is a permanent denial of service for the
+    // account it protects, so the failure that reaches the ceiling arms it.
+    if (attempts >= this.maxAttempts) {
+      this.lockedUntil.set(id, Date.now() + this.lockoutDuration);
+    }
   }
 
   /** Check locked out */
   isLockedOut(id: string): boolean {
-    const attempts = this.failedAttempts.get(id) ?? 0;
-    return attempts >= this.maxAttempts;
+    const until = this.lockedUntil.get(id);
+    if (until === undefined) return false;
+    if (Date.now() < until) return true;
+    // The window has passed: the caller gets a fresh set of attempts rather
+    // than one, so a stale count cannot re-lock them on the next typo.
+    this.failedAttempts.delete(id);
+    this.lockedUntil.delete(id);
+    return false;
   }
 
   /** Clear failure */
   clearFailure(id: string): void {
     this.failedAttempts.delete(id);
+    this.lockedUntil.delete(id);
   }
 
   /** List sessions */

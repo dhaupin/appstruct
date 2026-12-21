@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/security",
-  "version": "0.3.5",
+  "version": "0.3.7",
   "type": "module",
   "description": "Shared security utilities - rate limiting, input sanitization, WAF, validation",
   "keywords": [
@@ -19,7 +19,7 @@
   "license": "MIT",
   "files": [
     "dist",
-    "docs/**/*.md",
+    "docs",
     "README.md",
     "LICENSE",
     "CHANGELOG.md",

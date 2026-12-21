@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/qos",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "type": "module",
   "description": "Shared QoS utilities - retry, timeout, circuit breaker, http utilities",
   "keywords": [
@@ -19,7 +19,7 @@
   "license": "MIT",
   "files": [
     "dist",
-    "docs/**/*.md",
+    "docs",
     "README.md",
     "LICENSE",
     "CHANGELOG.md",

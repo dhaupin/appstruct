@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-21
+
+The package ships its own docs page, in the tarball and on the site.
+
+- `docs/index.md` states what each primitive guarantees under load - the breaker's
+  half-open probe, the limiter's window, the retry budget - which the README's
+  table cannot carry.
+
+
 ## [0.4.0] - 2026-12-21
 
 Durations are measured with a monotonic clock, not the wall clock.

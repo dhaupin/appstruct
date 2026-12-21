@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-21
+
+The package ships its own docs page, in the tarball and on the site.
+
+- `docs/index.md` states when the emitter is the wrong shape and the journal
+  is the right one, which the README's API table cannot carry.
+
 ## [0.4.0] - 2026-12-21
 
 A sink that survives the process.
@@ -16,6 +23,12 @@ A sink that survives the process.
   partial line behind.
 - `Queue` ids are 12 CSPRNG bytes instead of `Math.random()`, which collides at
   scale and is predictable by anything that can submit a job.
+
+### Fixed
+
+- The published tarball carries `dist/`. The cut before this one shipped without a
+  build output, so `npm install @creadev.org/event` gave a package with no code in
+  it. `prepublishOnly` now builds the workspace and runs the suite before any pack.
 
 ## [0.3.1] - 2026-05-11
 

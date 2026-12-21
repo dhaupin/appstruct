@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/storage",
-  "version": "0.3.1",
+  "version": "0.3.3",
   "type": "module",
   "description": "Storage - brain, memory, islands",
   "keywords": [
@@ -18,16 +18,25 @@
   "publishConfig": {
     "access": "public"
   },
-  "main": "./dist/index.js",
+  "main": "./dist/cjs/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
     }
   },
   "scripts": {
-    "build": "tsc",
+    "build": "npm run build:esm && npm run build:cjs",
+    "build:esm": "tsc",
+    "build:cjs": "tsc -p tsconfig.cjs.json && node scripts/write-cjs-package.mjs",
+    "prepublishOnly": "npm --prefix ../.. run build:lib && npx vitest run",
     "test": "vitest --run"
   },
   "devDependencies": {
@@ -36,6 +45,7 @@
   },
   "files": [
     "dist",
+    "docs",
     "README.md",
     "CHANGELOG.md"
   ],

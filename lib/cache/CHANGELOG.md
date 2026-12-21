@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-21
+
+The package ships its own docs page, in the tarball and on the site.
+
+- `docs/index.md` states the byte budget, and what a read does to eviction
+  order, which the README's API table cannot carry.
+
 ## [0.4.0] - 2026-12-21
 
 The entry ceiling bounded the count, not the memory.
@@ -20,6 +27,12 @@ The entry ceiling bounded the count, not the memory.
 - The `accessOrder` array is gone: recency lives in the `Map`'s insertion order,
   so a read is O(1) instead of an `indexOf` plus a `splice` over every key.
 - `estimateBytes` is exported so callers can measure the same way the cache does.
+
+### Fixed
+
+- The published tarball carries `dist/`. The cut before this one shipped without a
+  build output, so `npm install @creadev.org/cache` gave a package with no code in
+  it. `prepublishOnly` now builds the workspace and runs the suite before any pack.
 
 ## [0.3.1] - 2026-05-11
 

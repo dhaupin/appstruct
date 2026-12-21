@@ -67,18 +67,15 @@ export class ApiClient {
     let lastError: Error | undefined;
 
     for (let attempt = 0; attempt <= this.retries; attempt++) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), this.timeout);
       try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), this.timeout);
-
         const response = await fetch(url, {
           method: req.method ?? 'GET',
           headers,
           body: req.body ? JSON.stringify(req.body) : undefined,
           signal: controller.signal,
         });
-
-        clearTimeout(timeoutId);
 
         const data = await response.json().catch(() => undefined);
 
@@ -93,6 +90,11 @@ export class ApiClient {
         if (attempt < this.retries) {
           await this.sleep(this.retryDelay * Math.pow(2, attempt));
         }
+      } finally {
+        // A failed attempt leaves the abort timer armed for the rest of the
+        // timeout, which keeps the process alive and accumulates one timer per
+        // retry in a long-lived client.
+        clearTimeout(timeoutId);
       }
     }
 

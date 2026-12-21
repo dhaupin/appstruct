@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-21
+
+The package ships its own docs page, in the tarball and on the site.
+
+- `docs/index.md` states the store layout, and what the validator catches,
+  which the README's API table cannot carry.
+
+## [0.1.1] - 2026-12-21
+
 The commands that make a row an edit rather than a careful transcription.
 
 - **`add`, `close`, `set`**: mint the key, append the row, move its status. They
@@ -27,6 +36,8 @@ The commands that make a row an edit rather than a careful transcription.
   and failed to read back.
 - **`addTask`/`updateTask`/`appendLog`** are exported, so a caller does not have
   to shell out to keep a store.
+
+Released from the appstruct monorepo, which is now this package's home.
 
 ## [0.1.0] - 2026-12-21
 

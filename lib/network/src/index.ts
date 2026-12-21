@@ -63,11 +63,17 @@ const _allowedDomains: string[] = [];
 export function isDomainAllowed(url: string): boolean {
   if (_allowedDomains.length === 0) return true;
   try {
-    const hostname = new URL(url).hostname;
+    const hostname = stripRootDot(new URL(url).hostname);
     return _allowedDomains.some(d => hostname === d || hostname.endsWith('.' + d));
   } catch {
     return false;
   }
+}
+
+/** `localhost.` is the root-qualified spelling of `localhost` and resolves to
+ *  the same address, so the trailing dot is dropped before any name check. */
+function stripRootDot(hostname: string): string {
+  return hostname.endsWith('.') ? hostname.slice(0, -1) : hostname;
 }
 
 // A name allowlist matches names, so a literal address walks past it:
@@ -102,7 +108,7 @@ export function isPrivateAddress(url: string): boolean {
   } catch {
     return true;
   }
-  const bare = hostname.replace(/^\[/, '').replace(/\]$/, '');
+  const bare = stripRootDot(hostname.replace(/^\[/, '').replace(/\]$/, ''));
   if (bare === 'localhost' || bare.endsWith('.localhost')) return true;
   if (!bare.includes(':')) return PRIVATE_V4.some(p => p.test(bare));
   if (bare === '::' || bare === '::1') return true;

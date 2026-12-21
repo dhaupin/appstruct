@@ -250,6 +250,31 @@ export function sanitizeText(input: string): string {
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
 }
 
+const NUMERIC_ENTITY = /&#(x?)([0-9a-f]+);?/gi;
+
+/** Decode numeric character references, the way a browser does before it
+ *  reads a URL scheme: `&#106;avascript:` is `javascript:`. */
+function decodeNumericEntities(value: string): string {
+  return value.replace(NUMERIC_ENTITY, (_match, hex: string, digits: string) => {
+    const code = parseInt(digits, hex ? 16 : 10);
+    return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
+  });
+}
+
+/** The value a browser would act on: entities decoded, whitespace and control
+ *  characters dropped, lowercased. `java\nscript:` collapses to `javascript:`. */
+function collapseAttributeValue(value: string): string {
+  return decodeNumericEntities(value).replace(/[\x00-\x20\x7f]/g, '').toLowerCase();
+}
+
+const DANGEROUS_URL_SCHEME = /^(?:javascript|data|vbscript|file|blob):/;
+const URL_ATTRIBUTE = /\s(xlink:href|href|src|srcset|formaction|action)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi;
+const STYLE_ATTRIBUTE = /\sstyle\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi;
+
+function isQuoted(value: string): boolean {
+  return value.length > 1 && (value[0] === '"' || value[0] === "'");
+}
+
 /** Sanitize HTML - uses DOMPurify if provided */
 export function sanitizeHtml(input: string, dompurify?: { sanitize: (html: string, config?: object) => string }, config?: object): string {
   if (dompurify) {
@@ -257,12 +282,24 @@ export function sanitizeHtml(input: string, dompurify?: { sanitize: (html: strin
   }
   // Fallback only: DOMPurify is required for untrusted HTML. Remove the
   // obvious vectors so a missing dependency fails closed for scripts/handlers.
+  //
+  // Each attribute rewrite replaces the WHOLE value. A pattern that stops at
+  // the first space inside a quoted value leaves the rest of it behind
+  // (`href="#"` + `script:alert(1)">`), and a sanitizer that emits malformed
+  // markup is one parser difference away from emitting live markup.
   return sanitizeText(input)
     .replace(/<\s*(script|iframe|object|embed|style|link|meta|svg|math|template|base|form|input|button|textarea|select|marquee|video|audio|source|track|canvas)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
     .replace(/<\s*(script|iframe|object|embed|style|link|meta|svg|math|template|base|form|input|button|textarea|select|marquee|video|audio|source|track|canvas)\b[^>]*\/?\s*>/gi, '')
-    .replace(/[\s/]on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\s(xlink:href|href|src|srcset|formaction|action)\s*=\s*(?:"[^"]*(?:javascript|data|vbscript):[^"]*"|'[^']*(?:javascript|data|vbscript):[^']*'|[^\s>]+)/gi, ' $1="#"')
-    .replace(/\sstyle\s*=\s*(?:"[^"]*(?:expression|javascript|url\s*\(\s*javascript):[^"]*"|'[^']*(?:expression|javascript|url\s*\(\s*javascript):[^']*'|[^\s>]+)/gi, ' style=""')
+    .replace(/[\s/]on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(URL_ATTRIBUTE, (match, name: string, raw: string) => {
+      const value = isQuoted(raw) ? raw.slice(1, -1) : raw;
+      return DANGEROUS_URL_SCHEME.test(collapseAttributeValue(value)) ? ` ${name}="#"` : match;
+    })
+    .replace(STYLE_ATTRIBUTE, (match, raw: string) => {
+      const value = isQuoted(raw) ? raw.slice(1, -1) : raw;
+      const collapsed = collapseAttributeValue(value);
+      return /expression\(|javascript:|vbscript:|url\((?:javascript|data|vbscript):/.test(collapsed) ? ' style=""' : match;
+    })
     .replace(/javascript:/gi, '');
 }
 

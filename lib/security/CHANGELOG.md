@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-21
+
+The package ships its own docs page, in the tarball and on the site.
+
+- `docs/index.md` states what each sanitizer refuses and what the firewall
+  matches, which the README's table cannot carry.
+
+### Fixed
+
+- The HTML fallback judged an attribute value against its literal text, so
+  `java\nscript:` and `&#106;avascript:` were neutralised only by a partial match
+  that left the tail of the payload behind as stray markup. It now decodes
+  numeric references, drops the whitespace a browser drops, and replaces the
+  whole value.
+
+
+## [0.3.6] - 2026-12-21
+
+Released from the appstruct monorepo, which is now this package's home.
+The API is unchanged.
+
 ## [0.3.5] - 2026-12-21
 
 ### Added

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-21
+
+The package ships its own docs page, in the tarball and on the site.
+
+- `docs/index.md` states which lock belongs to which contender, which the
+  README's API table cannot carry.
+
 ## [0.4.0] - 2026-12-21
 
 A lock that other processes can see.
@@ -17,6 +24,12 @@ A lock that other processes can see.
 - One `process.once('exit')` listener for every held lock, not one per lock.
 - `Lock`'s token is now 16 CSPRNG bytes instead of `Math.random()`, which is a
   recoverable-state PRNG and had no business guarding a mutual-exclusion token.
+
+### Fixed
+
+- The published tarball carries `dist/`. The cut before this one shipped without a
+  build output, so `npm install @creadev.org/lock` gave a package with no code in
+  it. `prepublishOnly` now builds the workspace and runs the suite before any pack.
 
 ## [0.3.1] - 2026-05-11
 

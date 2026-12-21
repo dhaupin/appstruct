@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-21
+
+The package ships its own docs page, in the tarball and on the site.
+
+- `docs/index.md` states the order of the checks, and that approvals record
+  rather than gate, which the README's API table cannot carry.
+
 ## [0.3.2] - 2026-12-20
 
 - `requestApproval` threw `ReferenceError: self is not defined` in Node. It read
@@ -11,6 +18,12 @@
 - The README documents the methods the class actually has. It listed
   `createEscrow`, `checkQuota`, `reserve` and `release` as module functions; none
   of them were ever exported, and the real surface is the `Escrow` class.
+
+### Fixed
+
+- The published tarball carries `dist/`. The cut before this one shipped without a
+  build output, so `npm install @creadev.org/escrow` gave a package with no code in
+  it. `prepublishOnly` now builds the workspace and runs the suite before any pack.
 
 ## [0.3.1] - 2026-05-11
 

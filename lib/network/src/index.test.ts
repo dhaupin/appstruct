@@ -33,6 +33,15 @@ describe('isPrivateAddress', () => {
     expect(isPrivateAddress('http://[::ffff:a9fe:a9fe]/')).toBe(true);
   });
 
+  it('sees through the root-qualified spelling of a name', () => {
+    // `localhost.` is the same host as `localhost`: the trailing dot only says
+    // "absolute name", and a resolver answers it with the loopback address.
+    expect(isPrivateAddress('http://localhost./')).toBe(true);
+    expect(isPrivateAddress('http://LOCALHOST./')).toBe(true);
+    expect(isPrivateAddress('http://api.localhost./')).toBe(true);
+    expect(isPrivateAddress('http://127.0.0.1./')).toBe(true);
+  });
+
   it('refuses the private ranges and the carrier-grade NAT block', () => {
     for (const url of ['http://10.1.2.3/', 'http://172.16.0.1/', 'http://172.31.255.254/', 'http://192.168.1.1/', 'http://100.64.0.1/']) {
       expect(isPrivateAddress(url), url).toBe(true);

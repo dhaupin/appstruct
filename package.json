@@ -1,7 +1,7 @@
 {
   "name": "appstruct",
   "private": false,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "The manager for the Creadev runtime components: schema resolver, CLI, pack format, server and sidecar. The components themselves are @creadev.org/* and ship on their own tags.",
   "scripts": {
@@ -22,6 +22,7 @@
     "build:lib": "node scripts/build-workspaces.mjs",
     "release:check": "node scripts/release-check.mjs",
     "appstruct": "node bin/appstruct.js",
+    "readme": "node bin/appstruct.js readme",
     "check:components": "node bin/appstruct.js check",
     "pretasks": "npm run build --workspace lib/tasks",
     "tasks": "node lib/tasks/dist/cli.js"
@@ -30,7 +31,7 @@
     "node": ">=20.19"
   },
   "devDependencies": {
-    "coreforge": "1.10.0",
+    "coreforge": "1.10.3",
     "packstruct": "1.1.5",
     "poststruct": "1.6.1",
     "vitest": "^1.6.1"

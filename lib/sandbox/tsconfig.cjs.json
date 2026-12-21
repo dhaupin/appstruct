@@ -1,0 +1,23 @@
+{
+  // The ESM build extends tsconfig.json; this one cannot. `moduleResolution:
+  // bundler` is illegal beside `module: CommonJS` (TS5095), and TypeScript 7
+  // removed `node10`, the resolution that used to pair with it (TS5108). A
+  // CommonJS config with no `moduleResolution` is the one shape that compiles
+  // and still emits `exports.`, so the options are carried here, not inherited.
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "CommonJS",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "declaration": true,
+    "outDir": "./dist/cjs",
+    "rootDir": "./src",
+    // node10 resolution (the only one `module: CommonJS` allows) does not read
+    // a sibling's `exports` map, so a subpath import needs the type file named.
+    "baseUrl": ".",
+    "paths": { "@creadev.org/qos/*": ["../qos/dist/*"] }
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.spec.ts"]
+}

@@ -31,9 +31,10 @@ refs. What shipped belongs in `log/<date>.md`, not in a row.
 | T063-CORE-G6F46 | First publish of db, payments, runtime and tasks: a one-time token bootstrapped all four | done | - | 2026-12-21 | - |
 | T064-CORE-8V67R | Decide the dormant lib/security (0.3.4) and lib/qos (0.4.0) entries in release.packages now that both have their own repos at 0.3.5 | todo | - | 2026-12-21 | - |
 | T065-CORE-HBB1H | Re-render appstruct publish.yml when coreforge 1.10.0 lands: release.packages lists db, payments and tasks, and the rendered PACKAGES line does not | todo | - | 2026-12-21 | #24 |
-| T066-CORE-AZ4GC | Register npm trusted publishers for the six published packages: npm trust refuses without a 2FA code | todo | - | 2026-12-21 | - |
+| T066-CORE-AZ4GC | Register npm trusted publishers for the six published packages: npm trust refuses without a 2FA code | done | dhaupin | 2026-12-21 | - |
 | T067-CORE-59PE0 | appstruct's own first publish waits on coreforge 1.10.0: prepublishOnly runs sync:check | todo | - | 2026-12-21 | - |
 | T068-CORE-S3VMC | node_modules is tracked as a symlink to /tmp/deps/node_modules | todo | - | 2026-12-21 | - |
 | T069-CORE-QPG6P | README standard: one link bar (creadev, appstruct site, docs, npm, appstruct npm, source) on every package | done | - | 2026-12-21 | - |
-| T070-CORE-GR0AZ | The six published versions still carry the old README: a patch release is what updates the npm pages | todo | - | 2026-12-21 | - |
-| T071-CORE-1B4Z4 | No per-component docs pages exist for db, payments, runtime and tasks, so their README docs links answer 404 | todo | - | 2026-12-21 | - |
+| T070-CORE-GR0AZ | The six published versions still carry the old README: a patch release is what updates the npm pages | in progress | openhands | 2026-12-21 | - |
+| T071-CORE-1B4Z4 | No per-component docs pages exist for db, payments, runtime and tasks, so their README docs links answer 404 | done | openhands | 2026-12-21 | - |
+| T072-CORE-9C7TA | Cut appstruct 1.0.0 and the sixteen component patches, then tag all: one tag per package, v<version> for the root | in progress | openhands | 2026-12-21 | - |

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-21
+
+The package ships its own docs page, in the tarball and on the site.
+
+- `docs/index.md` states why to seal rather than encrypt, which the README's
+  API table cannot carry.
+
 ## [0.4.0] - 2026-12-21
 
 - `seal` and `open`: a versioned ciphertext envelope, `enc.v2.<header>.<ciphertext>`.
@@ -19,6 +26,12 @@
 - `btoa` is fed in chunks, so a megabyte no longer hits the argument-count limit.
 - `encrypt`/`decrypt` are unchanged; `open` refuses their output rather than
   guessing at a format with no version.
+
+### Fixed
+
+- The published tarball carries `dist/`. The cut before this one shipped without a
+  build output, so `npm install @creadev.org/encrypt` gave a package with no code in
+  it. `prepublishOnly` now builds the workspace and runs the suite before any pack.
 
 ## [0.3.1] - 2026-05-11
 

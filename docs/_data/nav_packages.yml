@@ -1,3 +1,59 @@
+- title: "@creadev.org/api"
+  items:
+  - title: creadev-api docs
+    url: /api/
+- title: "@creadev.org/auth"
+  items:
+  - title: creadev-auth docs
+    url: /auth/
+- title: "@creadev.org/cache"
+  items:
+  - title: creadev-cache docs
+    url: /cache/
+- title: "@creadev.org/config"
+  items:
+  - title: creadev-config docs
+    url: /config/
+- title: "@creadev.org/db"
+  items:
+  - title: creadev-db docs
+    url: /db/
+- title: "@creadev.org/encrypt"
+  items:
+  - title: creadev-encrypt docs
+    url: /encrypt/
+- title: "@creadev.org/escrow"
+  items:
+  - title: creadev-escrow docs
+    url: /escrow/
+- title: "@creadev.org/event"
+  items:
+  - title: creadev-event docs
+    url: /event/
+- title: "@creadev.org/lock"
+  items:
+  - title: creadev-lock docs
+    url: /lock/
+- title: "@creadev.org/network"
+  items:
+  - title: creadev-network docs
+    url: /network/
+- title: "@creadev.org/payments"
+  items:
+  - title: creadev-payments docs
+    url: /payments/
+- title: "@creadev.org/sandbox"
+  items:
+  - title: creadev-sandbox docs
+    url: /sandbox/
+- title: "@creadev.org/server"
+  items:
+  - title: creadev-server docs
+    url: /server/
+- title: "@creadev.org/storage"
+  items:
+  - title: creadev-storage docs
+    url: /storage/
 - title: "@creadev.org/security"
   items:
   - title: creadev-security docs
@@ -16,6 +72,10 @@
     url: /security/validation/
   - title: Use with Vant
     url: /security/vant/
+- title: "@creadev.org/tasks"
+  items:
+  - title: creadev-tasks docs
+    url: /tasks/
 - title: "@creadev.org/qos"
   items:
   - title: creadev-qos docs
@@ -36,3 +96,7 @@
     url: /qos/clock/
   - title: Use with Vant
     url: /qos/vant/
+- title: "@creadev.org/runtime"
+  items:
+  - title: creadev-runtime docs
+    url: /runtime/
