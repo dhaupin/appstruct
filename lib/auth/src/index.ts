@@ -5,6 +5,15 @@
  */
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { createAuthClock, requireMonotonicClock, type AuthClock } from './clock.js';
+
+export {
+  MonotonicClockUnavailableError,
+  createAuthClock,
+  requireMonotonicClock,
+  systemAuthClock,
+} from './clock.js';
+export type { AuthClock, AuthClockOptions } from './clock.js';
 
 // ============================================================================
 // TYPES
@@ -15,12 +24,21 @@ export interface AuthOptions {
   maxAttempts?: number;
   /** Lockout duration in ms */
   lockoutDuration?: number;
+  /** Injected clock, so a test can step the wall clock without stepping time. */
+  clock?: AuthClock;
+  /** Throw `MonotonicClockUnavailableError` instead of falling back to the wall clock. */
+  requireMonotonic?: boolean;
 }
 
 export interface AuthSession {
   id: string;
   token: string;
+  /** Wall-clock milliseconds. For display and for another host to compare. */
   createdAt: number;
+  /**
+   * Wall-clock milliseconds. Display only: liveness is decided on the monotonic
+   * deadline, so a backwards wall-clock step cannot revive this session.
+   */
   expiresAt: number;
   data: Record<string, unknown>;
 }
@@ -42,27 +60,38 @@ function tokensEqual(a: string, b: string): boolean {
 export class Auth {
   private sessions = new Map<string, AuthSession>();
   private failedAttempts = new Map<string, number>();
+  /** Monotonic deadlines, keyed by session id. Never a wall stamp. */
+  private deadlines = new Map<string, number>();
+  /** Monotonic lockout deadlines. Never a wall stamp. */
   private lockedUntil = new Map<string, number>();
   private maxAttempts: number;
   private lockoutDuration: number;
+  /** Wall for display, monotonic for deadlines. See `./clock.ts`. */
+  readonly clock: AuthClock;
 
   constructor(options: AuthOptions = {}) {
     this.maxAttempts = options.maxAttempts ?? 5;
     this.lockoutDuration = options.lockoutDuration ?? 300000; // 5 min
+    const clock = options.clock ?? createAuthClock();
+    this.clock = options.requireMonotonic ? requireMonotonicClock(clock) : clock;
   }
 
   /** Create session */
   createSession(token: string, expiresIn: number = 86400000, data?: Record<string, unknown>): string {
     const id = this.generateId();
+    const wall = this.clock.wall();
     const session: AuthSession = {
       id,
       token,
-      createdAt: Date.now(),
-      expiresAt: Date.now() + expiresIn,
+      createdAt: wall,
+      expiresAt: wall + expiresIn,
       data: data ?? {},
     };
 
     this.sessions.set(id, session);
+    // The deadline is a duration, so it is measured on the monotonic clock. A
+    // backwards wall step then changes what the screen shows, not who is in.
+    this.deadlines.set(id, this.clock.monotonic() + expiresIn);
     return id;
   }
 
@@ -70,8 +99,10 @@ export class Auth {
   validateSession(id: string): boolean {
     const session = this.sessions.get(id);
     if (!session) return false;
-    if (Date.now() > session.expiresAt) {
+    const deadline = this.deadlines.get(id);
+    if (deadline === undefined || this.clock.monotonic() > deadline) {
       this.sessions.delete(id);
+      this.deadlines.delete(id);
       return false;
     }
     return true;
@@ -84,6 +115,7 @@ export class Auth {
 
   /** Delete session */
   deleteSession(id: string): boolean {
+    this.deadlines.delete(id);
     return this.sessions.delete(id);
   }
 
@@ -104,7 +136,7 @@ export class Auth {
     // A lockout that never expires is a permanent denial of service for the
     // account it protects, so the failure that reaches the ceiling arms it.
     if (attempts >= this.maxAttempts) {
-      this.lockedUntil.set(id, Date.now() + this.lockoutDuration);
+      this.lockedUntil.set(id, this.clock.monotonic() + this.lockoutDuration);
     }
   }
 
@@ -112,7 +144,7 @@ export class Auth {
   isLockedOut(id: string): boolean {
     const until = this.lockedUntil.get(id);
     if (until === undefined) return false;
-    if (Date.now() < until) return true;
+    if (this.clock.monotonic() < until) return true;
     // The window has passed: the caller gets a fresh set of attempts rather
     // than one, so a stale count cannot re-lock them on the next typo.
     this.failedAttempts.delete(id);
@@ -133,12 +165,14 @@ export class Auth {
 
   /** Clean expired sessions */
   clean(): number {
-    const now = Date.now();
+    const now = this.clock.monotonic();
     let cleaned = 0;
 
-    for (const [id, session] of this.sessions) {
-      if (now > session.expiresAt) {
+    for (const [id] of this.sessions) {
+      const deadline = this.deadlines.get(id);
+      if (deadline === undefined || now > deadline) {
         this.sessions.delete(id);
+        this.deadlines.delete(id);
         cleaned++;
       }
     }

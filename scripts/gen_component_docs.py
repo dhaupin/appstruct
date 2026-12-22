@@ -44,10 +44,11 @@ DATA = {
                ("decide whether it should call `network` instead of `fetch`", "It bypasses the allowlist today, so `api` and `network` disagree about which hosts are reachable.")],
     ),
     "auth": dict(
-        purpose="Sessions and tokens: issue, verify, expire. Small enough to read in one sitting, which is the point for anything holding a credential.",
-        refuses=["Password storage or hashing policy — that is `encrypt`.", "A user database.", "Transport security — that is the caller's TLS."],
-        tasks=[("test expiry and token validation", "Two assertions today; the expiry path is untested."),
-               ("document the token format", "Nothing states whether a token is opaque or self-describing, which decides whether it can be verified without state.")],
+        purpose="Sessions and tokens: issue, verify, expire. Small enough to read in one sitting, which is the point for anything holding a credential. Deadlines are measured on a monotonic clock; the wall clock is for display.",
+        refuses=["Password storage or hashing policy — that is `encrypt`.", "A user database.", "Transport security — that is the caller's TLS.",
+                 "A dependency on `qos` for its clock guard: nothing here compares a wall stamp from outside the process, so the guard would have no call site. See the clock note in the repo AGENTS.md."],
+        tasks=[("document the token format", "Nothing states whether a token is opaque or self-describing, which decides whether it can be verified without state."),
+               ("decide what a persisted session would need", "Restoring a session from a stored wall stamp is the case that needs `createClockGuard`; until then, deadlines are monotonic and local.")],
     ),
     "cache": dict(
         purpose="An LRU with TTL, sized, with hit/miss/eviction stats. The one thing every service needs and nobody wants to write twice.",
