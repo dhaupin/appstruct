@@ -33,6 +33,7 @@ promises, what it refuses, and which decisions stay with the caller.
 | [Rate limiting]({{ '/security/rate-limit/' | relative_url }}) | The per-key limiter and the throttle helpers |
 | [CORS]({{ '/security/cors/' | relative_url }}) | Origin allowlists and the null-origin rule |
 | [Validation]({{ '/security/validation/' | relative_url }}) | UUID, branch, path, SHA, repo name, commit message |
+| [Pattern safety]({{ '/security/regex-safety/' | relative_url }}) | Operator-supplied regular expressions, and the shapes that become an outage |
 
 Exports are additive across minor versions. A changed return type is a release
 note item, because a caller that read `string` and now gets `string | null` has

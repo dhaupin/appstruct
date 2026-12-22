@@ -1,8 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import {
   RateLimiter, sanitizePath, sanitizeRepoName, sanitizeUrl, sanitizeFilename, sanitizeHtml,
   sanitizeInput, sanitize, sanitizeText, createWaf, firewall, secureValidators, securityConfig, isAreaActive,
   createFirewall, buildCorsHeaders, throttle, rafThrottle, validateFilePath, validateBranchName, validateRepoFullName, getCsp,
+  validatePattern, compilePattern, isSafePattern, globToRegExp, validateFilterExpression,
+  UnsafePatternError, MAX_PATTERN_LENGTH, MAX_GLOB_LENGTH,
 } from '../src/index';
 
 describe('RateLimiter', () => {
@@ -492,3 +497,162 @@ describe('security hardening', () => {
   });
 });
 
+
+describe('regex-safety', () => {
+  const refuse = (src: string, rule: string) => {
+    try {
+      validatePattern(src);
+    } catch (e) {
+      expect(e).toBeInstanceOf(UnsafePatternError);
+      expect((e as UnsafePatternError).rule).toBe(rule);
+      return;
+    }
+    throw new Error(`expected ${src} to be refused with ${rule}`);
+  };
+
+  it('refuses a repetition of a repetition', () => {
+    refuse('(a+)+$', 'NESTED_QUANTIFIER');
+    refuse('(a*)*', 'NESTED_QUANTIFIER');
+    refuse('([a-z]+){2,}', 'NESTED_QUANTIFIER');
+    refuse('((a+))+', 'NESTED_QUANTIFIER');
+  });
+
+  it('refuses an unbounded repeat of overlapping alternatives', () => {
+    refuse('(a|aa)+', 'AMBIGUOUS_ALTERNATION');
+    refuse('(a|a)+', 'AMBIGUOUS_ALTERNATION');
+    refuse('(a|)+', 'AMBIGUOUS_ALTERNATION');
+  });
+
+  it('refuses backreferences', () => {
+    refuse('(a)\\1', 'BACKREFERENCE');
+    refuse('(?<x>a)\\k<x>', 'BACKREFERENCE');
+  });
+
+  it('refuses a repeat ceiling above the limit', () => {
+    refuse('a{1,20000}', 'REPEAT_TOO_LARGE');
+  });
+
+  it('refuses a pattern over the length ceiling', () => {
+    refuse('a'.repeat(MAX_PATTERN_LENGTH + 1), 'TOO_LONG');
+  });
+
+  it('refuses a non-string', () => {
+    refuse(42 as unknown as string, 'NOT_A_STRING');
+    refuse(null as unknown as string, 'NOT_A_STRING');
+  });
+
+  it('refuses an unbalanced pattern before the engine sees it', () => {
+    refuse('(abc', 'UNBALANCED');
+    refuse('[abc', 'UNBALANCED');
+    refuse('abc\\', 'UNBALANCED');
+    refuse('a)b(', 'UNBALANCED');
+  });
+
+  it('refuses what the engine cannot parse', () => {
+    refuse('*', 'SYNTAX');
+  });
+
+  it('allows the shapes that cannot stack into a product', () => {
+    for (const ok of ['(ab)+', '(\\d+)?', '(a{2})+', '(a|b)*', '(ab|ac)+', 'a{3}', '\\d{2,5}',
+      '^(?:a|b)+$', '(?:ab)+', '(?<name>a)+', '(?=a)b', 'a[0-9]*', 'x(y)z']) {
+      expect(isSafePattern(ok)).toBe(true);
+    }
+  });
+
+  it('reports every rule, not only the first', () => {
+    try {
+      validatePattern('(a+)+\\1');
+    } catch (e) {
+      expect((e as UnsafePatternError).rules).toEqual(
+        expect.arrayContaining(['NESTED_QUANTIFIER', 'BACKREFERENCE']),
+      );
+      expect((e as UnsafePatternError).code).toBe('INPUT_VALIDATION_FAILED');
+      return;
+    }
+    throw new Error('expected refusal');
+  });
+
+  it('compiles a flagged pattern only through the explicit opt-in', () => {
+    const seen: string[][] = [];
+    const verdict = validatePattern('(a+)+$', { unsafe: true, onUnsafe: (r) => seen.push(r.rules) });
+    expect(verdict.unsafe).toBe(true);
+    expect(seen).toEqual([['NESTED_QUANTIFIER']]);
+    expect(verdict.regex.test('aaa')).toBe(true);
+  });
+
+  it('keeps the length and syntax ceilings even with the opt-in', () => {
+    expect(() => validatePattern('a'.repeat(MAX_PATTERN_LENGTH + 1), { unsafe: true }))
+      .toThrow(UnsafePatternError);
+    expect(() => validatePattern('*', { unsafe: true })).toThrow(UnsafePatternError);
+  });
+
+  it('compiles with flags and matches what it says', () => {
+    expect(compilePattern('^a+$', 'i').test('AAA')).toBe(true);
+    expect(compilePattern('^a+$').test('AAA')).toBe(false);
+  });
+
+  it('treats a glob as a literal string with a wildcard', () => {
+    const re = globToRegExp('myorg/*');
+    expect(re.test('myorg/repo')).toBe(true);
+    expect(re.test('myorg/repo/nested')).toBe(true);
+    expect(re.test('other/repo')).toBe(false);
+    expect(re.test('myorg')).toBe(false);
+  });
+
+  it('escapes every metacharacter a glob carries', () => {
+    expect(globToRegExp('a.b').test('a.b')).toBe(true);
+    expect(globToRegExp('a.b').test('axb')).toBe(false);
+    expect(globToRegExp('a(b').test('a(b')).toBe(true);
+    expect(globToRegExp('a+b').test('a+b')).toBe(true);
+    expect(globToRegExp('a+b').test('aab')).toBe(false);
+    expect(globToRegExp('a.*').test('aXX')).toBe(false);
+  });
+
+  it('collapses a run of stars into one wildcard', () => {
+    expect(globToRegExp('a' + '*'.repeat(100) + 'b').source).toBe('^a.*b$');
+  });
+
+  it('honours the glob ceilings', () => {
+    expect(() => globToRegExp('a'.repeat(MAX_GLOB_LENGTH + 1))).toThrow(UnsafePatternError);
+    expect(() => globToRegExp(7 as unknown as string)).toThrow(UnsafePatternError);
+    expect(globToRegExp('A*', { caseInsensitive: true }).test('abc')).toBe(true);
+  });
+
+  it('validates the globs inside a filter expression, and passes a match-all through', () => {
+    expect(validateFilterExpression('')).toBe('');
+    expect(validateFilterExpression(null)).toBe(null);
+    expect(validateFilterExpression('glob(path, "myorg/*")')).toBe('glob(path, "myorg/*")');
+    expect(() => validateFilterExpression('glob(path, "' + 'a'.repeat(MAX_GLOB_LENGTH + 1) + '")'))
+      .toThrow(UnsafePatternError);
+    expect(() => validateFilterExpression(7)).toThrow(UnsafePatternError);
+  });
+});
+
+describe('edge runtime entry', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+
+  // weisync forked the compiled validators into a vendored copy because the
+  // exports pointed at TypeScript source, which the Edge Runtime cannot load.
+  // The fork drifted and lost two path patterns. Both halves of that regression
+  // are caught here: an import creeping into validation.ts, and an exports map
+  // that points back at src.
+  it('validation.ts imports nothing, so the built file is self-contained', () => {
+    const src = readFileSync(join(here, 'validation.ts'), 'utf8');
+    expect(src).not.toMatch(/^\s*import\s/m);
+    expect(src).not.toMatch(/\brequire\s*\(/);
+  });
+
+  it('the exports map points at dist, never at src', () => {
+    const pkg = JSON.parse(readFileSync(join(here, '..', 'package.json'), 'utf8'));
+    const entries = JSON.stringify(pkg.exports);
+    expect(entries).not.toContain('./src/');
+    expect(Object.keys(pkg.exports)).toEqual(expect.arrayContaining(['.', './validation']));
+    for (const key of Object.keys(pkg.exports)) {
+      const entry = pkg.exports[key];
+      const paths = typeof entry === 'string' ? [entry] : Object.values(entry).flatMap(
+        (v) => (typeof v === 'string' ? [v] : Object.values(v as Record<string, string>)),
+      );
+      expect(paths.every((p) => String(p).startsWith('./dist/'))).toBe(true);
+    }
+  });
+});

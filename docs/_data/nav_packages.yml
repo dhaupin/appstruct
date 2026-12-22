@@ -70,6 +70,8 @@
     url: /security/cors/
   - title: Validation
     url: /security/validation/
+  - title: Pattern safety
+    url: /security/regex-safety/
   - title: Use with Vant
     url: /security/vant/
 - title: "@creadev.org/tasks"
