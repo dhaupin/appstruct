@@ -14,6 +14,14 @@
  * ============================================================================
  */
 
+import {
+  RateLimiter,
+  buildCorsHeaders,
+  getClientIP,
+  getCsp,
+  getSecurityHeaders,
+} from '@creadev.org/security';
+
 // ============================================================================
 // TYPES
 // ============================================================================
@@ -108,62 +116,111 @@ export function json(options?: { limit?: string }) {
   };
 }
 
-/** CORS middleware */
-export function cors(options?: { origin?: string }) {
+export interface CorsMiddlewareOptions {
+  /**
+   * An allowlist. Omitted means `*`, which is what this middleware did before it
+   * had an allowlist at all; a caller that sends credentials needs to set it.
+   */
+  origin?: string | string[];
+  allowHeaders?: string;
+  allowMethods?: string | string[];
+}
+
+/**
+ * CORS middleware, on `security`'s allowlist rather than a literal echo.
+ *
+ * `Access-Control-Allow-Origin: *` stays the default because that is what this
+ * function returned before it had an allowlist, and changing a default is a
+ * release note, not a fix. What changed is the rest: an allowlisted origin is
+ * matched exactly and gets `Vary: Origin`, and a disallowed one omits the header
+ * instead of echoing whatever the request asked for.
+ */
+export function cors(options: CorsMiddlewareOptions = {}) {
   return function corsMiddleware(req: Request): Response {
     return {
       status: 204,
       body: null,
-      headers: {
-        'Access-Control-Allow-Origin': options?.origin ?? '*',
-        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-      },
+      headers: buildCorsHeaders(req.headers ?? {}, {
+        // `security` takes the allowlist as a comma-separated string; an origin
+        // never contains a comma, so joining is exact.
+        allowedOrigins: Array.isArray(options.origin)
+          ? options.origin.join(',')
+          : options.origin,
+        allowHeaders: options.allowHeaders,
+        allowMethods: options.allowMethods,
+      }),
     };
   };
 }
 
-/** Security headers middleware */
-export function helmet() {
+export interface HelmetOptions {
+  /** CSP sources to add to `security`'s safe defaults; `false` omits the header. */
+  csp?: Parameters<typeof getCsp>[0] | false;
+}
+
+/**
+ * Security headers middleware.
+ *
+ * The header set is `security`'s, which is the point: it drops
+ * `X-XSS-Protection` (the legacy auditor it enables has its own XSS bugs and
+ * every browser that honours it also honours CSP) and it ships a CSP instead,
+ * which this middleware never did.
+ */
+export function helmet(options: HelmetOptions = {}) {
   return function helmetMiddleware(_req: Request): Response {
-    return {
-      status: 204,
-      body: null,
-      headers: {
-        'X-Content-Type-Options': 'nosniff',
-        'X-Frame-Options': 'DENY',
-        'X-XSS-Protection': '1; mode=block',
-        'Referrer-Policy': 'strict-origin-when-cross-origin',
-      },
-    };
+    const headers: Record<string, string> = { ...getSecurityHeaders() };
+    if (options.csp !== false) {
+      headers['Content-Security-Policy'] = getCsp(options.csp ?? {});
+    }
+    return { status: 204, body: null, headers };
   };
 }
 
-/** Rate limit middleware */
-export function rateLimit(options: { maxRequests: number; windowMs: number }) {
-  const requests = new Map<string, number[]>();
-  const windowMs = options.windowMs;
-  const maxRequests = options.maxRequests;
+export interface RateLimitMiddlewareOptions {
+  maxRequests: number;
+  windowMs: number;
+  /**
+   * The headers a proxy you control sets with the client address, in order of
+   * trust. Omitted means `security`'s default, which is `CF-Connecting-IP` only:
+   * `X-Forwarded-For` is client-controlled unless something overwrites it, and a
+   * limiter keyed on a forged header has no limit at all.
+   */
+  clientIpHeaders?: readonly string[];
+  /**
+   * What a request is counted against. Defaults to the client IP, falling back to
+   * the path when no trusted header is present, so one client cannot spend every
+   * route's budget by walking paths.
+   */
+  key?: (req: Request) => string;
+}
+
+/**
+ * Rate limit middleware, on `security`'s limiter.
+ *
+ * The limiter this replaces counted per path in an array it never bounded, so a
+ * scanner with a thousand URLs kept a thousand arrays alive, and a single client
+ * got a fresh budget per path. `RateLimiter` counts per key with a window that
+ * resets, and reports `retryAfter` so the refusal can say when to come back.
+ */
+export function rateLimit(options: RateLimitMiddlewareOptions) {
+  const limiter = new RateLimiter({
+    maxRequests: options.maxRequests,
+    windowMs: options.windowMs,
+  });
+  const keyOf =
+    options.key ??
+    ((req: Request) =>
+      getClientIP(req.headers ?? {}, { headers: options.clientIpHeaders }) ?? req.path);
 
   return function rateLimitMiddleware(req: Request): Response | undefined {
-    const now = Date.now();
-    const key = req.path;
-    const times = requests.get(key) ?? [];
-    
-    // Remove old requests outside window
-    const valid = times.filter(t => now - t < windowMs);
-    requests.set(key, valid);
-    
-    if (valid.length >= maxRequests) {
-      return {
-        status: 429,
-        body: { error: 'Rate limit exceeded' },
-        headers: {},
-      };
-    }
-    
-    valid.push(now);
-    return undefined;
+    const result = limiter.check(keyOf(req));
+    if (result.allowed) return undefined;
+
+    return {
+      status: 429,
+      body: { error: 'Rate limit exceeded' },
+      headers: { 'Retry-After': String(result.retryAfter ?? 1) },
+    };
   };
 }
 

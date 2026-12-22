@@ -24,7 +24,8 @@ package that does not serve is the kind of thing someone finds out in production
 
 ```typescript
 const app = createServer({ port: 3456 });
-app.use(cors()).use(json()).use(helmet()).use(rateLimit({ max: 100 }));
+app.use(cors({ origin: 'https://app.example' })).use(json()).use(helmet());
+app.use(rateLimit({ maxRequests: 100, windowMs: 60_000 }));
 app.get('/health', () => ({ ok: true }));
 await app.listen();   // logs the address, opens nothing
 ```
@@ -33,7 +34,7 @@ await app.listen();   // logs the address, opens nothing
 | --- | --- |
 | `Router` - `get`, `post`, `put`, `delete`, pattern matching | real, and testable without a socket |
 | `parseQuery(url)`, `parseParams(path, pattern)` | real |
-| `cors()`, `json()`, `helmet()`, `rateLimit()` | middleware functions, applied in `use()` order |
+| `cors()`, `json()`, `helmet()`, `rateLimit()` | middleware functions, applied in `use()` order, on `security`'s implementations |
 | the transport | `@creadev.org/server/fetch`, see [Fetch](/server/fetch/) |
 
 `listen()` still opens nothing: it is a no-op that logs, and it stays that way.
@@ -53,7 +54,24 @@ If you want a socket, put this package behind one. It does not want to own one.
 
 ## The middleware
 
-`cors()` and `rateLimit()` in this package are not the hardened versions: the
-allowlist and origin handling live in [`@creadev.org/security`](/security/), and
-the throttle lives in [`@creadev.org/qos`](/qos/). When the transport lands, wire
-those in rather than growing a second set here.
+These are thin, on purpose, because the decisions live in
+[`@creadev.org/security`](/security/) and this package must not own a second
+copy of them:
+
+| Middleware | Where the decision lives |
+| --- | --- |
+| `cors({ origin })` | `security`'s `buildCorsHeaders`: an exact-match allowlist, `Vary: Origin`, and no header at all for an origin that is not on the list |
+| `helmet()` | `security`'s `getSecurityHeaders()` and `getCsp()`: the CSP is there, and `X-XSS-Protection` is not |
+| `rateLimit({ maxRequests, windowMs })` | `security`'s `RateLimiter`: one window per key, with `retryAfter` on the refusal |
+
+Two defaults are worth knowing:
+
+- `cors()` with no options still answers `*`, because that is what it answered
+  before it had an allowlist. Pass `origin` and a request from anywhere else gets
+  no CORS header.
+- `rateLimit()` counts per client IP, and only trusts `CF-Connecting-IP` unless
+  you name the headers your proxy sets (`clientIpHeaders`). `X-Forwarded-For` is
+  client-controlled, and a limiter keyed on a header the client writes has no
+  limit at all. With no trusted header it counts per path.
+
+`json()` stays here: parsing a body is transport work, not a security decision.
