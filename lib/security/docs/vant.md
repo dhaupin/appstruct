@@ -3,7 +3,7 @@ permalink: vant/
 layout: default
 title: Use with Vant
 description: How creadev-security relates to Vant's VAF page, Vant's security chain, and the Creadev QoS package.
-nav_order: 8
+nav_order: 9
 ---
 
 # Use with Vant

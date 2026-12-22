@@ -1,6 +1,6 @@
 # PRD — @creadev.org/security
 
-Status: 0.3.5 · 2026-12-21 · lane `SECURITY`
+Status: 0.3.7 + unreleased pattern safety · 2026-12-22 · lane `SECURITY`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [SECURITY.md](../../labs/tasks/SECURITY.md)
 
 ## What it is for
@@ -13,9 +13,9 @@ beyond what it declares.
 
 ## Surface
 
-`RateLimiter`, `SECURITY_ACTIVE_AREAS`, `buildCorsHeaders`, `createFirewall`, `createWaf`, `debounce`, `firewall`, `getClientIP`, `getCsp`, `getSecurityHeaders`, `isAreaActive`, `parseRepoFullName`, `rafThrottle`, `safeBranchName`, `sanitize`, `sanitizeFilename`, `sanitizeHtml`, `sanitizeInput`, `sanitizeJson`, `sanitizePath`, `sanitizeQueryParam`, `sanitizeRepoName`, `sanitizeText`, `sanitizeUrl`, `secureValidators`, `securityConfig`, `throttle`, `validateBranchName`, `validateCommitMessage`, `validateFilePath`, `validateFilePaths`, `validateRepoFullName`, `validateSHA`, `validateShortSHA`, `validateUUID`, `validateUUIDs`
+`RateLimiter`, `SECURITY_ACTIVE_AREAS`, `UnsafePatternError`, `buildCorsHeaders`, `compilePattern`, `createFirewall`, `createWaf`, `debounce`, `firewall`, `getClientIP`, `getCsp`, `getSecurityHeaders`, `globToRegExp`, `isAreaActive`, `isSafePattern`, `parseRepoFullName`, `rafThrottle`, `safeBranchName`, `sanitize`, `sanitizeFilename`, `sanitizeHtml`, `sanitizeInput`, `sanitizeJson`, `sanitizePath`, `sanitizeQueryParam`, `sanitizeRepoName`, `sanitizeText`, `sanitizeUrl`, `secureValidators`, `securityConfig`, `throttle`, `validateBranchName`, `validateCommitMessage`, `validateFilePath`, `validateFilePaths`, `validateFilterExpression`, `validatePattern`, `validateRepoFullName`, `validateSHA`, `validateShortSHA`, `validateUUID`, `validateUUIDs`
 
-69 test(s).
+89 test(s).
 
 ## Depends on
 
@@ -26,10 +26,16 @@ beyond what it declares.
 - Being optional at the edge: a sanitizer that returns `null` must be handled.
 - Trusting proxy headers without a trusted proxy.
 - Weakening a check to make a caller pass — fix the caller.
+- Compiling an operator-supplied pattern blind: `validatePattern` refuses the
+  shapes that backtrack exponentially, and the opt-in still cannot accept an
+  unparseable or over-long one.
 
 ## Open work
 
 - **keep a hostile-input test per sanitizer** — Every new sanitizer ships with a bypass attempt, not a happy path.
+- **`AMBIGUOUS_ALTERNATION` is literal-only** — the scan compares alternatives as
+  text, so `(a[0-9]|a1)+` passes it. Widening it means a real parser, not a longer
+  regex; until then the ceiling on input length is the second line of defence.
 
 ## Contract
 

@@ -91,6 +91,16 @@
         "types": "./dist/cjs/cors.d.ts",
         "default": "./dist/cjs/cors.js"
       }
+    },
+    "./regex-safety": {
+      "import": {
+        "types": "./dist/regex-safety.d.ts",
+        "default": "./dist/regex-safety.js"
+      },
+      "require": {
+        "types": "./dist/cjs/regex-safety.d.ts",
+        "default": "./dist/cjs/regex-safety.js"
+      }
     }
   },
   "scripts": {

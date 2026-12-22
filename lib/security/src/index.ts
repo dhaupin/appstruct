@@ -82,3 +82,22 @@ export type {
 // NEW: CORS headers builder
 export { buildCorsHeaders } from './cors.js';
 export type { CorsOptions } from './cors.js';
+
+// Operator-supplied patterns: refuse the shapes that can backtrack exponentially
+export {
+  validatePattern,
+  compilePattern,
+  isSafePattern,
+  globToRegExp,
+  validateFilterExpression,
+  UnsafePatternError,
+  MAX_PATTERN_LENGTH,
+  MAX_GLOB_LENGTH,
+  MAX_REPEAT,
+} from './regex-safety.js';
+export type {
+  PatternOptions,
+  PatternRule,
+  PatternVerdict,
+  UnsafePatternRecord,
+} from './regex-safety.js';
