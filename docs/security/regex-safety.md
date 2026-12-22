@@ -42,7 +42,7 @@ isSafePattern('(a|aa)+');                  // false
 | `BACKREFERENCE` | `\1`..`\9`, `\k<name>` | `(a)\1` |
 | `REPEAT_TOO_LARGE` | a `{n,m}` ceiling above 10000 | `a{1,20000}` |
 
-The error carries `rule` — the finding that decided the refusal — and `rules`,
+The error carries `rule` - the finding that decided the refusal - and `rules`,
 every finding the scan produced, so a caller can fix the pattern in one pass
 rather than one rule per deploy.
 
@@ -73,8 +73,9 @@ compilePattern('(a+)+$', '', { unsafe: true });   // compiles, warns
 compilePattern('a'.repeat(513), '', { unsafe: true }); // still throws TOO_LONG
 ```
 
-Use it for a pattern whose input is bounded by something else — a 40-character
-slug, a fixed vocabulary — where the shape is unsafe but the input is bounded.
+Use it for a pattern whose input is bounded by something else, such as a
+40-character slug or a fixed vocabulary, where the shape is unsafe but the
+input is bounded.
 
 ## Globs
 
