@@ -18,7 +18,10 @@ export type PaymentStatus =
 
 const TRANSITIONS: Readonly<Record<PaymentStatus, readonly PaymentStatus[]>> = Object.freeze({
   created: ['requires_payment', 'processing', 'canceled', 'failed'],
-  requires_payment: ['processing', 'canceled', 'failed'],
+  // `succeeded` is reachable without an observed `processing` step: a hosted
+  // checkout confirms on the provider's page and reports one outcome, so there
+  // is no intermediate state for us to record.
+  requires_payment: ['processing', 'succeeded', 'canceled', 'failed'],
   processing: ['succeeded', 'failed', 'canceled'],
   succeeded: ['partially_refunded', 'refunded'],
   partially_refunded: ['partially_refunded', 'refunded'],
