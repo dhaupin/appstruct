@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { Lock, acquireFileLock, LockBusyError } from './index';
 
 const dirs: string[] = [];
@@ -103,6 +103,76 @@ describe('breaking an abandoned lock', () => {
     ).rejects.toBeInstanceOf(LockBusyError);
   });
 
+  it('does not enter a body that outlives staleMs (the grace window)', async () => {
+    const path = lockPath();
+    const now = 10_000_000;
+    // staleMs has passed, but the holder may still be inside its body: the
+    // measured lost update was exactly this, at 400 ms into a 1200 ms write.
+    writeOwner(path, { pid: 999_999, host: hostname(), created: now - 400, nonce: 'slow' });
+
+    await expect(
+      acquireFileLock({ path, staleMs: 300, graceMs: 2_000, timeoutMs: 0, now: () => now, isProcessAlive: () => true }),
+    ).rejects.toBeInstanceOf(LockBusyError);
+  });
+
+  it('takes over once staleMs plus graceMs has passed', async () => {
+    const path = lockPath();
+    const now = 10_000_000;
+    writeOwner(path, { pid: 999_999, host: hostname(), created: now - 2_301, nonce: 'gone' });
+
+    const handle = await acquireFileLock({
+      path,
+      staleMs: 300,
+      graceMs: 2_000,
+      timeoutMs: 0,
+      now: () => now,
+      isProcessAlive: () => true,
+    });
+    expect(handle.owner.nonce).not.toBe('gone');
+    handle.release();
+  });
+
+  it('restores the instant takeover when graceMs is 0', async () => {
+    const path = lockPath();
+    const now = 10_000_000;
+    writeOwner(path, { pid: 999_999, host: hostname(), created: now - 400, nonce: 'old' });
+
+    const handle = await acquireFileLock({
+      path,
+      staleMs: 300,
+      graceMs: 0,
+      timeoutMs: 0,
+      now: () => now,
+      isProcessAlive: () => true,
+    });
+    expect(handle.owner.nonce).not.toBe('old');
+    handle.release();
+  });
+
+  it('recovers an empty lock file after a second, not the full window', async () => {
+    const path = lockPath();
+    writeFileSync(path, '');
+
+    // Written a moment ago, this could be a holder mid-write, so it is a live
+    // lock even though it carries no owner.
+    await expect(acquireFileLock({ path, staleMs: 60_000, timeoutMs: 0 })).rejects.toBeInstanceOf(LockBusyError);
+
+    const old = new Date(Date.now() - 5_000);
+    utimesSync(path, old, old);
+    const handle = await acquireFileLock({ path, staleMs: 60_000, timeoutMs: 0 });
+    expect(handle.owner.nonce).toMatch(/^[A-Za-z0-9_-]{16}$/);
+    handle.release();
+  });
+
+  it('publishes the record atomically and leaves no temp file', async () => {
+    const path = lockPath();
+    const handle = await acquireFileLock({ path });
+
+    expect(readdirSync(dirname(path))).toEqual([basename(path)]);
+    expect(JSON.parse(readFileSync(path, 'utf8')).nonce).toBe(handle.owner.nonce);
+    handle.release();
+  });
+
   it('does not trust a pid from another host', async () => {
     const path = lockPath();
     writeOwner(path, { pid: 4242, host: 'some-other-box', created: Date.now(), nonce: 'remote' });
@@ -153,6 +223,7 @@ describe('release hygiene', () => {
   it('refuses a configuration it cannot honour', async () => {
     await expect(acquireFileLock({ path: '' })).rejects.toThrow(/path is required/);
     await expect(acquireFileLock({ path: lockPath(), staleMs: -1 })).rejects.toThrow(/staleMs/);
+    await expect(acquireFileLock({ path: lockPath(), graceMs: -1 })).rejects.toThrow(/graceMs/);
     await expect(acquireFileLock({ path: lockPath(), timeoutMs: -1 })).rejects.toThrow(/timeoutMs/);
     await expect(acquireFileLock({ path: lockPath(), retryMs: 0 })).rejects.toThrow(/retryMs/);
   });
