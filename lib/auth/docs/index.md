@@ -98,18 +98,53 @@ auth.clock.monotonicSource; // true, or the constructor threw
 `monotonicSource`), which is how a test steps the wall clock without stepping
 time.
 
-### Why not `qos`'s clock guard
+### Where `qos` comes in
 
-`qos 0.6.0` ships `createClockGuard`, which refuses freshness answers while the
-wall clock is untrusted. `auth` does not depend on it, and the reason is narrow:
-nothing here compares a wall stamp that came from outside the process. Sessions
-and lockouts are created and checked in one process, so a monotonic deadline is
-not a guess to be refused - it is the answer. A dependency edge from a security
-package to a reliability package would buy a call site that does not exist.
+`qos` owns both halves of this. The monotonic source is `createClock()`, which
+clamps a source that steps backwards, and the freshness guard is
+`createClockGuard()`, which refuses while wall and monotonic time disagree by
+more than a budget. `auth` imports them from `@creadev.org/qos/clock` rather than
+copying either: a second clamp and a second step detector in a security package
+would be a second thing to get right.
 
-If `auth` ever grows a session it can restore from a stored wall stamp, that is
-the trigger: adopt the guard, and the refusal will be `ClockUntrustedError` at
-that call. Until then, `monotonicSource` names the one degraded case.
+The clock is used for every deadline. The guard is used for the one comparison
+that is a guess rather than a measurement, below.
+
+## Sessions that cross a process boundary
+
+An in-memory deadline cannot cross a restart: it is measured from a monotonic
+origin that a new process does not share. So a stored session carries wall
+stamps, and the restore is the one place where a clock step corrupts the answer.
+
+```ts
+// before the process ends
+const records = auth.exportSessions();
+
+// after it starts again
+const result = auth.restoreSessions(records, { maxLifetimeMs: 7 * 24 * 3600_000 });
+// { restored: 1, expired: 0, implausible: 0 }
+```
+
+`exportSessions()` returns `{ id, token, createdAt, expiresAt, data }`. **The
+records carry the bearer tokens**. This is a credential store's dump, and it has
+to be stored like one. There is no plaintext-free form because `validateToken`
+matches on the token itself.
+
+`restoreSessions()` recomputes each deadline from what is left of `expiresAt`, so
+a restored session keeps the expiry it was given rather than restarting it. It
+counts what it did:
+
+| Count | Meaning |
+| --- | --- |
+| `restored` | adopted, with the remaining time as its deadline |
+| `expired` | `expiresAt` has already passed; not adopted |
+| `implausible` | claims more time left than `maxLifetimeMs` allows; not adopted |
+
+And it calls `guard.assertTrusted('restoring sessions')` first, which throws
+`ClockUntrustedError` while the wall clock has stepped more than the guard's
+budget. That is the honest answer: a session restored through a step either
+outlives its expiry or is voided early, and neither is a `0` a caller should
+mistake for "nothing to restore".
 
 ## What it does not do
 

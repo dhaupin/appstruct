@@ -5,15 +5,24 @@
  */
 
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { createAuthClock, requireMonotonicClock, type AuthClock } from './clock.js';
+import {
+  createAuthClock,
+  createAuthGuard,
+  requireMonotonicClock,
+  type AuthClock,
+  type ClockGuard,
+} from './clock.js';
 
 export {
+  ClockUntrustedError,
   MonotonicClockUnavailableError,
   createAuthClock,
+  createAuthGuard,
   requireMonotonicClock,
   systemAuthClock,
 } from './clock.js';
 export type { AuthClock, AuthClockOptions } from './clock.js';
+export type { ClockGuard, ClockGuardOptions, ClockGuardStats } from './clock.js';
 
 // ============================================================================
 // TYPES
@@ -26,8 +35,31 @@ export interface AuthOptions {
   lockoutDuration?: number;
   /** Injected clock, so a test can step the wall clock without stepping time. */
   clock?: AuthClock;
+  /** Injected clock guard, for the wall stamps in restored sessions. */
+  guard?: ClockGuard;
   /** Throw `MonotonicClockUnavailableError` instead of falling back to the wall clock. */
   requireMonotonic?: boolean;
+}
+
+/**
+ * A session as it crosses a process boundary: wall stamps only. The monotonic
+ * deadline is local to the process that armed it, so a restore recomputes one
+ * from what is left of `expiresAt`.
+ */
+export interface SerializedSession {
+  id: string;
+  token: string;
+  createdAt: number;
+  expiresAt: number;
+  data: Record<string, unknown>;
+}
+
+export interface RestoreResult {
+  restored: number;
+  /** Already past its `expiresAt`. */
+  expired: number;
+  /** Claims more time left than `maxLifetimeMs` allows. */
+  implausible: number;
 }
 
 export interface AuthSession {
@@ -68,12 +100,15 @@ export class Auth {
   private lockoutDuration: number;
   /** Wall for display, monotonic for deadlines. See `./clock.ts`. */
   readonly clock: AuthClock;
+  /** Refuses a wall-stamp comparison while the clock has stepped. */
+  readonly guard: ClockGuard;
 
   constructor(options: AuthOptions = {}) {
     this.maxAttempts = options.maxAttempts ?? 5;
     this.lockoutDuration = options.lockoutDuration ?? 300000; // 5 min
     const clock = options.clock ?? createAuthClock();
     this.clock = options.requireMonotonic ? requireMonotonicClock(clock) : clock;
+    this.guard = options.guard ?? createAuthGuard();
   }
 
   /** Create session */
@@ -178,6 +213,68 @@ export class Auth {
     }
 
     return cleaned;
+  }
+
+  /**
+   * Sessions as data, for a process that is about to end.
+   *
+   * The records carry the bearer tokens: this is a credential store's dump, and
+   * it has to be handled like one.
+   */
+  exportSessions(): SerializedSession[] {
+    return Array.from(this.sessions.values(), (session) => ({
+      id: session.id,
+      token: session.token,
+      createdAt: session.createdAt,
+      expiresAt: session.expiresAt,
+      data: { ...session.data },
+    }));
+  }
+
+  /**
+   * Adopt sessions from another process, or from this one before it restarted.
+   *
+   * `expiresAt` is a wall stamp, so this is the one place where a clock step
+   * corrupts the answer: it would extend a session or void it. The guard refuses
+   * while the clock is untrusted, which is a `ClockUntrustedError` rather than a
+   * silent zero.
+   */
+  restoreSessions(
+    records: readonly SerializedSession[],
+    options: { maxLifetimeMs?: number } = {},
+  ): RestoreResult {
+    this.guard.assertTrusted('restoring sessions');
+    const result: RestoreResult = { restored: 0, expired: 0, implausible: 0 };
+    const wall = this.clock.wall();
+    const monotonic = this.clock.monotonic();
+
+    for (const record of records) {
+      if (!Number.isFinite(record.expiresAt)) {
+        throw new TypeError('auth: a serialized session needs a finite expiresAt');
+      }
+      const remaining = record.expiresAt - wall;
+      if (remaining <= 0) {
+        result.expired++;
+        continue;
+      }
+      if (options.maxLifetimeMs !== undefined && remaining > options.maxLifetimeMs) {
+        // A record that claims more time than a session can have was written by a
+        // clock that has since moved, or not written by this package.
+        result.implausible++;
+        continue;
+      }
+      this.sessions.set(record.id, {
+        id: record.id,
+        token: record.token,
+        createdAt: record.createdAt,
+        expiresAt: record.expiresAt,
+        data: { ...record.data },
+      });
+      this.deadlines.set(record.id, monotonic + remaining);
+      result.restored++;
+    }
+
+    return result;
   }
 
   private generateId(): string {

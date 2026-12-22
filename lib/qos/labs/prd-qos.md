@@ -1,6 +1,6 @@
 # PRD — @creadev.org/qos
 
-Status: 0.6.0 · 2026-12-21 · lane `QOS`
+Status: 0.7.0 · 2026-12-21 · lane `QOS`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [QOS.md](../../labs/tasks/QOS.md)
 
 ## What it is for

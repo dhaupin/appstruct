@@ -68,3 +68,13 @@ function defaultSource(): () => number {
   if (perf && typeof perf.now === 'function') return () => perf.now!();
   return () => Date.now();
 }
+
+// The guard belongs to the same question - what may I believe about the wall
+// clock - so a sibling imports time from one subpath: `@creadev.org/qos/clock`.
+export { createClockGuard, ClockUntrustedError } from './clock-guard.js';
+export type {
+  ClockGuard,
+  ClockGuardOptions,
+  ClockGuardStats,
+  ClockSample,
+} from './clock-guard.js';

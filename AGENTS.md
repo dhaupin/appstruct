@@ -194,10 +194,13 @@ The decision, so it is not relitigated per package:
   `monotonicSource` says so out loud.
 - **A wall stamp is for display and for another host to compare.** It is never
   the thing a local freshness decision reads.
-- **`auth` does not import `qos` for the guard.** It has no wall-stamp
-  comparison, so the guard would have no call site, and a security package
-  should not depend on a reliability package to be correct. The trigger to
-  revisit: a persisted session restored from a stored wall stamp.
+- **`auth` depends on `qos`, through `@creadev.org/qos/clock`.** The dependency
+  edge is deliberate: `qos` owns the monotonic source (`createClock` clamps a
+  source that steps back) and the freshness guard (`createClockGuard`), and a
+  second copy of either in a security package would be a second thing to get
+  right. `auth` uses the clock for every deadline and the guard for the one
+  wall comparison it has: a session restored from a stored `expiresAt`.
+  `escrow`, `lock`, `network` and `sandbox` already depend on `qos` the same way.
 - **A package that does compare an external wall stamp imports
   `createClockGuard`** and refuses with `ClockUntrustedError`; do not answer
   `false` quietly.

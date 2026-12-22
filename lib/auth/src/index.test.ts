@@ -1,12 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { Auth, createAuth, validateToken } from '../src/index';
 import {
+  ClockUntrustedError,
   MonotonicClockUnavailableError,
   createAuthClock,
   requireMonotonicClock,
   systemAuthClock,
   type AuthClock,
 } from '../src/clock';
+import { createClockGuard } from '@creadev.org/qos/clock';
 
 /**
  * A clock whose wall and monotonic halves move independently, so a test can step
@@ -217,5 +219,87 @@ describe('the clock itself', () => {
 
     expect(thrown).toBeInstanceOf(MonotonicClockUnavailableError);
     expect((thrown as MonotonicClockUnavailableError).code).toBe('MONOTONIC_CLOCK_UNAVAILABLE');
+  });
+});
+
+describe('sessions that cross a process boundary', () => {
+  it('restores a session and keeps what was left of it', () => {
+    const time = fakeClock();
+    const before = new Auth({ clock: time.clock });
+    const id = before.createSession('tok_restored', 60_000, { user: 'u1' });
+
+    const records = before.exportSessions();
+    const after = new Auth({ clock: time.clock });
+    const result = after.restoreSessions(records);
+
+    expect(result).toEqual({ restored: 1, expired: 0, implausible: 0 });
+    expect(after.validateToken('tok_restored')).toBe(id);
+    expect(after.getSession(id)?.data).toEqual({ user: 'u1' });
+
+    time.advance(59_999);
+    expect(after.validateSession(id)).toBe(true);
+    time.advance(2);
+    expect(after.validateSession(id)).toBe(false);
+  });
+
+  it('drops a record that is already expired instead of restoring it', () => {
+    const time = fakeClock();
+    const before = new Auth({ clock: time.clock });
+    before.createSession('tok_stale', 1_000);
+    const records = before.exportSessions();
+
+    time.advance(2_000);
+    const after = new Auth({ clock: time.clock });
+
+    expect(after.restoreSessions(records)).toEqual({ restored: 0, expired: 1, implausible: 0 });
+    expect(after.validateToken('tok_stale')).toBeUndefined();
+  });
+
+  it('refuses a record that claims more time than a session can have', () => {
+    const time = fakeClock();
+    const before = new Auth({ clock: time.clock });
+    before.createSession('tok_long', 86_400_000);
+    const records = before.exportSessions();
+
+    const after = new Auth({ clock: time.clock });
+    expect(after.restoreSessions(records, { maxLifetimeMs: 3_600_000 })).toEqual({
+      restored: 0,
+      expired: 0,
+      implausible: 1,
+    });
+  });
+
+  it('refuses to restore through a wall-clock step, and names the refusal', () => {
+    const time = fakeClock();
+    const guard = createClockGuard({ wall: time.clock.wall, mono: time.clock.monotonic });
+    const before = new Auth({ clock: time.clock, guard });
+    before.createSession('tok_stepped', 60_000);
+    const records = before.exportSessions();
+
+    // Establish the guard's baseline, then step the wall clock back an hour
+    // without any time passing.
+    expect(guard.trusted()).toBe(true);
+    time.stepWall(-3_600_000);
+
+    const after = new Auth({ clock: time.clock, guard });
+    expect(() => after.restoreSessions(records)).toThrow(ClockUntrustedError);
+    expect(after.listSessions()).toEqual([]);
+  });
+
+  it('exports wall stamps only, never the local deadline', () => {
+    const time = fakeClock(1_000_000);
+    const auth = new Auth({ clock: time.clock });
+    auth.createSession('tok_shape', 5_000);
+
+    const [record] = auth.exportSessions();
+    expect(Object.keys(record).sort()).toEqual(['createdAt', 'data', 'expiresAt', 'id', 'token']);
+    expect(record.expiresAt).toBe(1_005_000);
+  });
+
+  it('refuses a record whose expiresAt is not a finite number', () => {
+    const auth = new Auth();
+    const record = { id: 'x', token: 't', createdAt: 0, expiresAt: Number.NaN, data: {} };
+
+    expect(() => auth.restoreSessions([record])).toThrow(TypeError);
   });
 });
