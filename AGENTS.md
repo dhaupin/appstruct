@@ -70,6 +70,27 @@ exactly one package:
 Changing `release.packages` and running `sync` leaves `.github/workflows/publish.yml`
 stale; `publish declare --check` is what catches it.
 
+**Push tags one at a time.** A single `git push --tags` carrying nineteen tags
+created no workflow runs; the same tags pushed individually each started one.
+The lane's trigger is `tags: ['v*', '**@*']` and it is not the pattern that
+fails - the bulk push is. Deleting a tag also deletes its GitHub release, so a
+re-cut means re-pushing the tag and letting the lane re-mint the object.
+
+**A package with a `bin` must answer `--version`.** The verify leg installs the
+published tarball and runs the bin with `--version`; a CLI that treats the flag
+as a command name prints usage, the probe reads an empty string, and the cut
+publishes and then reds its own ladder (`tasks 0.1.3`). `--no-bin-probe` exists
+for a CLI with no version output.
+
+**`release:check` refuses a version the registry already serves**, which is the
+state every released tree is in. CI runs it with `--published-ok` (reported, not
+refused); a pre-cut run without the flag still refuses, and drift behind the
+registry is refused either way.
+
+**`appstruct` itself has no trusted publisher yet**, so `v1.0.0` reds with
+`ENEEDAUTH` while every `@creadev.org/*` package cuts clean. Register the repo
+and `publish.yml` against the package on npmjs.com before tagging the root.
+
 ## Tasks
 Work is tracked in `labs/tasks/`, one file per lane: `CORE.md`, `PAY.md`,
 `CACHE.md`. Every task in the repo lives there, components included - a lane is
