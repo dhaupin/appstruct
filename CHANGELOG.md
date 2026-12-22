@@ -4,6 +4,8 @@ All notable changes to appstruct.
 
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), [SemVer](https://semver.org/).
 
+## [Unreleased]
+
 ## [1.0.0] - 2026-12-21
 
 The components are published, documented and cut from one lane.

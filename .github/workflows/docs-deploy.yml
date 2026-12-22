@@ -54,6 +54,14 @@ jobs:
   sync-check:
     # The docs config is generated from site.config.js. Refuse a stale surface
     # here instead of publishing a page whose identity no longer matches.
+    # staging is the permanent integration branch and its own push run already
+    # covers it: a PR whose head is this repo's staging runs the same tree twice
+    # (#383). A fork's branch may be named staging without being ours, so the
+    # repo half of the test stays.
+    if: >-
+      github.event_name == 'push' ||
+      !(github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.head.ref == 'staging')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -66,6 +74,14 @@ jobs:
       - name: Derived surfaces are current
         run: npx --no-install coreforge sync --check
   docs:
+    # staging is the permanent integration branch and its own push run already
+    # covers it: a PR whose head is this repo's staging runs the same tree twice
+    # (#383). A fork's branch may be named staging without being ours, so the
+    # repo half of the test stays.
+    if: >-
+      github.event_name == 'push' ||
+      !(github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.head.ref == 'staging')
     needs: sync-check
     # Pinned to the lane's SHA (pins, never floats): a moving @main would let
     # the runbook change under us between runs.

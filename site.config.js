@@ -95,9 +95,25 @@ export default {
     defaultScheme: 'petrol',
   },
 
+  // --- the web half: whose shell is it? ------------------------------------
+  // 'shell' (default) is the landing rig this file stamps and `update` keeps.
+  // 'external' is an app that brings its own entry, layout, routes, index.html,
+  // vite config and ssr.config adapter: appstruct still owns the identity, the
+  // docs lane, the publish/release lanes and the output audits, but it never
+  // writes or judges the web source - and `update` reports no conflict for it.
+  // An external web adopts an existing app (`update --adopt`); `create` stamps
+  // the shell's web, so it always writes mode 'shell'.
+  web: {
+    mode: 'shell',
+  },
+
   // --- build lifecycle (the site's engine runs inside the shell) ----------
   build: {
     prebuild: [],
+    // After the web build, before the head/shipped audits: an asset generated
+    // from the built tree (a service worker, an asset manifest) cannot run in
+    // prebuild - the build that produces what it reads has not run yet.
+    postbuild: [],
     check: [],
     verify: [],
   },
