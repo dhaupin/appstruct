@@ -17,6 +17,8 @@
  * ============================================================================
  */
 
+import { base64ToBytes, bytesToBase64 } from './bytes.js';
+
 // ============================================================================
 // CONFIG
 // ============================================================================
@@ -137,7 +139,7 @@ export async function encrypt(
   combined.set(new Uint8Array(ciphertext), salt.length + iv.length);
 
   // Base64 encode
-  return btoa(String.fromCharCode(...combined));
+  return bytesToBase64(combined);
 }
 
 /** Decrypt data */
@@ -145,7 +147,7 @@ export async function decrypt(
   encrypted: string,
   password: string
 ): Promise<string> {
-  const combined = Uint8Array.from(atob(encrypted), c => c.charCodeAt(0));
+  const combined = base64ToBytes(encrypted);
 
   const salt = combined.slice(0, SALT_LENGTH);
   const iv = combined.slice(SALT_LENGTH, SALT_LENGTH + IV_LENGTH);

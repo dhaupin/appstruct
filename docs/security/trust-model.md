@@ -31,8 +31,10 @@ unsafe system.
 ## What they do not promise
 
 Proxy headers are client-controlled unless a trusted proxy overwrites them.
-`getClientIP` reads those headers; it does not authenticate them, and a value
-it returns is not proof of who sent the request.
+`getClientIP` reads `CF-Connecting-IP` by default and any other header only when
+the caller names it, which is the caller asserting a proxy it controls sets it.
+It does not authenticate the value, and what it returns is not proof of who sent
+the request.
 
 `sanitizeHtml`'s fallback is defence in depth, not a sanitizer you should rely
 on alone. Pass a DOMPurify-compatible instance when the HTML is untrusted.

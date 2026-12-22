@@ -45,10 +45,23 @@ value is rejected.
 
 ## Headers and client IP
 
-`getCsp()` does not include localhost in `connect-src`; add it explicitly for
-local development. `getClientIP()` trusts proxy headers, so only use it behind
-a proxy that overwrites `CF-Connecting-IP`/`X-Forwarded-For`; otherwise the
-client controls the value.
+`getCsp()` defaults every directive to `'self'`: no `'unsafe-inline'`, no
+application host, and no localhost in `connect-src`. Add what the app needs at
+the call site.
+
+`getClientIP()` reads `CF-Connecting-IP` and nothing else by default, because a
+Cloudflare edge strips inbound copies and everything else is client-controlled.
+A proxy you control can be named explicitly, which is an assertion that it
+overwrites the header:
+
+```ts
+getClientIP(headers, { headers: ['CF-Connecting-IP', ...FORWARDED_IP_HEADERS] });
+```
+
+A value that is not shaped like an address is refused rather than returned.
+
+`getSecurityHeaders()` does not send `X-XSS-Protection`. The legacy auditor it
+switches on has its own bugs, and the browsers that ship it honour CSP.
 
 ## Hardening in 0.3.4
 

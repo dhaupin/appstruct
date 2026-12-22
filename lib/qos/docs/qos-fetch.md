@@ -29,7 +29,9 @@ const res = await qosFetch('https://api.example.com/data', {
 | `maxDelayMs` | `30000` | Delay cap |
 | `timeout` / `ms` | `15000` | Per-attempt timeout; `timeout` wins when both are set |
 | `retryStatuses` | `[408, 429, 500, 502, 503, 504]` | Status codes that trigger a retry |
-| `retryUnsafeMethods` | `false` | Also retry `POST`/`PATCH` |
+| `retryUnsafeMethods` | `false` | Also retry `POST`/`PATCH`; needs `idempotencyKey` |
+| `idempotencyKey` | none | Sent on every attempt, so a retry is not a second request |
+| `idempotencyHeader` | `Idempotency-Key` | Header the key travels in |
 
 The remaining `RequestInit` fields (`method`, `headers`, `body`, `signal`, and
 so on) are passed to `fetchWithTimeout`.
@@ -38,7 +40,9 @@ so on) are passed to `fetchWithTimeout`.
 
 - Idempotent methods (`GET`, `HEAD`, `OPTIONS`, `PUT`, `DELETE`) retry
   retryable statuses and network, timeout, and abort errors.
-- `POST` and `PATCH` make a single attempt unless `retryUnsafeMethods: true`.
+- `POST` and `PATCH` make a single attempt unless `retryUnsafeMethods: true`,
+  and that option is refused without an `idempotencyKey`: a retried POST the
+  provider cannot recognise as a retry is a double charge waiting to happen.
 - Other methods follow the same rule as `POST`/`PATCH`; they are not in the
   idempotent set.
 
@@ -54,9 +58,21 @@ thrown immediately.
 
 ## Notes
 
-- Retries are only safe for idempotent operations. Set `retryUnsafeMethods`
-  only when the server deduplicates the request, for example with an
-  idempotency key.
+- Retries are only safe for idempotent operations. `retryUnsafeMethods` is for
+  the provider that deduplicates, and it now says so in the call:
+
+  ```ts
+  await qosFetch('https://api.stripe.com/v1/checkout/sessions', {
+    method: 'POST',
+    retryUnsafeMethods: true,
+    idempotencyKey: 'checkout:sub_123',
+    body,
+  });
+  ```
+
+  The header is built once, outside the retry loop, so every attempt carries
+  the same value. A key that is not printable ASCII, or that disagrees with an
+  `Idempotency-Key` the caller already set, is refused before anything is sent.
 - The timeout applies per attempt, not to the whole retry sequence.
 - `qosFetch` does not consume the body. A caller that retries manually should
   be aware of body streams.

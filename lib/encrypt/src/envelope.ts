@@ -75,26 +75,9 @@ export interface OpenOptions {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-// btoa throws on a spread of a large array, so the conversion is chunked.
-export function toBase64Url(bytes: Uint8Array): string {
-  let binary = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
+import { base64UrlToBytes as fromBase64Url, bytesToBase64Url as toBase64Url } from './bytes.js';
 
-export function fromBase64Url(text: string): Uint8Array {
-  if (typeof text !== 'string' || !/^[A-Za-z0-9_-]*$/.test(text)) {
-    throw new Error('encrypt: envelope part is not base64url');
-  }
-  const padded = text.replace(/-/g, '+').replace(/_/g, '/');
-  const binary = atob(padded + '='.repeat((4 - (padded.length % 4)) % 4));
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
+export { fromBase64Url, toBase64Url };
 
 const random = (length: number): Uint8Array => {
   const bytes = new Uint8Array(length);
