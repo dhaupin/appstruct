@@ -35,5 +35,5 @@ and the contracts match: bounded attempts, explicit timeouts, a circuit that
 opens after repeated failures, and load shedding that never queues without a
 bound.
 
-The companion package, [Creadev Security](https://docs.creadev.org/creadev-security/),
+The companion package, [Creadev Security](https://docs.creadev.org/appstruct/security/),
 covers input checks, sanitizers, rate limiting, CORS, and validation.

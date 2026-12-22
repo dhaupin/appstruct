@@ -10,7 +10,7 @@
 
 ## Docs
 
-The docs site is [docs.creadev.org/creadev-security](https://docs.creadev.org/creadev-security).
+The docs site is [docs.creadev.org/appstruct/security](https://docs.creadev.org/appstruct/security/).
 Each page is also readable in the repo:
 
 - [Trust model](./docs/trust-model.md)
