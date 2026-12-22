@@ -10,8 +10,6 @@ nav_order: 5
 
 # Rate limiting
 
-# Rate limiting
-
 ```ts
 const limiter = new RateLimiter({ maxRequests: 30, windowMs: 60_000 });
 const result = limiter.check('user-1', 'auth');

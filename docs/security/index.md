@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-security docs
 
-# creadev-security docs
-
 `@creadev.org/security` is the security half of the Creadev libraries. It is
 the code that sits between a request and your handler: a rate limiter, input
 sanitizers, a request firewall, CORS allowlists, and validators for the

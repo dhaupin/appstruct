@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-runtime docs
 
-# creadev-runtime docs
-
 `@creadev.org/runtime` is a scaffold: `init()` sets up a
 [`Sandbox`]({{ '/sandbox/' | relative_url }}), `think()` and `act()` count an operation and run through
 it, and the answers are placeholders.

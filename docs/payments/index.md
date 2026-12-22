@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-payments docs
 
-# creadev-payments docs
-
 `@creadev.org/payments` is the shape of a payment before it is a payment
 provider's problem: money as integer minor units, a state machine that only moves
 where it is allowed to, a store port with a conformance suite, and a provider

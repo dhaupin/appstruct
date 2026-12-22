@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-config docs
 
-# creadev-config docs
-
 `@creadev.org/config` resolves a key from three places in a fixed order and
 returns a default when none of them has it. That is the whole package: no schema,
 no validation, no coercion.

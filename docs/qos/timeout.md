@@ -10,8 +10,6 @@ nav_order: 3
 
 # Timeouts
 
-# Timeouts
-
 ## `withTimeout(operation, options?)`
 
 Races an operation against a timer. On timeout the returned promise rejects

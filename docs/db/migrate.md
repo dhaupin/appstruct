@@ -10,8 +10,6 @@ nav_order: 2
 
 # Migrations
 
-# Migrations
-
 The runner applies an ordered set of SQL files that the app owns, and records
 which ones a database has already run. It knows no table name, generates no DDL
 and owns no schema. That is why it can exist in a package that refuses

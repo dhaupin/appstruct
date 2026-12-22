@@ -10,8 +10,6 @@ nav_order: 6
 
 # Throttler
 
-# Throttler
-
 Enforces a maximum number of calls per time window. Unlike a debounce, it does
 not wait for silence; it drops excess calls.
 

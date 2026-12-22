@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-encrypt docs
 
-# creadev-encrypt docs
-
 `@creadev.org/encrypt` is ids, tokens, hashing, and two ways to encrypt. The first
 way writes `salt | iv | ciphertext` and nothing else: enough to decrypt, not
 enough to evolve. The second, `seal`/`open`, is the one to use for anything you

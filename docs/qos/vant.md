@@ -10,8 +10,6 @@ nav_order: 8
 
 # Use with Vant
 
-# Use with Vant
-
 Vant is the memory-first agent OS from the same Creadev workshop. Its pod uses a
 quality-of-service layer to bound input size, concurrency, and upstream failures
 before an operation touches state.

@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-db docs
 
-# creadev-db docs
-
 `@creadev.org/db` is a connection pool and a transaction helper. It owns
 mechanism and knows nothing about what a table means: the driver is injected,
 never bundled, so one pool serves Postgres today and something else later

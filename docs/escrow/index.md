@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-escrow docs
 
-# creadev-escrow docs
-
 `@creadev.org/escrow` puts a budget, a quota window, an approval list and a
 circuit breaker in front of an operation. `execute` runs the checks, then spends,
 then calls your function.

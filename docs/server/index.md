@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-server docs
 
-# creadev-server docs
-
 `@creadev.org/server` is a router and a small middleware set. It does not open a
 port: `createServer` builds a route table, and `listen()` logs the address and
 returns `{ host, port }` without binding anything.

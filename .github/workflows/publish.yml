@@ -89,6 +89,7 @@ jobs:
       version: ${{ steps.gate.outputs.version }}
       tag: ${{ steps.gate.outputs.tag }}
       dir: ${{ steps.resolve.outputs.dir }}
+      name: ${{ steps.resolve.outputs.name }}
       docker: ${{ steps.resolve.outputs.docker }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

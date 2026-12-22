@@ -10,8 +10,6 @@ nav_order: 4
 
 # Sanitizers and WAF
 
-# Sanitizers and WAF
-
 ## Paths
 
 `sanitizePath` returns `null` for absolute paths, Windows drives, `..`, and

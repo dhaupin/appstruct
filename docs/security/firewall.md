@@ -10,8 +10,6 @@ nav_order: 3
 
 # Firewall
 
-# Firewall
-
 `createFirewall(config)` returns an isolated instance. The exported `firewall`
 is the shared instance; it reads `securityConfig` on every call, so
 `securityConfig.setConfig()` takes effect immediately.
