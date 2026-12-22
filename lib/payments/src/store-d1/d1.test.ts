@@ -4,6 +4,7 @@ import { money } from '../money.js';
 import { storeConformance } from '../conformance.js';
 import type { PaymentStore } from '../store.js';
 import { DuplicateIdempotencyKeyError, VersionConflictError } from '../store.js';
+import type { Payment } from '../store.js';
 import { D1_DDL, createD1Store, type D1Database, type D1PreparedStatement, type D1Result } from './index.js';
 
 // `node:sqlite` is newer than the bundler's builtin list, so it is required at
@@ -49,6 +50,21 @@ function freshStore(): PaymentStore {
   const database = new Sqlite(':memory:');
   database.exec(D1_DDL);
   return createD1Store(d1Over(database));
+}
+
+/** The same store, with a counter so a test can see how many statements a call makes. */
+function freshStoreWithStatements(): { store: PaymentStore; statements: () => number } {
+  const database = new Sqlite(':memory:');
+  database.exec(D1_DDL);
+  const inner = d1Over(database);
+  let count = 0;
+  const store = createD1Store({
+    prepare(sql: string) {
+      count += 1;
+      return inner.prepare(sql);
+    },
+  });
+  return { store, statements: () => count };
 }
 
 function makePayment(overrides: Partial<Parameters<PaymentStore['insert']>[0]> = {}) {
@@ -120,5 +136,98 @@ describe('the D1 store', () => {
     const found = await store.get('pay_1');
     expect(found?.providerRef).toBeUndefined();
     expect('providerRef' in (found ?? {})).toBe(false);
+  });
+});
+
+describe('the D1 store under concurrent appends', () => {
+  it('returns each caller the seq it wrote, not the latest row', async () => {
+    const { store } = freshStoreWithStatements();
+    await store.insert(makePayment());
+
+    const entries = await Promise.all(
+      Array.from({ length: 20 }, (_, i) => store.append({ paymentId: 'pay_1', at: i, type: 'tick', data: { i } })),
+    );
+
+    expect(entries.map((entry) => entry.seq).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 20 }, (_, i) => i + 1),
+    );
+    expect(new Set(entries.map((entry) => entry.seq)).size).toBe(20);
+
+    // Each returned entry carries its own payload, so a seq from another caller
+    // would show up here as a mismatch.
+    for (const entry of entries) {
+      expect(entry.data).toEqual({ i: (entry.seq ?? 0) - 1 });
+    }
+
+    const ledger = await store.ledger('pay_1');
+    expect(ledger.map((entry) => entry.seq)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(ledger.map((entry) => entry.data)).toEqual(entries.sort((a, b) => a.seq - b.seq).map((entry) => entry.data));
+  });
+
+  it('appends in one statement, which is what makes the read-back impossible', async () => {
+    const { store, statements } = freshStoreWithStatements();
+    await store.insert(makePayment());
+    const before = statements();
+
+    await store.append({ paymentId: 'pay_1', at: 1, type: 'tick', data: null });
+
+    expect(statements() - before).toBe(1);
+  });
+});
+
+describe('the D1 store under concurrent updates', () => {
+  it('lets exactly one writer win a version, and returns the row that writer wrote', async () => {
+    const { store } = freshStoreWithStatements();
+    await store.insert(makePayment());
+
+    const outcomes = await Promise.allSettled(
+      Array.from({ length: 8 }, (_, i) =>
+        store.update(
+          {
+            ...makePayment({ status: 'processing', updatedAt: 1_700_000_000_100 + i }),
+          },
+          1,
+        ),
+      ),
+    );
+
+    const winners = outcomes.filter((outcome) => outcome.status === 'fulfilled');
+    const losers = outcomes.filter((outcome) => outcome.status === 'rejected');
+    expect(winners).toHaveLength(1);
+    expect(losers).toHaveLength(7);
+    for (const loser of losers) {
+      expect((loser as PromiseRejectedResult).reason).toBeInstanceOf(VersionConflictError);
+    }
+
+    const won = (winners[0] as PromiseFulfilledResult<Payment>).value;
+    expect(won.version).toBe(2);
+    const stored = await store.get('pay_1');
+    expect(stored?.version).toBe(2);
+    expect(won).toEqual(stored);
+  });
+
+  it('updates in one statement, so there is no read-back to race', async () => {
+    const { store, statements } = freshStoreWithStatements();
+    await store.insert(makePayment());
+    const before = statements();
+
+    await store.update({ ...makePayment({ status: 'processing' }) }, 1);
+
+    expect(statements() - before).toBe(1);
+  });
+
+  it('returns the version it assigned, not a later writer’s', async () => {
+    const { store } = freshStoreWithStatements();
+    await store.insert(makePayment());
+
+    const first = await store.update({ ...makePayment({ status: 'processing', updatedAt: 2_000 }) }, 1);
+    const second = await store.update({ ...makePayment({ status: 'succeeded', updatedAt: 3_000 }) }, 2);
+
+    expect(first.version).toBe(2);
+    expect(first.status).toBe('processing');
+    expect(first.updatedAt).toBe(2_000);
+    expect(second.version).toBe(3);
+    expect(second.status).toBe('succeeded');
+    expect(second.updatedAt).toBe(3_000);
   });
 });

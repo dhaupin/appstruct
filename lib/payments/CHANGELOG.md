@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-22
+
+`append()` returned the latest ledger row instead of the row it inserted, so
+concurrent appends all reported the same `seq`.
+
+- `append()` now inserts with `RETURNING`, so the seq a caller receives is the one
+  its own statement assigned. The insert was already atomic; the read-back was
+  not, and 20 concurrent appends returned `20, 20, 20, ...` while the stored
+  ledger was correctly `1..20`.
+- `update()` had the same read-back and now uses `RETURNING` too: a `SELECT`
+  after a version-guarded `UPDATE` can observe a later writer and report a version
+  this caller never wrote. It also removes a round trip.
+- Both changes need `RETURNING`, which is SQLite 3.35 or later - what D1 and
+  `node:sqlite` both ship.
+- Tests: the 20-append case asserts 1..20 exactly once each and that every entry
+  carries its own payload; a statement count pins both methods to one statement,
+  which is what makes the race impossible rather than unlikely.
+
 ## [0.3.0] - 2026-12-22
 
 The provider split: the ledger stays here, a provider and a driver move behind
