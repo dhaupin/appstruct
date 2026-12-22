@@ -47,9 +47,13 @@ function d1Over(database: DatabaseSync): D1Database {
 }
 
 function freshStore(): PaymentStore {
+  return createD1Store(d1Over(freshDatabase()));
+}
+
+function freshDatabase(): DatabaseSync {
   const database = new Sqlite(':memory:');
   database.exec(D1_DDL);
-  return createD1Store(d1Over(database));
+  return database;
 }
 
 /** The same store, with a counter so a test can see how many statements a call makes. */
@@ -229,5 +233,55 @@ describe('the D1 store under concurrent updates', () => {
     expect(second.version).toBe(3);
     expect(second.status).toBe('succeeded');
     expect(second.updatedAt).toBe(3_000);
+  });
+});
+
+describe('the D1 DDL as the last line of defence', () => {
+  it('refuses an UPDATE of a ledger row', async () => {
+    const database = freshDatabase();
+    const store = createD1Store(d1Over(database));
+    await store.insert(makePayment());
+    await store.append({ paymentId: 'pay_1', at: 1, type: 'tick', data: null });
+
+    expect(() =>
+      database.prepare("UPDATE payment_ledger SET type = 'rewritten' WHERE payment_id = 'pay_1'").run(),
+    ).toThrow(/append-only/);
+    expect((await store.ledger('pay_1'))[0].type).toBe('tick');
+  });
+
+  it('refuses a DELETE from the ledger', async () => {
+    const database = freshDatabase();
+    const store = createD1Store(d1Over(database));
+    await store.insert(makePayment());
+    await store.append({ paymentId: 'pay_1', at: 1, type: 'tick', data: null });
+
+    expect(() => database.prepare("DELETE FROM payment_ledger WHERE payment_id = 'pay_1'").run()).toThrow(/append-only/);
+    expect(await store.ledger('pay_1')).toHaveLength(1);
+  });
+
+  it('refuses an over-refund written straight past the store', async () => {
+    const database = freshDatabase();
+    const store = createD1Store(d1Over(database));
+    await store.insert(makePayment());
+
+    expect(() =>
+      database.prepare("UPDATE payments SET refunded = 2000 WHERE id = 'pay_1'").run(),
+    ).toThrow(/payments_refund_within_amount/);
+    expect((await store.get('pay_1'))?.refunded.amount).toBe(0);
+  });
+
+  it('refuses a negative refund at the column', async () => {
+    const database = freshDatabase();
+    const store = createD1Store(d1Over(database));
+    await store.insert(makePayment());
+
+    expect(() => database.prepare("UPDATE payments SET refunded = -1 WHERE id = 'pay_1'").run()).toThrow(
+      /CHECK constraint failed/,
+    );
+  });
+
+  it('applies twice without error, because the DDL is data and not a migration', () => {
+    const database = freshDatabase();
+    expect(() => database.exec(D1_DDL)).not.toThrow();
   });
 });

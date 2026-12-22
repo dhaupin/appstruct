@@ -25,7 +25,9 @@ export type { PaymentStatus } from './state.js';
 export {
   STORE_PORT_VERSION,
   DuplicateIdempotencyKeyError,
+  DuplicatePaymentIdError,
   PaymentNotFoundError,
+  RefundExceedsAmountError,
   VersionConflictError,
 } from './store.js';
 export type { LedgerEntry, Payment, PaymentStore } from './store.js';

@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+The store now refuses what the port promised it refused. `STORE_PORT_VERSION` is
+2: a third-party store that allowed any of these has to change.
+
+- `DuplicatePaymentIdError`: a taken `payments.id` is no longer reported as
+  `DuplicateIdempotencyKeyError`. Both columns are `UNIQUE`, and a caller that
+  retries on a replayed key retries forever on an id it will never get back.
+- `RefundExceedsAmountError`: `refunded` may never exceed `amount`, on `insert`
+  and on `update`. The service refuses an over-refund first; the store refuses it
+  because the service is not the only writer.
+- `D1_DDL` carries the guarantees, not only the columns: `CHECK (refunded >= 0)`,
+  `CHECK (amount >= 0)`, `CONSTRAINT payments_refund_within_amount CHECK
+  (refunded <= amount)`, and `BEFORE UPDATE` / `BEFORE DELETE` triggers on
+  `payment_ledger` that `RAISE(ABORT, 'payment_ledger is append-only')`. SQLite
+  has no `REVOKE`, so a trigger is how the `revoke` in `schema.sql` becomes true
+  of a D1 database.
+- `storeConformance` gains three cases: a taken id is its own error, an
+  over-refund on insert is refused, an over-refund on update is refused without
+  bumping the version. `memoryStore()` implements all three.
+- Tests run against real SQLite: the ledger refuses `UPDATE` and `DELETE` at the
+  database, a refund written straight past the store is refused by the
+  constraint, and `D1_DDL` applies twice without error.
+
 ## [0.3.1] - 2026-12-22
 
 `append()` returned the latest ledger row instead of the row it inserted, so

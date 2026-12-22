@@ -20,10 +20,24 @@
  * `D1_DDL` is the schema. It is exported rather than run on import: a store that
  * migrates on construction is a store that can drop a table when two instances
  * start at once.
+ *
+ * The DDL carries the guarantees, not only the columns. `CHECK (refunded <=
+ * amount)` refuses an over-refund a caller could otherwise write straight
+ * through the store, and the two triggers make "append-only" true of the
+ * database: SQLite has no `REVOKE`, so `BEFORE UPDATE`/`BEFORE DELETE` raising
+ * `ABORT` is the equivalent of the `revoke` in `schema.sql`. A table with the
+ * right columns and none of the refusals is a table that stores a wrong ledger
+ * faithfully.
  */
 
 import type { LedgerEntry, Payment, PaymentStore } from '../store.js';
-import { DuplicateIdempotencyKeyError, PaymentNotFoundError, VersionConflictError } from '../store.js';
+import {
+  DuplicateIdempotencyKeyError,
+  DuplicatePaymentIdError,
+  PaymentNotFoundError,
+  RefundExceedsAmountError,
+  VersionConflictError,
+} from '../store.js';
 import type { PaymentStatus } from '../state.js';
 
 export interface D1Result<T = unknown> {
@@ -47,15 +61,16 @@ export const D1_DDL = `
 CREATE TABLE IF NOT EXISTS payments (
   id              TEXT PRIMARY KEY,
   status          TEXT NOT NULL,
-  amount          INTEGER NOT NULL,
+  amount          INTEGER NOT NULL CHECK (amount >= 0),
   currency        TEXT NOT NULL,
-  refunded        INTEGER NOT NULL DEFAULT 0,
+  refunded        INTEGER NOT NULL DEFAULT 0 CHECK (refunded >= 0),
   version         INTEGER NOT NULL,
   created_at      INTEGER NOT NULL,
   updated_at      INTEGER NOT NULL,
   idempotency_key TEXT NOT NULL UNIQUE,
   provider_ref    TEXT,
-  metadata        TEXT
+  metadata        TEXT,
+  CONSTRAINT payments_refund_within_amount CHECK (refunded <= amount)
 );
 CREATE TABLE IF NOT EXISTS payment_ledger (
   payment_id TEXT NOT NULL,
@@ -65,6 +80,16 @@ CREATE TABLE IF NOT EXISTS payment_ledger (
   data       TEXT NOT NULL,
   PRIMARY KEY (payment_id, seq)
 );
+CREATE TRIGGER IF NOT EXISTS payment_ledger_no_update
+BEFORE UPDATE ON payment_ledger
+BEGIN
+  SELECT RAISE(ABORT, 'payment_ledger is append-only');
+END;
+CREATE TRIGGER IF NOT EXISTS payment_ledger_no_delete
+BEFORE DELETE ON payment_ledger
+BEGIN
+  SELECT RAISE(ABORT, 'payment_ledger is append-only');
+END;
 `;
 
 interface Row {
@@ -98,9 +123,14 @@ function toPayment(row: Row): Payment {
   };
 }
 
-function isUniqueViolation(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return /UNIQUE constraint failed/i.test(message);
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Which constraint failed, by name. The message is the only place SQLite names it. */
+function constraintOf(error: unknown): string {
+  const match = /(?:UNIQUE|CHECK) constraint failed: ([^:\n]+)/i.exec(messageOf(error));
+  return match ? match[1].trim() : '';
 }
 
 export function createD1Store(db: D1Database): PaymentStore {
@@ -131,7 +161,15 @@ export function createD1Store(db: D1Database): PaymentStore {
           )
           .run();
       } catch (error) {
-        if (isUniqueViolation(error)) throw new DuplicateIdempotencyKeyError(payment.idempotencyKey);
+        // `payments.id` and `payments.idempotency_key` are both UNIQUE, and a
+        // caller that retries on the wrong one retries forever: a taken id is
+        // its own mistake, not a replayed key.
+        const constraint = constraintOf(error);
+        if (constraint.endsWith('idempotency_key')) throw new DuplicateIdempotencyKeyError(payment.idempotencyKey);
+        if (constraint === 'payments.id') throw new DuplicatePaymentIdError(payment.id);
+        if (constraint === 'payments_refund_within_amount') {
+          throw new RefundExceedsAmountError(payment.id, payment.refunded.amount, payment.amount.amount);
+        }
         throw error;
       }
     },
@@ -170,7 +208,13 @@ export function createD1Store(db: D1Database): PaymentStore {
           payment.id,
           expectedVersion,
         )
-        .first<Row>();
+        .first<Row>()
+        .catch((error: unknown) => {
+          if (constraintOf(error) === 'payments_refund_within_amount') {
+            throw new RefundExceedsAmountError(payment.id, payment.refunded.amount, payment.amount.amount);
+          }
+          throw error;
+        });
 
       if (!row) {
         const current = await get(payment.id);

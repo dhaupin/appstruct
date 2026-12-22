@@ -49,7 +49,7 @@ rather than the rule it broke, because that is the message a caller can act on.
 
 | Port | The host supplies | The package guarantees |
 | --- | --- | --- |
-| `PaymentStore` | `insert`, `get`, `findByIdempotencyKey`, `update`, `append`, `ledger` | an idempotency key is unique in the **store**, two writers cannot both win at one `expectedVersion`, and the ledger is append-only with strictly increasing `seq` |
+| `PaymentStore` | `insert`, `get`, `findByIdempotencyKey`, `update`, `append`, `ledger` | an idempotency key is unique in the **store**, a taken id is refused as its own error, two writers cannot both win at one `expectedVersion`, `refunded` never exceeds `amount`, and the ledger is append-only with strictly increasing `seq` |
 | `Provider` | `charge`, optional `refund`, optional `refunds` mode | nothing is bundled: Stripe, Paddle and a bank transfer are all "something with `charge()`" |
 | `PaymentGateway` | `createCheckout`, `createPortal`, `verifyWebhook` | nothing is bundled, and settlement is ours: a verified event goes through the same state machine as a charge |
 
@@ -57,11 +57,28 @@ There is deliberately no transaction in the store port. A database-backed store
 can offer one through its own interface; requiring it here would exclude the
 stores that are not databases.
 
-`storeConformance(() => myStore())` returns nine cases with no test framework
+`storeConformance(() => myStore())` returns twelve cases with no test framework
 imported. Any store that passes them inherits the invariants above, and a change
 to what a method *means* should arrive with a case that fails on the old
 implementation. `memoryStore()` is a reference implementation that passes them -
 and is not durable, so it does not belong behind anything that takes money.
+
+Three of those cases exist because the store is the last writer before the
+database, and a caller is not the only writer:
+
+- **A taken id is not a taken key.** `payments.id` and `payments.idempotency_key`
+  are both `UNIQUE`, and `DuplicatePaymentIdError` is a separate error from
+  `DuplicateIdempotencyKeyError` because a caller retries on one and not on the
+  other. Reporting a taken id as a replayed key is a retry loop with no exit.
+- **A refund cannot exceed its charge.** The service already refuses an
+  over-refund before it reaches a store; the store refuses it because the service
+  is not the only writer, and `RefundExceedsAmountError` is what both of them
+  throw.
+- **The ledger is append-only at the database.** `D1_DDL` in
+  `@creadev.org/payments/store-d1` carries `BEFORE UPDATE` and `BEFORE DELETE`
+  triggers that `RAISE(ABORT)`, because SQLite has no `REVOKE` to mirror the
+  `revoke update, delete` in `schema.sql`. A ledger you can rewrite is a ledger
+  that cannot prove anything.
 
 ## A hosted checkout is a second door, not a second model
 
