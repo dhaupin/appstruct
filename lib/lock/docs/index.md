@@ -43,14 +43,39 @@ regardless of token, which is an operator tool and not a request path.
 
 ## `acquireFileLock`
 
-The file proves exactly one thing: that creation was atomic, because
-`open(path, 'wx')` is one syscall and two writers cannot both succeed.
+The file proves exactly one thing: that creation was atomic. The record is
+written to a temp file, fsynced, closed and hard-linked into place, so a contender
+sees either no file or a complete one. `link` arbitrates like `open(path, 'wx')`:
+one caller wins, everyone else gets `EEXIST`.
 
-It does **not** prove the holder is alive. A record older than `staleMs`, or one
-naming a dead pid **on this host**, is treated as abandoned and broken. A pid from
-another host proves nothing - process tables are not shared - so a cross-host lock
-breaks on age only, never on liveness. Set `staleMs` from how long a run can
-legitimately take, not from how long you are willing to wait.
+It does **not** prove the holder is alive. A record older than `staleMs + graceMs`,
+or one naming a dead pid **on this host**, is treated as abandoned and broken. A
+pid from another host proves nothing - process tables are not shared - so a
+cross-host lock breaks on age only, never on liveness.
+
+### Stale is not dead
+
+Takeover used to fire the moment a lock passed `staleMs`. A holder whose body
+outlived that window was then entered alongside: measured at `staleMs: 300` with a
+1200 ms body, the contender took the lock at ~614 ms and wrote. No crash, no
+error, a silent lost update, and both writers believed they held it.
+
+Takeover now waits `staleMs + graceMs`, with `graceMs` defaulting to 2000 ms.
+`graceMs: 0` restores the instant takeover for a caller that would rather have two
+writers than a two-second wait. The trade is explicit: a longer grace means a
+longer wait after a `SIGKILL`, a shorter one means a slow body can be entered.
+
+Set `staleMs` from how long a run can legitimately take, not from how long you are
+willing to wait, and set `graceMs` from how long a write can overrun its own
+`staleMs`.
+
+### An empty lock file
+
+A zero-byte lock carries no owner, and this module cannot produce one, because
+creation is atomic with its content. So an empty file is a torn leftover, and it is
+recovered after one second rather than the full window: blocking every peer for
+`staleMs + graceMs` over a bodyless file is pure outage. An empty file written a
+moment ago is still treated as live, because another tool may be mid-write.
 
 `release()` removes the file only if it still holds this handle's nonce. After a
 stale break the file belongs to whoever took it next, and a late `release()` from

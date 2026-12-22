@@ -69,18 +69,26 @@ try {
 
 | Member | Description |
 |---|---|
-| `acquireFileLock({ path, staleMs?, timeoutMs?, retryMs? })` | Take the lock, wait, or throw `LockBusyError` |
+| `acquireFileLock({ path, staleMs?, graceMs?, timeoutMs?, retryMs? })` | Take the lock, wait, or throw `LockBusyError` |
 | `handle.release()` | Remove it if this handle still owns it; `false` otherwise |
 | `handle.owner` | `{ pid, host, created, nonce }` as written to the file |
 | `LockBusyError` | `code: 'LOCK_BUSY'`, `owner` is the record the file held |
 
-**What the file proves.** That the creation was atomic: `open(path, 'wx')` is one
-syscall, so two writers cannot both succeed. That is the whole lock.
+**What the file proves.** That the creation was atomic: the record is written to a
+temp file, fsynced and hard-linked into place, so a contender sees either no file
+or a complete one. That is the whole lock.
 
 **What it does not prove.** That the holder is alive. A record older than
-`staleMs`, or naming a dead pid **on this host**, is treated as abandoned and
-broken. A pid from another host proves nothing — process tables are not shared —
-so a cross-host lock never breaks on liveness, only on age.
+`staleMs + graceMs`, or naming a dead pid **on this host**, is treated as abandoned
+and broken. A pid from another host proves nothing — process tables are not shared
+— so a cross-host lock never breaks on liveness, only on age.
+
+**Stale is not dead.** Takeover waits `staleMs + graceMs` (`graceMs` defaults to
+2000 ms; `0` restores the old instant takeover). Without the grace, a body that
+outlived `staleMs` was entered alongside — measured at 1200 ms of work against a
+300 ms stale window, the contender wrote at ~614 ms and both writers believed they
+held the lock. An empty lock file, which this module cannot produce, is recovered
+after one second instead of the full window.
 
 **Nonce-checked release.** `release()` removes the file only if it still holds
 this handle's nonce. After a stale break, the file belongs to whoever took it

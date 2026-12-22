@@ -2,6 +2,32 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+Stale is not dead. The takeover rule took a lock from a holder that was slow
+rather than gone, and the fix is vant's, ported with its measurements.
+
+- `graceMs` (default 2000) is added: takeover waits `staleMs + graceMs`, so a body
+  that outlives `staleMs` keeps its lock. `graceMs: 0` restores the old instant
+  takeover. The trade is documented: a longer grace is a longer wait after a
+  `SIGKILL`, a shorter one is two writers.
+- Creation is atomic with its content. The record goes to a temp file, is fsynced,
+  closed in a `finally`, and hard-linked into place, so a crash between create and
+  write can no longer leave an empty lock file, and a failed write no longer leaks
+  the descriptor. Filesystems that refuse hard links fall back to the exclusive
+  create.
+- A zero-byte lock file, which this module cannot produce, is now recovered after
+  one second rather than the full window. An empty file written a moment ago is
+  still treated as live, because another tool may be mid-write.
+- Takeover renames the file aside and proves it removed the file it judged, by
+  inode. Unlinking by path could remove a peer's lock that landed between the check
+  and the unlink.
+
+The pid probe stays, and the header says why: here it can only take a lock
+earlier, never refuse one, so vant's reason for removing it does not apply.
+
+Additive: `graceMs` is optional and the default only lengthens the takeover wait.
+
 ## [0.4.1] - 2026-12-21
 
 The package ships its own docs page, in the tarball and on the site.

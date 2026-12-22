@@ -58,7 +58,7 @@ npx appstruct list
 # lib/encrypt   0.4.2     @creadev.org/encrypt@0.4.2
 # lib/escrow    0.3.3     @creadev.org/escrow@0.3.3
 # lib/event     0.4.1     @creadev.org/event@0.4.1
-# lib/lock      0.4.1     @creadev.org/lock@0.4.1
+# lib/lock      0.5.0     @creadev.org/lock@0.5.0
 # lib/network   0.3.3     @creadev.org/network@0.3.3
 # lib/payments  0.3.0     @creadev.org/payments@0.3.0
 # lib/sandbox   0.3.3     @creadev.org/sandbox@0.3.3
