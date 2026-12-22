@@ -20,6 +20,7 @@ One post per release, named `announcing-vX.Y.Z.md`, living in `docs/discussions/
 
 Add a row here for each release post as it ships.
 
-| Version | Post |
-| --- | --- |
-| 0.1.0 | [Announcing appstruct v0.1.0](/appstruct/discussions/announcing-v0.1.0/) |
+| Post | Version | Live |
+| --- | --- | --- |
+| [Announcing appstruct v1.0.0](/appstruct/discussions/announcing-v1.0.0/) | 1.0.0 | 2026-12-22 on npm |
+| [Announcing appstruct v0.1.0](/appstruct/discussions/announcing-v0.1.0/) | 0.1.0 | staged - not on npm yet |
