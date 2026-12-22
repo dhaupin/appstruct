@@ -1,6 +1,6 @@
 # PRD — @creadev.org/sandbox
 
-Status: 0.3.1 · 2026-12-21 · lane `SANDBOX`
+Status: 0.3.3 · 2026-12-21 · lane `SANDBOX`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [SANDBOX.md](../../labs/tasks/SANDBOX.md)
 
 ## What it is for

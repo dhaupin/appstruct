@@ -1,6 +1,6 @@
 # PRD — @creadev.org/lock
 
-Status: 0.4.0 · 2026-12-21 · lane `LOCK`
+Status: 0.5.0 · 2026-12-21 · lane `LOCK`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [LOCK.md](../../labs/tasks/LOCK.md)
 
 ## What it is for
@@ -15,7 +15,7 @@ beyond what it declares.
 
 `AcquireResult`, `Lock`, `LockBusyError`, `LockOptions`, `LockToken`, `acquireFileLock`
 
-14 test(s).
+19 test(s).
 
 ## Depends on
 

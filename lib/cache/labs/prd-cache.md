@@ -1,6 +1,6 @@
 # PRD — @creadev.org/cache
 
-Status: 0.4.0 · 2026-12-21 · lane `CACHE`
+Status: 0.4.1 · 2026-12-21 · lane `CACHE`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [CACHE.md](../../labs/tasks/CACHE.md)
 
 ## What it is for

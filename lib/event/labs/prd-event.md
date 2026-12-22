@@ -1,6 +1,6 @@
 # PRD — @creadev.org/event
 
-Status: 0.4.0 · 2026-12-21 · lane `EVENT`
+Status: 0.4.1 · 2026-12-21 · lane `EVENT`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [EVENT.md](../../labs/tasks/EVENT.md)
 
 ## What it is for

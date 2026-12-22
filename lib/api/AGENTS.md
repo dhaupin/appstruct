@@ -11,8 +11,8 @@
    package in dependency order, `npx vitest run lib/api` runs this one.
 3. A sibling `@creadev.org/*` is imported through its published entry point,
    never through its `src/`. Sibling dependencies here: none.
-4. Public surface is `src/index.ts` only. Adding an export is additive; changing
-   a return type is a release note item.
+4. Public surface: `src/index.ts`.
+   Adding an export is additive; changing a return type is a release note item.
 5. Every new behaviour gets a test that can fail. `sandbox` shipped
    `expect(true).toBe(true)` for months and nobody noticed.
 
@@ -44,7 +44,7 @@ A hand-written row is how the `QOS` lane got two `T001`s. What shipped belongs i
 
 ## Conventions
 
-- 6 test(s) today. A thin suite is a known gap: add the row for it
+- 7 test(s) today. A thin suite is a known gap: add the row for it
   before working around it.
 - Errors are thrown, not returned, unless the surface already returns a result
   object. Do not mix the two in one function.

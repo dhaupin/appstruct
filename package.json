@@ -6,7 +6,7 @@
   "description": "The manager for the Creadev runtime components: schema resolver, CLI, pack format, server and sidecar. The components themselves are @creadev.org/* and ship on their own tags.",
   "scripts": {
     "test": "npm run check && npm run test:units",
-    "check": "coreforge check && node bin/appstruct.js check",
+    "check": "coreforge check && node bin/appstruct.js check && python3 scripts/gen_component_docs.py --check",
     "sync": "coreforge sync",
     "sync:check": "coreforge sync --check",
     "build": "coreforge build",
@@ -25,7 +25,8 @@
     "readme": "node bin/appstruct.js readme",
     "check:components": "node bin/appstruct.js check",
     "pretasks": "npm run build --workspace lib/tasks",
-    "tasks": "node lib/tasks/dist/cli.js"
+    "tasks": "node lib/tasks/dist/cli.js",
+    "docs:components": "python3 scripts/gen_component_docs.py"
   },
   "engines": {
     "node": ">=20.19"

@@ -1,6 +1,6 @@
 # PRD — @creadev.org/storage
 
-Status: 0.3.1 · 2026-12-21 · lane `STORAGE`
+Status: 0.3.3 · 2026-12-21 · lane `STORAGE`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [STORAGE.md](../../labs/tasks/STORAGE.md)
 
 ## What it is for
