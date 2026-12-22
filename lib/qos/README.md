@@ -197,6 +197,22 @@ Accepts `Headers` or a header record and reports whether the request arrived
 over HTTPS according to proxy headers. See the [http docs](./docs/http.md) for
 the trust boundary.
 
+## Clock guard
+
+`createClock()` keeps durations on a monotonic source. Freshness is a different
+question, and `createClockGuard()` is the half that refuses to answer it while the
+wall clock is untrusted:
+
+```typescript
+import { createClockGuard } from '@creadev.org/qos';
+
+const guard = createClockGuard();
+guard.withinWindow(seenAt, 60_000);   // throws ClockUntrustedError while untrusted
+guard.isBefore(holdExpiresAt);
+```
+
+Durations always answer; freshness refuses. [Full contract](./docs/clock.md).
+
 ## License
 
 MIT

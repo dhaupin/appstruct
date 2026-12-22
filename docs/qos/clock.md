@@ -2,7 +2,7 @@
 permalink: qos/clock/
 layout: default
 title: Clock
-description: A monotonic clock for the durations the breaker and the limiter measure, so a wall-clock step cannot stretch a timeout or a window.
+description: A monotonic clock for durations, and a guard that refuses a freshness answer while the wall clock is untrusted.
 section: qos
 nav_order: 8
 ---
@@ -41,6 +41,64 @@ throws.
 
 A forwards jump in a custom wall-clock source. Clamping can hold time still but
 cannot un-spend it. Use the default source.
+
+## `createClockGuard()`: freshness is a different question
+
+`createClock()` is right for durations and insufficient for freshness. A
+duration asks how long something took, and time standing still is a safe answer.
+Freshness asks whether a wall stamp is still inside its window, and a wall step
+does not make time pass - it makes the comparison wrong:
+
+- a backwards step re-admits a replay, because the window looks fresh again;
+- a forwards step voids a live hold or session at once.
+
+Neither answer is an error, which is what makes both worth refusing. So the
+guard samples the wall and monotonic clocks together and refuses while they
+disagree:
+
+```typescript
+import { createClockGuard, ClockUntrustedError } from '@creadev.org/qos';
+
+const guard = createClockGuard();          // budget 1000 ms, settle 60000 ms
+
+guard.trusted();                            // samples first, then answers
+guard.withinWindow(seenAt, 60_000);         // "is this nonce still inside its TTL"
+guard.isBefore(holdExpiresAt);              // "is this hold still live"
+```
+
+Ordinary time passing moves both clocks by the same amount, so
+`wallDelta - monoDelta` is zero. A step leaves the difference behind, and a
+difference beyond `budgetMs` marks the clock untrusted. Trust returns after
+`settleMs` of monotonic calm, measured on the monotonic clock so the wait cannot
+itself be shortened by the clock being wrong.
+
+Every decision samples, so a caller that never ran a timer cannot read a
+freshness answer through a step it did not notice. While untrusted, the helpers
+throw `ClockUntrustedError` (`code: 'CLOCK_UNTRUSTED'`) rather than answering.
+
+A stamp from the future refuses too: `now - at` is negative, and a naive age
+check calls that fresh, which is exactly how a backwards step admits a replay.
+
+### The policy split
+
+| Question | Clock | While the clock is untrusted |
+| --- | --- | --- |
+| a duration: breaker window, rate limit, retry delay, throttle | monotonic | answer, never refuse |
+| freshness: nonce TTL, hold liveness, session age | wall, sampled against monotonic | refuse |
+
+### Where this repository answers freshness
+
+| Call site | Kind | Decision |
+| --- | --- | --- |
+| `auth` `validateSession` (`Date.now() > expiresAt`) | freshness | should refuse: a backwards step extends a session past its TTL. Not wired yet - `auth` has no dependency on `qos`, and adding that edge is a layer decision, not a bug fix |
+| `auth` `isLockedOut` | freshness, in the admitting direction | should refuse: a forwards step releases a lockout early. Same follow-up |
+| `escrow` `canUseQuota` window | duration | answers on `Date.now()` today; moving it to the monotonic clock is a duration fix, not a refusal |
+| `escrow` approval `timestamp` | recorded, never compared | nothing to decide |
+| `security` rate-limit windows, firewall timing | duration | as `escrow` |
+| `security` nonces and replay | none exists | this package has no replay store; a consumer that adds one owns the freshness decision |
+
+The audit is the point of the table: a freshness answer that is not listed here
+is one nobody decided.
 
 ## Injecting time
 
