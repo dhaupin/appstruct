@@ -104,11 +104,45 @@ pretends to have one would be lying about the drivers it accepts. Each migration
 runs, then its ledger row is written; a failure in between leaves the database at
 the last good step, and the ledger says which step that was.
 
-No schema comparison. Building a fresh database and diffing it against a
-`schema.sql` needs a database factory, which is the host's, not the package's.
-Run `migrate` against a throwaway database in `apply` mode and compare the shape
-yourself, which is what the test for this package does.
+No schema comparison in the core. Diffing a fresh install against a migrated one
+is SQLite-specific and lives in [schema parity](#schema-parity-sqlite), because
+the runner has to stay driver-agnostic.
 
 No down migrations. A migration that can be reversed is a migration whose
 reversal nobody tested; write a forward one.
+
+## Schema parity (SQLite)
+
+`migrate({ mode: 'check' })` reports pending *files*. It cannot see the other
+drift: a migration adds a table, `schema.sql` never learns about it, and every
+existing database is fine while every fresh install is broken. That stays hidden
+until the first new deploy.
+
+`@creadev.org/db/migrate/sqlite` compares the two shapes:
+
+```ts
+import { assertSchemaMatches, schemaShape } from '@creadev.org/db/migrate/sqlite';
+
+const fresh = await schemaShape(dbFromSchemaSql);
+const built = await schemaShape(dbWithEveryMigrationApplied);
+
+assertSchemaMatches(fresh, built); // throws SchemaDriftError, naming each row
+```
+
+It reads `sqlite_master` for tables and indexes, skips `sqlite_%` and the
+migration ledger, and compares by `(type, name)`. Case, quoting, whitespace and
+`IF NOT EXISTS` are cosmetic in SQLite and normalised away; anything else is a
+difference. Three kinds are reported, by name and with both DDL strings:
+
+- `missing from schema` - the migrations build it and `schema.sql` does not. This
+  is the one that breaks a fresh install.
+- `only in schema` - `schema.sql` has something no migration builds.
+- `different DDL` - both have it, in a different shape.
+
+`diffSchema(fresh, built)` returns the rows when you want to print them instead
+of throw. It reports every difference, not the first, so one run shows the whole
+gap.
+
+This compares shapes; it does not own them. No DDL is generated, no table is
+created, and nothing here decides what the schema should be.
 

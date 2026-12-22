@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
+`@creadev.org/db/migrate/sqlite`: the fresh-install gate that `mode: 'check'`
+cannot be. `check` reports pending files, so a fully migrated tree can still
+have a `schema.sql` that builds a different database.
+
+- `schemaShape(db)` reads `sqlite_master` for tables and indexes, skips
+  `sqlite_%` and the ledger, and normalises case, quoting, whitespace and
+  `IF NOT EXISTS` so two spellings of one shape match.
+- `diffSchema(fresh, built)` reports every row: `missing from schema` (the
+  migrations build it, `schema.sql` does not - the fresh-install bug), `only in
+  schema`, and `different DDL`, each with both DDL strings.
+- `assertSchemaMatches(fresh, built)` throws `SchemaDriftError` naming each row.
+- The runner is unchanged and still imports no driver: this is a separate entry
+  point because `sqlite_master` is SQLite's.
+- Tests run on real SQLite: a migration that adds a table without `schema.sql`
+  fails with the table named, a changed column or index fails with the object
+  named, and a matching pair passes.
+
 ## [0.2.0] - 2026-12-22
 
 Migrations ship as an entry point, because applying an app-owned set of SQL files

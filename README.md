@@ -54,7 +54,7 @@ npx appstruct list
 # lib/auth      0.3.3     @creadev.org/auth@0.3.3
 # lib/cache     0.4.1     @creadev.org/cache@0.4.1
 # lib/config    0.3.3     @creadev.org/config@0.3.3
-# lib/db        0.2.0     @creadev.org/db@0.2.0
+# lib/db        0.3.0     @creadev.org/db@0.3.0
 # lib/encrypt   0.4.2     @creadev.org/encrypt@0.4.2
 # lib/escrow    0.3.3     @creadev.org/escrow@0.3.3
 # lib/event     0.4.1     @creadev.org/event@0.4.1

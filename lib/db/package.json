@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/db",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Db - connections, pooling, transactions",
   "keywords": [
@@ -50,6 +50,16 @@
       "require": {
         "types": "./dist/cjs/migrate-node.d.ts",
         "default": "./dist/cjs/migrate-node.js"
+      }
+    },
+    "./migrate/sqlite": {
+      "import": {
+        "types": "./dist/migrate-sqlite.d.ts",
+        "default": "./dist/migrate-sqlite.js"
+      },
+      "require": {
+        "types": "./dist/cjs/migrate-sqlite.d.ts",
+        "default": "./dist/cjs/migrate-sqlite.js"
       }
     }
   },
