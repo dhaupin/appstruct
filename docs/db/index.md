@@ -57,6 +57,29 @@ pool at all, so each of these is a decision, not a fallback:
 | No connection within `acquireTimeoutMs` | `PoolTimeoutError`, `code: 'POOL_TIMEOUT'` | the caller is freed, the server is not - there is no cancellation protocol underneath, so the query may still be running |
 | `pool.transaction` nested inside a transaction | borrows a second connection | at `max: 1` it deadlocks the pool; nesting needs savepoints, and there are none |
 
+## D1 is out of scope, and that is a decision
+
+Cloudflare D1 is not a pooled SQL server. There is no interactive
+`BEGIN`/`COMMIT`, no socket to hold, and no long-lived connection for `max`,
+`idleTimeoutMs` or `PoolTimeoutError` to describe. A `Driver` for it would be a
+pool that pools nothing, and an interface that lies about the thing behind it is
+worse than an absent one.
+
+So this package is for pooled SQL servers, and an edge database is a different
+shape of problem with a different answer:
+
+- **Read and write the binding directly** when the query is the point.
+- **Use a port with a conformance suite** when the invariants are the point.
+  [`@creadev.org/payments/store-d1`]({{ '/payments/' | relative_url }}) does exactly that: it types the
+  binding structurally, so it compiles without Workers types, and it loses the
+  uniqueness and version races in SQLite rather than in a read-then-write between
+  isolates.
+
+The line is the transaction. If you need `BEGIN` and a rollback that covers two
+statements, you are on a pooled server and this package is yours. If you need a
+single statement to be atomic, which is what D1 gives you, then a port over the
+binding is the honest shape, and adding `db` in between only adds a lie.
+
 ## What it is not
 
 No query builder, no migrations, no schema, no retry. Those are decisions about a

@@ -13,6 +13,10 @@
    injected. If this package ever imports `pg`, the design has failed.
 4. Public surface is `src/index.ts` only.
 5. Every new behaviour gets a test that can fail.
+6. D1 is out of scope on purpose. No edge driver, no fake pool: an edge database
+   has no interactive transaction and no connection to hold, so the port here
+   would describe nothing. D1 consumers use the binding directly or a port with a
+   conformance suite (`@creadev.org/payments/store-d1` is the reference).
 
 ## Layout
 

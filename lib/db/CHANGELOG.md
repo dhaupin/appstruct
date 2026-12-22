@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-22
+
+Documentation only: the D1 question is answered rather than left implied.
+
+- D1 is out of scope, and the reason is the transaction: no interactive
+  `BEGIN`/`COMMIT`, no socket to pool, so a `Driver` for it would be a pool that
+  pools nothing. An edge consumer writes the binding directly, or puts a port
+  with a conformance suite in front of it.
+- `@creadev.org/payments/store-d1` is the worked example: it types the binding
+  structurally and loses the uniqueness and version races in SQLite rather than
+  in a read-then-write between isolates.
+
 ## [0.1.2] - 2026-12-21
 
 The package ships its own docs page, in the tarball and on the site.
