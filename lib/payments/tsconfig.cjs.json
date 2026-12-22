@@ -12,7 +12,11 @@
     "skipLibCheck": true,
     "declaration": true,
     "outDir": "./dist/cjs",
-    "rootDir": "./src"
+    "rootDir": "./src",
+    // node10 resolution (the only one `module: CommonJS` allows) does not read
+    // a sibling's `exports` map, so a subpath import needs the type file named.
+    "baseUrl": ".",
+    "paths": { "@creadev.org/db/*": ["../db/dist/*"] }
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.spec.ts"]

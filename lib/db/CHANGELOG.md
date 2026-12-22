@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+New entry point `@creadev.org/db/d1`: the structural shape of a Cloudflare D1
+binding, and nothing else.
+
+- `D1Database`, `D1PreparedStatement` and `D1Result`, types only. No driver, no
+  pool: the pool still refuses D1, because a `Driver` over something with no
+  connection to hold is a pool that pools nothing. A type is not a pool.
+- It exists because two packages had each declared this shape -
+  `payments/store-d1` and `security/rate-limit-d1` - and they had drifted:
+  `success` was optional in one and required in the other, `run()` was generic in
+  one only. Both now import it and re-export it, so their own subpaths keep their
+  surface.
+- The port asks for `prepare()` only. A real binding has `batch`, `exec`, `dump`
+  and `withSession` and still satisfies it; a test double needs one method.
+
+Tests: 4 type-level assertions in `d1.test.ts` - a narrow double and a full
+binding both satisfy the port, the result reads either way, and a binding without
+`prepare()` is refused at compile time.
+
+
 ## [0.3.0] - 2026-12-22
 
 `@creadev.org/db/migrate/sqlite`: the fresh-install gate that `mode: 'check'`

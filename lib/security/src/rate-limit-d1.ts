@@ -41,25 +41,13 @@
  * ============================================================================
  */
 
+import type { D1Database } from '@creadev.org/db/d1';
 import type { RateLimitStore } from './rate-limit.js';
 
-/** The subset of the D1 API this store uses. Structural, so no workers-types. */
-export interface D1Result<T = unknown> {
-  results?: T[];
-  success: boolean;
-  meta?: { changes?: number; last_row_id?: number };
-}
-
-export interface D1PreparedStatement {
-  bind(...values: unknown[]): D1PreparedStatement;
-  first<T = Record<string, unknown>>(column?: string): Promise<T | null>;
-  all<T = Record<string, unknown>>(): Promise<D1Result<T>>;
-  run<T = unknown>(): Promise<D1Result<T>>;
-}
-
-export interface D1Database {
-  prepare(sql: string): D1PreparedStatement;
-}
+// The subset of the D1 API this store uses, from its one definition in
+// `@creadev.org/db/d1`: this package and `payments`' D1 store each declared it,
+// and the copies had drifted. Re-exported so `./rate-limit-d1` keeps its surface.
+export type { D1Database, D1PreparedStatement, D1Result } from '@creadev.org/db/d1';
 
 /**
  * The schema, as data. Exported rather than applied: a store that migrates on

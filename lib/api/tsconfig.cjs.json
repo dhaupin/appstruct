@@ -15,7 +15,8 @@
     "rootDir": "./src",
     // node10 resolution (the only one `module: CommonJS` allows) does not read
     // a sibling's `exports` map, so a subpath import needs the type file named.
-    "baseUrl": ".",
+    // No `baseUrl`: TypeScript 7 removed it, and since 4.1 `paths` resolve
+    // against this file's directory without one.
     "paths": { "@creadev.org/qos/*": ["../qos/dist/*"] }
   },
   "include": ["src/**/*"],

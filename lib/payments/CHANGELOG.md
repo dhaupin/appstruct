@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-22
+
+The D1 binding types come from `@creadev.org/db/d1` instead of being declared
+here. `store-d1` and `security`'s D1 rate-limit store had two copies of the same
+shape and they had drifted: `success` was optional here and required there,
+`run()` was generic there and not here.
+
+- `D1Database`, `D1PreparedStatement` and `D1Result` are re-exported, so an
+  import of `store-d1` is unchanged.
+- New dependency on `@creadev.org/db` (types only at this call site; the package
+  is on the dependency list because a consumer needs it resolved either way).
+
+
 ## [0.5.0] - 2026-12-22
 
 The grant port, decided in #76 and implemented here: entitlement is a different

@@ -39,23 +39,13 @@ import {
   VersionConflictError,
 } from '../store.js';
 import type { PaymentStatus } from '../state.js';
+import type { D1Database } from '@creadev.org/db/d1';
 
-export interface D1Result<T = unknown> {
-  results?: T[];
-  success?: boolean;
-  meta?: { changes?: number; last_row_id?: number };
-}
-
-export interface D1PreparedStatement {
-  bind(...values: unknown[]): D1PreparedStatement;
-  first<T = Record<string, unknown>>(column?: string): Promise<T | null>;
-  all<T = Record<string, unknown>>(): Promise<D1Result<T>>;
-  run(): Promise<D1Result<unknown>>;
-}
-
-export interface D1Database {
-  prepare(sql: string): D1PreparedStatement;
-}
+// The binding's shape is one definition, in `@creadev.org/db/d1`. This package
+// and `security`'s D1 rate-limit store each declared it, and the copies had
+// drifted - `success` optional here and required there, `run()` generic there and
+// not here. Re-exported so an import of `./store-d1` keeps working.
+export type { D1Database, D1PreparedStatement, D1Result } from '@creadev.org/db/d1';
 
 export const D1_DDL = `
 CREATE TABLE IF NOT EXISTS payments (

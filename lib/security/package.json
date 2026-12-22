@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/security",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "type": "module",
   "description": "Shared security utilities - rate limiting, input sanitization, WAF, validation",
   "keywords": [
@@ -126,5 +126,8 @@
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
-  "homepage": "https://docs.creadev.org/appstruct/security/"
+  "homepage": "https://docs.creadev.org/appstruct/security/",
+  "dependencies": {
+    "@creadev.org/db": "^0.4.0"
+  }
 }

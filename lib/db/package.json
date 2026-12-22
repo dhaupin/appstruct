@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/db",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "Db - connections, pooling, transactions",
   "keywords": [
@@ -30,6 +30,16 @@
       "require": {
         "types": "./dist/cjs/index.d.ts",
         "default": "./dist/cjs/index.js"
+      }
+    },
+    "./d1": {
+      "import": {
+        "types": "./dist/d1.d.ts",
+        "default": "./dist/d1.js"
+      },
+      "require": {
+        "types": "./dist/cjs/d1.d.ts",
+        "default": "./dist/cjs/d1.js"
       }
     },
     "./migrate": {

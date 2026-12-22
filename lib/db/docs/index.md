@@ -76,6 +76,24 @@ statements, you are on a pooled server and this package is yours. If you need a
 single statement to be atomic, which is what D1 gives you, then a port over the
 binding is the honest shape, and adding `db` in between only adds a lie.
 
+### The shape is shared, though
+
+`@creadev.org/db/d1` exports `D1Database`, `D1PreparedStatement` and `D1Result`,
+and it exports nothing else - no driver, no pool, no `BEGIN`. It is the binding's
+*type*, in one place, because two ports had already declared it themselves:
+
+- `@creadev.org/payments/store-d1` had `success?: boolean` and a non-generic
+  `run()`;
+- `@creadev.org/security/rate-limit-d1` had `success: boolean` and `run<T>()`.
+
+Same binding, two answers, and the copies were drifting. The pool still refuses
+D1 - that decision has not moved - but a type is not a pool, and a second copy of
+a type is a second answer to a question that has one.
+
+The port is narrow on purpose: only `prepare()` is required, because that is all
+the two stores call. A real binding has `batch`, `exec`, `dump` and `withSession`
+as well and satisfies it; a test double needs one method.
+
 ## What it is not
 
 No query builder, no schema, no retry. Those are decisions about a database, and

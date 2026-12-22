@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/payments",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "type": "module",
   "description": "Payments - money, state machine, store port",
   "keywords": [
@@ -104,5 +104,8 @@
     "README.md",
     "CHANGELOG.md"
   ],
-  "homepage": "https://docs.creadev.org/appstruct/payments/"
+  "homepage": "https://docs.creadev.org/appstruct/payments/",
+  "dependencies": {
+    "@creadev.org/db": "^0.4.0"
+  }
 }

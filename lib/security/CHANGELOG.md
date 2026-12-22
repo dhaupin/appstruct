@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-22
+
+The D1 binding types come from `@creadev.org/db/d1` instead of being declared
+here. This package and `payments/store-d1` had two copies of the same shape, and
+they had drifted: `success` was required here and optional there, `run()` was
+generic here and not there.
+
+- `D1Database`, `D1PreparedStatement` and `D1Result` are re-exported, so an
+  import of `rate-limit-d1` is unchanged.
+- New dependency on `@creadev.org/db` (types only at this call site).
+- `tsconfig.cjs.json` no longer sets `baseUrl`: TypeScript 7 removed it, and
+  `paths` resolve against the config's directory without one since 4.1. This
+  package pins TypeScript 7, so the old form was a build failure waiting for the
+  next `npm run build`.
+
+
 ## [0.5.0] - 2026-12-22
 
 `@creadev.org/security/rate-limit-d1`: the D1 `RateLimitStore` that every edge
