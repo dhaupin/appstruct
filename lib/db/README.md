@@ -79,6 +79,15 @@ These are the whole point of the package, so they are stated rather than implied
   connection and can deadlock the pool at `max: 1`. Nesting needs savepoints,
   which are not implemented.
 
+## D1 and other edge databases
+
+Not supported, deliberately. D1 has no interactive transactions and no
+connection to pool, so a `Driver` for it would be a pool that pools nothing.
+Edge SQL belongs on the binding itself, or behind a port with its own conformance
+suite; see `@creadev.org/payments/store-d1`. The line is the transaction: two
+statements that must roll back together means a pooled server, which is this
+package's job.
+
 ## License
 
 MIT
