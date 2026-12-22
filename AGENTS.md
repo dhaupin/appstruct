@@ -87,9 +87,15 @@ state every released tree is in. CI runs it with `--published-ok` (reported, not
 refused); a pre-cut run without the flag still refuses, and drift behind the
 registry is refused either way.
 
-**`appstruct` itself has no trusted publisher yet**, so `v1.0.0` reds with
-`ENEEDAUTH` while every `@creadev.org/*` package cuts clean. Register the repo
-and `publish.yml` against the package on npmjs.com before tagging the root.
+**Every package, the root included, cuts over OIDC.** `v1.0.0` reded with
+`ENEEDAUTH` until the root's trusted publisher was registered against this repo;
+nothing in the tree needed to change, only the tag had to be re-pushed.
+
+**A release title reads " 1.0.0", not "appstruct 1.0.0".** coreforge 1.10.3
+renders `--title "${{ needs.publish.outputs.name }} $VERSION"`, but
+`{{resolve_outputs}}` exports only `dir` and `docker`, so the name is always
+empty. The fix is one line in coreforge's `render.cjs`, not here - a hand edit
+to `publish.yml` is lost on the next `publish declare`.
 
 ## Tasks
 Work is tracked in `labs/tasks/`, one file per lane: `CORE.md`, `PAY.md`,
