@@ -10,6 +10,7 @@
     "escrow": "ESCROW",
     "event": "EVENT",
     "lock": "LOCK",
+    "log": "LOG",
     "network": "NETWORK",
     "payments": "PAY",
     "qos": "QOS",

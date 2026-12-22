@@ -1,0 +1,55 @@
+{
+  "name": "@creadev.org/log",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Structured logging with redaction: secrets, tokens and credentials are removed before a line leaves the process",
+  "keywords": [
+    "log",
+    "logger",
+    "redact",
+    "secrets",
+    "structured"
+  ],
+  "author": "dhaupin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dhaupin/appstruct.git",
+    "directory": "lib/log"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/cjs/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "npm run build:esm && npm run build:cjs",
+    "build:esm": "tsc",
+    "build:cjs": "tsc -p tsconfig.cjs.json && node scripts/write-cjs-package.mjs",
+    "prepublishOnly": "npm --prefix ../.. run build:lib && npx vitest run",
+    "test": "vitest --run"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "vitest": "^1.6.1"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "homepage": "https://docs.creadev.org/appstruct/log/"
+}

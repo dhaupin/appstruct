@@ -40,6 +40,10 @@
       "as": "lock"
     },
     {
+      "use": "@creadev.org/log",
+      "as": "log"
+    },
+    {
       "use": "@creadev.org/network",
       "as": "network"
     },

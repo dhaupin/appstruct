@@ -23,6 +23,7 @@ Each lane is a file with its own table and its own diff. Session notes go in
 | JOBS | 1 | 0 | 0 | 0 | 1 |
 | LIB | 0 | 0 | 0 | 4 | 0 |
 | LOCK | 2 | 0 | 0 | 0 | 2 |
+| LOG | 3 | 0 | 0 | 0 | 3 |
 | MAIL | 1 | 0 | 0 | 0 | 1 |
 | NETWORK | 2 | 0 | 0 | 0 | 2 |
 | PAY | 0 | 1 | 0 | 0 | 1 |
