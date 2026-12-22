@@ -33,6 +33,29 @@ export {
 export type { LedgerEntry, Payment, PaymentStore } from './store.js';
 
 export { memoryStore } from './memory-store.js';
+export {
+  GRANT_PORT_VERSION,
+  DuplicateGrantIdError,
+  GrantError,
+  GrantNotFoundError,
+  GrantVersionConflictError,
+  InvalidGrantTransitionError,
+  createGrants,
+  effectiveStatus,
+  isEntitled,
+} from './grant.js';
+export type {
+  Grant,
+  GrantEvent,
+  GrantInput,
+  GrantKind,
+  GrantStatus,
+  GrantStore,
+  Grants,
+  GrantsOptions,
+} from './grant.js';
+export { memoryGrantStore } from './grant-memory.js';
+export { grantConformance } from './grant-conformance.js';
 export { storeConformance } from './conformance.js';
 export type { ConformanceCase } from './conformance.js';
 

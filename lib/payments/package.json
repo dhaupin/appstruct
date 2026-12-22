@@ -1,13 +1,16 @@
 {
   "name": "@creadev.org/payments",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "Payments - money, state machine, store port",
   "keywords": [
-    "payments",
-    "money",
+    "grant",
+    "idempotency",
     "ledger",
-    "idempotency"
+    "license",
+    "money",
+    "payments",
+    "subscription"
   ],
   "author": "dhaupin",
   "repository": {
@@ -60,6 +63,26 @@
       "require": {
         "types": "./dist/cjs/store-d1/index.d.ts",
         "default": "./dist/cjs/store-d1/index.js"
+      }
+    },
+    "./grant": {
+      "import": {
+        "types": "./dist/grant.d.ts",
+        "default": "./dist/grant.js"
+      },
+      "require": {
+        "types": "./dist/cjs/grant.d.ts",
+        "default": "./dist/cjs/grant.js"
+      }
+    },
+    "./grant-d1": {
+      "import": {
+        "types": "./dist/grant-d1/index.d.ts",
+        "default": "./dist/grant-d1/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/grant-d1/index.d.ts",
+        "default": "./dist/cjs/grant-d1/index.js"
       }
     }
   },
