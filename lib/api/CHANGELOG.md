@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+The retry loop was a second, worse copy of `qos`'s, and it had a bug worth naming:
+`fetch` does not throw on a 503, so the loop returned a server error to the caller
+on the first attempt. The client had `retries: 3` and never used them for the case
+that matters.
+
+- `withRetry` from `@creadev.org/qos/retry` replaces the loop, and
+  `fetchWithTimeout` from `@creadev.org/qos/timeout` replaces the hand-rolled
+  abort, so the timer cleanup is one implementation rather than two.
+- A 5xx or a 429 is retried; any other 4xx is returned immediately. A 404 does not
+  become a 200, and three attempts on a rejected write cost three writes.
+- `Retry-After` replaces the backoff for that attempt. New export
+  `parseRetryAfter(value, now?)` reads delay-seconds or an HTTP date and returns
+  milliseconds, or `null` when the header is unusable.
+- When the retries run out on a 5xx, the response is reported with its status and
+  body instead of `status: 0`: a 503 that ran out of attempts is still a 503.
+- Backoff now carries `qos`'s jitter (up to 25%), which the old fixed
+  `retryDelay * 2^attempt` did not, so a fleet recovering from one outage stops
+  retrying in lockstep.
+
+Additive: `parseRetryAfter` is new, and `ApiResponse` keeps its shape.
+
+Tests: 12 in this package, up from 7. The new ones cover a retried 503, a retried
+429, a 404 that is not retried, the last status after exhaustion, `Retry-After`
+winning over a 30 s backoff, and the parser's two forms.
+
+
 ## [0.3.6] - 2026-12-21
 
 ### Fixed

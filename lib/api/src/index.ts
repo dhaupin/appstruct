@@ -1,8 +1,26 @@
 /**
  * @creadev.org/api
  *
- * API client - fetch wrapper with retry, error handling.
+ * An HTTP client with retries, on `qos`'s retry and timeout rather than a second
+ * copy of them.
+ *
+ * What a retry policy has to get right, and this one did not:
+ *
+ * - **Retry what is worth retrying.** The old loop retried only on a thrown
+ *   error, and `fetch` does not throw on a 503. A server error was returned to
+ *   the caller on the first attempt, so the client had retries and never used
+ *   them for the case that matters.
+ * - **Do not retry an answer.** A 404 or a 422 will not become a 200, and
+ *   retrying it costs the caller three round trips and the server three writes.
+ * - **Wait as long as the server asked.** `Retry-After` is the server telling
+ *   you when it will be ready; exponential backoff is a guess. `qos`'s
+ *   `delayFor` hook carries the answer through.
+ * - **Leave no timer armed.** `qos`'s `fetchWithTimeout` owns the abort and its
+ *   cleanup.
  */
+
+import { withRetry } from '@creadev.org/qos/retry';
+import { fetchWithTimeout } from '@creadev.org/qos/timeout';
 
 // ============================================================================
 // TYPES
@@ -39,6 +57,44 @@ export interface ApiResponse<T = unknown> {
 // API CLIENT
 // ============================================================================
 
+/** A status worth another attempt: the server is busy or broken, not wrong about us. */
+const isRetryableStatus = (status: number): boolean => status === 429 || status >= 500;
+
+/**
+ * Parse a `Retry-After` header, in either form the spec allows.
+ *
+ * @returns milliseconds to wait, or `null` when the header is absent or unusable.
+ */
+export function parseRetryAfter(value: string | null, now: number = Date.now()): number | null {
+  if (!value) return null;
+
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed) * 1000;
+
+  const at = Date.parse(trimmed);
+  if (Number.isNaN(at)) return null;
+  return Math.max(0, at - now);
+}
+
+/** A transport failure: no answer at all, which is always worth another attempt. */
+const isNetworkError = (error: unknown): boolean => {
+  if (!(error instanceof Error)) return false;
+  const name = error.name;
+  return name === 'TypeError' || name === 'AbortError' || name === 'TimeoutError';
+};
+
+/** A response that is worth retrying, carrying what the caller would have seen. */
+class RetryableStatusError extends Error {
+  constructor(
+    readonly status: number,
+    readonly data: unknown,
+    readonly retryAfterMs: number | null,
+  ) {
+    super(`HTTP ${status}`);
+    this.name = 'RetryableStatusError';
+  }
+}
+
 export class ApiClient {
   private baseUrl: string;
   private defaultHeaders: Record<string, string>;
@@ -59,50 +115,50 @@ export class ApiClient {
     const url = req.path.startsWith('http') ? req.path : `${this.baseUrl}${req.path}`;
     const headers = { ...this.defaultHeaders, ...req.headers };
 
-    // Add JSON body
     if (req.body && !headers['Content-Type']) {
       headers['Content-Type'] = 'application/json';
     }
 
-    let lastError: Error | undefined;
+    const attempt = async (): Promise<ApiResponse<T>> => {
+      const response = await fetchWithTimeout(url, {
+        method: req.method ?? 'GET',
+        headers,
+        body: req.body ? JSON.stringify(req.body) : undefined,
+        timeoutMs: this.timeout,
+      });
 
-    for (let attempt = 0; attempt <= this.retries; attempt++) {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), this.timeout);
-      try {
-        const response = await fetch(url, {
-          method: req.method ?? 'GET',
-          headers,
-          body: req.body ? JSON.stringify(req.body) : undefined,
-          signal: controller.signal,
-        });
+      const data = await response.json().catch(() => undefined);
 
-        const data = await response.json().catch(() => undefined);
-
-        return {
-          ok: response.ok,
-          status: response.status,
-          data: data as T,
-        };
-      } catch (err) {
-        lastError = err as Error;
-
-        if (attempt < this.retries) {
-          await this.sleep(this.retryDelay * Math.pow(2, attempt));
-        }
-      } finally {
-        // A failed attempt leaves the abort timer armed for the rest of the
-        // timeout, which keeps the process alive and accumulates one timer per
-        // retry in a long-lived client.
-        clearTimeout(timeoutId);
+      if (isRetryableStatus(response.status)) {
+        throw new RetryableStatusError(
+          response.status,
+          data,
+          parseRetryAfter(response.headers.get('retry-after')),
+        );
       }
-    }
 
-    return {
-      ok: false,
-      status: 0,
-      error: lastError?.message,
+      return { ok: response.ok, status: response.status, data: data as T };
     };
+
+    try {
+      return await withRetry(attempt, {
+        retries: this.retries,
+        baseDelayMs: this.retryDelay,
+        retryableErrors: (error) =>
+          error instanceof RetryableStatusError || isNetworkError(error),
+        delayFor: (error, _attempt, computed) =>
+          error instanceof RetryableStatusError && error.retryAfterMs !== null
+            ? error.retryAfterMs
+            : computed,
+      });
+    } catch (err) {
+      // The last attempt's status is more useful than a 0: a 503 that ran out of
+      // retries is still a 503 the caller may want to report or cache.
+      if (err instanceof RetryableStatusError) {
+        return { ok: false, status: err.status, data: err.data as T, error: err.message };
+      }
+      return { ok: false, status: 0, error: (err as Error)?.message };
+    }
   }
 
   /** GET */
@@ -128,10 +184,6 @@ export class ApiClient {
   /** PATCH */
   async patch<T>(path: string, body: unknown, headers?: Record<string, string>): Promise<ApiResponse<T>> {
     return this.request<T>({ method: 'PATCH', path, body, headers });
-  }
-
-  private sleep(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
   }
 }
 

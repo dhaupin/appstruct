@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/api",
-  "version": "0.3.6",
+  "version": "0.4.0",
   "type": "module",
   "description": "API client - fetch, wrapper",
   "keywords": [
@@ -49,5 +49,8 @@
     "README.md",
     "CHANGELOG.md"
   ],
-  "homepage": "https://docs.creadev.org/appstruct/api/"
+  "homepage": "https://docs.creadev.org/appstruct/api/",
+  "dependencies": {
+    "@creadev.org/qos": "^0.7.1"
+  }
 }
