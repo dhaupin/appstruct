@@ -9,11 +9,16 @@
  *
  *  1. `insert` refuses a payment whose `idempotencyKey` is already stored. The
  *     uniqueness is enforced by the store, not by a caller's read-then-write,
- *     because that is the race the key exists to lose.
+ *     because that is the race the key exists to lose. A taken *id* is a
+ *     different refusal and gets a different error: the two are not the same
+ *     mistake and a caller retrying on the wrong one retries forever.
  *  2. `update` only applies if the stored version equals `expectedVersion`, and
  *     the store assigns `expectedVersion + 1`. Two writers cannot both win.
  *  3. The ledger is append-only and ordered. `append` never rewrites, and `seq`
  *     strictly increases per payment.
+ *  4. `refunded` never exceeds `amount`, on insert and on update. The service
+ *     refuses an over-refund before it reaches a store; the store refuses it
+ *     because the service is not the only writer and this is the money.
  *
  * There is deliberately no transaction in this port. A store backed by a
  * database can offer one through its own interface, but requiring it here would
@@ -24,7 +29,7 @@ import type { Money } from './money.js';
 import type { PaymentStatus } from './state.js';
 
 /** Bumped when the port's meaning changes, not when it grows. */
-export const STORE_PORT_VERSION = 1;
+export const STORE_PORT_VERSION = 2;
 
 export interface Payment {
   readonly id: string;
@@ -74,6 +79,22 @@ export class DuplicateIdempotencyKeyError extends Error {
   constructor(readonly idempotencyKey: string) {
     super(`payment: idempotency key ${idempotencyKey} is already used`);
     this.name = 'DuplicateIdempotencyKeyError';
+  }
+}
+
+export class DuplicatePaymentIdError extends Error {
+  readonly code = 'DUPLICATE_PAYMENT_ID';
+  constructor(readonly paymentId: string) {
+    super(`payment: id ${paymentId} is already stored`);
+    this.name = 'DuplicatePaymentIdError';
+  }
+}
+
+export class RefundExceedsAmountError extends Error {
+  readonly code = 'REFUND_EXCEEDS_AMOUNT';
+  constructor(readonly paymentId: string, readonly refunded: number, readonly amount: number) {
+    super(`payment: ${paymentId} refunded ${refunded} of ${amount}, which is more than was charged`);
+    this.name = 'RefundExceedsAmountError';
   }
 }
 

@@ -9,6 +9,8 @@
 import { money } from './money.js';
 import {
   DuplicateIdempotencyKeyError,
+  DuplicatePaymentIdError,
+  RefundExceedsAmountError,
   VersionConflictError,
   type LedgerEntry,
   type Payment,
@@ -28,13 +30,18 @@ export function memoryStore(): PaymentStore {
       if (byKey.has(payment.idempotencyKey)) {
         throw new DuplicateIdempotencyKeyError(payment.idempotencyKey);
       }
-      if (payments.has(payment.id)) throw new Error(`payment: ${payment.id} already stored`);
+      if (payments.has(payment.id)) throw new DuplicatePaymentIdError(payment.id);
+
+      const refunded = payment.refunded ?? money(0, payment.amount.currency);
+      if (refunded.amount > payment.amount.amount) {
+        throw new RefundExceedsAmountError(payment.id, refunded.amount, payment.amount.amount);
+      }
 
       const stored: Payment = clone({
         ...payment,
-        // The port owns these two: a caller cannot insert at a version it chose.
+        // The port owns this one: a caller cannot insert at a version it chose.
         version: 1,
-        refunded: payment.refunded ?? money(0, payment.amount.currency),
+        refunded,
       });
       payments.set(stored.id, stored);
       byKey.set(stored.idempotencyKey, stored.id);
@@ -60,6 +67,9 @@ export function memoryStore(): PaymentStore {
       }
       if (current.idempotencyKey !== payment.idempotencyKey) {
         throw new Error('payment: an update cannot change the idempotency key');
+      }
+      if (payment.refunded.amount > payment.amount.amount) {
+        throw new RefundExceedsAmountError(payment.id, payment.refunded.amount, payment.amount.amount);
       }
 
       const next: Payment = clone({ ...payment, version: expectedVersion + 1 });

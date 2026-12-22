@@ -18,6 +18,8 @@
 import { money } from './money.js';
 import {
   DuplicateIdempotencyKeyError,
+  DuplicatePaymentIdError,
+  RefundExceedsAmountError,
   VersionConflictError,
   type Payment,
   type PaymentStore,
@@ -90,6 +92,66 @@ export function storeConformance(
         }
         check(rejected, 'a duplicate key must be rejected with DuplicateIdempotencyKeyError');
         check((await store.get('pay_2')) === null, 'the losing insert must not be stored');
+      },
+    },
+    {
+      name: 'reports a taken id as a duplicate id, not a duplicate key',
+      async run(store) {
+        await store.insert(makePayment({ id: 'pay_1', idempotencyKey: 'first' }));
+        let rejected: unknown = null;
+        try {
+          await store.insert(makePayment({ id: 'pay_1', idempotencyKey: 'second' }));
+        } catch (error) {
+          rejected = error;
+        }
+        check(
+          rejected instanceof DuplicatePaymentIdError,
+          `a taken id must be rejected with DuplicatePaymentIdError, got ${String(rejected)}`,
+        );
+        check(
+          !(rejected instanceof DuplicateIdempotencyKeyError),
+          'a taken id must not be reported as a duplicate key: the caller would retry forever',
+        );
+        const stored = (await store.get('pay_1'))!;
+        check(stored.idempotencyKey === 'first', 'the losing insert must not overwrite the row');
+      },
+    },
+    {
+      name: 'refuses a payment whose refund is larger than its charge',
+      async run(store) {
+        let rejected: unknown = null;
+        try {
+          await store.insert(
+            makePayment({ refunded: money(1_001, 'USD'), amount: money(1_000, 'USD') }),
+          );
+        } catch (error) {
+          rejected = error;
+        }
+        check(
+          rejected instanceof RefundExceedsAmountError,
+          `an over-refund must be rejected with RefundExceedsAmountError, got ${String(rejected)}`,
+        );
+        check((await store.get('pay_1')) === null, 'the refused payment must not be stored');
+      },
+    },
+    {
+      name: 'refuses an update whose refund is larger than its charge',
+      async run(store) {
+        await store.insert(makePayment());
+        const current = (await store.get('pay_1'))!;
+        let rejected: unknown = null;
+        try {
+          await store.update({ ...current, refunded: money(2_000, 'USD') }, current.version);
+        } catch (error) {
+          rejected = error;
+        }
+        check(
+          rejected instanceof RefundExceedsAmountError,
+          `an over-refund on update must be rejected with RefundExceedsAmountError, got ${String(rejected)}`,
+        );
+        const stored = (await store.get('pay_1'))!;
+        check(stored.version === current.version, 'a refused update must not bump the version');
+        check(stored.refunded.amount === 0, 'a refused update must not change refunded');
       },
     },
     {
