@@ -12,6 +12,15 @@ from the package, so the docs cannot drift from the code.
 
     python scripts/gen_component_docs.py            # write
     python scripts/gen_component_docs.py --check    # exit 1 on drift
+
+`npm run check` runs the `--check` form, so a hand-edit to a generated file fails
+CI on the pull request that makes it instead of surviving until the next
+regeneration silently deletes it. `server` lost its `./fetch` entry point from
+AGENTS.md that way. Change DATA, not the file.
+
+Two optional DATA keys cover a package whose shape the default template cannot
+guess: `surface` (what `src/index.ts` is not the whole of) and `files` (extra
+rows for the layout block).
 """
 
 from __future__ import annotations
@@ -110,12 +119,17 @@ DATA = {
     ),
     "security": dict(
         purpose="The guards: path and URL sanitizers, a request firewall, rate limiting, CORS allowlists, CSP, and validation for the shapes the family passes around.",
-        refuses=["Being optional at the edge: a sanitizer that returns `null` must be handled.", "Trusting proxy headers without a trusted proxy.", "Weakening a check to make a caller pass — fix the caller."],
-        tasks=[("keep a hostile-input test per sanitizer", "Every new sanitizer ships with a bypass attempt, not a happy path.")],
+        refuses=["Being optional at the edge: a sanitizer that returns `null` must be handled.", "Trusting proxy headers without a trusted proxy.", "Weakening a check to make a caller pass — fix the caller.",
+                 "Compiling an operator-supplied pattern blind: `validatePattern` refuses the shapes that backtrack exponentially, and the opt-in still cannot accept an unparseable or over-long one."],
+        tasks=[("keep a hostile-input test per sanitizer", "Every new sanitizer ships with a bypass attempt, not a happy path."),
+               ("`AMBIGUOUS_ALTERNATION` is literal-only", "The scan compares alternatives as text, so `(a[0-9]|a1)+` passes it. Widening it means a real parser, not a longer regex; until then the ceiling on input length is the second line of defence.")],
     ),
     "server": dict(
         purpose="A router, a middleware set and a route table. Today it is the routing half only: `listen()` logs an address and opens no port.",
         refuses=["Being a framework — no templating, no ORM, no opinions about handlers.", "Opening a socket until the transport lands.", "TLS termination."],
+        surface="`src/index.ts` and `src/fetch.ts` (the `./fetch` entry point)",
+        index_desc="the router, middleware and helpers",
+        files=[("src/fetch.ts", "the Web Fetch transport, the `./fetch` entry point")],
         tasks=[("give `listen()` a transport or rename the package", "`createServer` returns a route table; nothing serves. Either Node's `http` behind the same surface, or the docs stop saying server."),
                ("test router matching", "Two assertions; path parameters and method matching are the contract.")],
     ),
@@ -165,6 +179,9 @@ def readme(name: str, d: dict) -> str:
 def agents(name: str, d: dict, f: dict) -> str:
     deps = ", ".join(f"`{k}`" for k in f["deps"]) or "none"
     lane = LANES.get(name, name.upper())
+    surface = d.get("surface", "`src/index.ts`")
+    index_desc = d.get("index_desc", "the whole package")
+    layout = "".join(f"{path:<20} {desc}\n" for path, desc in d.get("files", []))
     return f"""# AGENTS.md — @creadev.org/{name}
 
 > Canonical guide for agents working in this package. Part of
@@ -178,16 +195,16 @@ def agents(name: str, d: dict, f: dict) -> str:
    package in dependency order, `npx vitest run lib/{name}` runs this one.
 3. A sibling `@creadev.org/*` is imported through its published entry point,
    never through its `src/`. Sibling dependencies here: {deps}.
-4. Public surface is `src/index.ts` only. Adding an export is additive; changing
-   a return type is a release note item.
+4. Public surface: {surface}.
+   Adding an export is additive; changing a return type is a release note item.
 5. Every new behaviour gets a test that can fail. `sandbox` shipped
    `expect(true).toBe(true)` for months and nobody noticed.
 
 ## Layout
 
 ```
-src/index.ts         the whole package
-src/index.test.ts    vitest, collected from the repo root
+src/index.ts         {index_desc}
+{layout}src/index.test.ts    vitest, collected from the repo root
 dist/                build output (never edited, never committed)
 labs/prd-{name}.md   what this is for and what it refuses to do
 DEPLOY.md            how it ships

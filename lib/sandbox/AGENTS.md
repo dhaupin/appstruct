@@ -11,8 +11,8 @@
    package in dependency order, `npx vitest run lib/sandbox` runs this one.
 3. A sibling `@creadev.org/*` is imported through its published entry point,
    never through its `src/`. Sibling dependencies here: `@creadev.org/qos`.
-4. Public surface is `src/index.ts` only. Adding an export is additive; changing
-   a return type is a release note item.
+4. Public surface: `src/index.ts`.
+   Adding an export is additive; changing a return type is a release note item.
 5. Every new behaviour gets a test that can fail. `sandbox` shipped
    `expect(true).toBe(true)` for months and nobody noticed.
 

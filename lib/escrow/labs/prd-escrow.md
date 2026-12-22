@@ -1,6 +1,6 @@
 # PRD — @creadev.org/escrow
 
-Status: 0.3.2 · 2026-12-21 · lane `ESCROW`
+Status: 0.3.3 · 2026-12-21 · lane `ESCROW`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [ESCROW.md](../../labs/tasks/ESCROW.md)
 
 ## What it is for

@@ -1,6 +1,6 @@
 # PRD — @creadev.org/network
 
-Status: 0.3.2 · 2026-12-21 · lane `NETWORK`
+Status: 0.3.3 · 2026-12-21 · lane `NETWORK`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [NETWORK.md](../../labs/tasks/NETWORK.md)
 
 ## What it is for
@@ -15,7 +15,7 @@ beyond what it declares.
 
 `CONFIG`, `CircuitBreaker`, `CircuitStatus`, `FetchOptions`, `LatencyStats`, `NetworkConfig`, `NetworkStatus`, `cacheClear`, `cacheGet`, `cacheSet`, `checkOnline`, `clear`, `fetchJson`, `fetchJsonWithRetry`, `fetchText`, `fetchWithRetry`, `getAllowedDomains`, `getCircuitStatus`, `getLatency`, `getLatencyStats`, `getStatus`, `isCacheEnabled`, `isDomainAllowed`, `isExpired`, `isOnline`, `isPrivateAddress`, `measureLatency`, `network`, `networkFetch`, `online`, `setAllowedDomains`, `setCacheEnabled`, `setOnline`, `sleep`, `withRetry`, `withTimeout`
 
-10 test(s).
+11 test(s).
 
 ## Depends on
 

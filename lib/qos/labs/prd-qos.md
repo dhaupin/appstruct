@@ -1,6 +1,6 @@
 # PRD — @creadev.org/qos
 
-Status: 0.4.0 · 2026-12-21 · lane `QOS`
+Status: 0.6.0 · 2026-12-21 · lane `QOS`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [QOS.md](../../labs/tasks/QOS.md)
 
 ## What it is for
@@ -13,9 +13,9 @@ beyond what it declares.
 
 ## Surface
 
-`Bulkhead`, `BulkheadFullError`, `CircuitBreaker`, `Throttler`, `calculateDelay`, `createBulkhead`, `createClock`, `createThrottler`, `fetchWithTimeout`, `isSecureRequest`, `qosFetch`, `retryable`, `timeoutSignal`, `withRetry`, `withTimeout`
+`Bulkhead`, `BulkheadFullError`, `CircuitBreaker`, `ClockUntrustedError`, `Throttler`, `calculateDelay`, `createBulkhead`, `createClock`, `createClockGuard`, `createThrottler`, `fetchWithTimeout`, `isSecureRequest`, `qosFetch`, `retryable`, `timeoutSignal`, `withRetry`, `withTimeout`
 
-39 test(s).
+58 test(s).
 
 ## Depends on
 

@@ -6,7 +6,7 @@ siblings, nothing else.
 
 ## How it ships
 
-1. A version bump with a dated receipt in `CHANGELOG.md` (`## [0.3.2] - YYYY-MM-DD`).
+1. A version bump with a dated receipt in `CHANGELOG.md` (`## [0.3.3] - YYYY-MM-DD`).
 2. A tag `network@<version>`, or the wave tag when the components ship together.
 3. `.github/workflows/publish.yml` builds every declared package in dependency
    order, then publishes with npm trusted publishing (OIDC). There is no

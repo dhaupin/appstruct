@@ -1,6 +1,6 @@
 # PRD — @creadev.org/server
 
-Status: 0.3.1 · 2026-12-21 · lane `SERVER`
+Status: 0.4.0 · 2026-12-21 · lane `SERVER`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [SERVER.md](../../labs/tasks/SERVER.md)
 
 ## What it is for
@@ -13,9 +13,9 @@ beyond what it declares.
 
 ## Surface
 
-`Handler`, `Middleware`, `Request`, `Response`, `Router`, `ServerOptions`, `cors`, `createServer`, `helmet`, `json`, `parseParams`, `parseQuery`, `rateLimit`
+`Handler`, `HandlerContext`, `Middleware`, `Request`, `Response`, `RouteMatch`, `Router`, `ServerOptions`, `cors`, `createServer`, `helmet`, `json`, `matchPath`, `parseParams`, `parseQuery`, `rateLimit`
 
-2 test(s).
+19 test(s).
 
 ## Depends on
 
@@ -29,10 +29,7 @@ beyond what it declares.
 
 ## Open work
 
-- ~~**give `listen()` a transport or rename the package**~~ - **closed in 0.4.0** by
-  naming the transport: `@creadev.org/server/fetch` is the Web Fetch handler that
-  Workers, Pages Functions, Bun and Deno call. `listen()` stays a logging no-op,
-  because a socket is the one shape those runtimes do not offer.
+- **give `listen()` a transport or rename the package** — `createServer` returns a route table; nothing serves. Either Node's `http` behind the same surface, or the docs stop saying server.
 - **test router matching** — Two assertions; path parameters and method matching are the contract.
 
 ## Contract

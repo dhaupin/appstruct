@@ -1,6 +1,6 @@
 # PRD — @creadev.org/encrypt
 
-Status: 0.4.0 · 2026-12-21 · lane `ENCRYPT`
+Status: 0.4.2 · 2026-12-21 · lane `ENCRYPT`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [ENCRYPT.md](../../labs/tasks/ENCRYPT.md)
 
 ## What it is for
@@ -15,7 +15,7 @@ beyond what it declares.
 
 `DEFAULT_ITERATIONS`, `decrypt`, `encrypt`, `fromBase64Url`, `generateId`, `generateKey`, `generateShortId`, `generateSignKey`, `generateToken`, `hash`, `inspectEnvelope`, `nonceUsage`, `open`, `seal`, `setNonceBudget`, `sign`, `toBase64Url`, `verify`
 
-18 test(s).
+21 test(s).
 
 ## Depends on
 

@@ -1,6 +1,6 @@
 # PRD — @creadev.org/api
 
-Status: 0.3.1 · 2026-12-21 · lane `API`
+Status: 0.3.6 · 2026-12-21 · lane `API`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [API.md](../../labs/tasks/API.md)
 
 ## What it is for
@@ -15,7 +15,7 @@ beyond what it declares.
 
 `ApiClient`, `ApiOptions`, `ApiRequest`, `ApiResponse`, `createApi`, `del`, `get`, `post`, `put`
 
-6 test(s).
+7 test(s).
 
 ## Depends on
 
