@@ -79,6 +79,32 @@ These are the whole point of the package, so they are stated rather than implied
   connection and can deadlock the pool at `max: 1`. Nesting needs savepoints,
   which are not implemented.
 
+## Migrations
+
+`@creadev.org/db/migrate` applies an app-owned set of SQL files and records what
+has run. It generates no DDL and knows no table name.
+
+```ts
+import { migrate } from '@creadev.org/db/migrate';
+import { filesFromDirectory } from '@creadev.org/db/migrate/node';
+
+const files = filesFromDirectory('./migrations');
+await migrate({ db: connection, files, mode: 'apply' });
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `db` | required | anything with `query(sql, params)`; add `exec(sql)` for multi-statement files |
+| `files` | required | `{ name, sql }`, where `name` is `NNNN_name.sql` |
+| `table` | `_migrations` | the ledger, validated as a table name |
+| `mode` | `apply` | `apply`, `plan` (report) or `check` (report and throw) |
+| `now` | `Date.now` | timestamp recorded on each row |
+
+A file that changed after it was applied throws `MIGRATION_CHANGED` and names
+itself. A pending file in `check` mode throws `MIGRATION_PENDING`. Each migration
+and its ledger row are two statements, so a failure leaves the database at the
+last good step. [Full contract](./docs/migrate.md).
+
 ## D1 and other edge databases
 
 Not supported, deliberately. D1 has no interactive transactions and no

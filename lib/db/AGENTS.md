@@ -13,7 +13,11 @@
    injected. If this package ever imports `pg`, the design has failed.
 4. Public surface is `src/index.ts` only.
 5. Every new behaviour gets a test that can fail.
-6. D1 is out of scope on purpose. No edge driver, no fake pool: an edge database
+6. The migration runner applies files the app owns. It must never learn a table
+   name, generate DDL, or run on import. A changed applied migration is a named
+   refusal, never a skip, because the alternative is two databases that disagree
+   with nothing saying so.
+7. D1 is out of scope on purpose. No edge driver, no fake pool: an edge database
    has no interactive transaction and no connection to hold, so the port here
    would describe nothing. D1 consumers use the binding directly or a port with a
    conformance suite (`@creadev.org/payments/store-d1` is the reference).
@@ -22,6 +26,8 @@
 
 ```
 src/index.ts       the port, the pool, transactions
+src/migrate.ts     the migration runner: names, checksums, ledger, modes
+src/migrate-node.ts filesFromDirectory, the one filesystem entry point
 src/index.test.ts  a probe driver that implements the port and records the calls
 labs/              component notes
 ```

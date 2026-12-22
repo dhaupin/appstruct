@@ -231,7 +231,7 @@ Settled 2026-12-20.
    |---|---|
    | `payments` | the model: state machine, money in integer minor units, the provider port, the store port |
    | `db` | the mechanism: connections, pooling, transactions, statements. It never learns what a payment is |
-   | the app | the schema: it applies the DDL with its own migration tool |
+   | the app | the schema: it writes the DDL and owns the files. `db/migrate` applies them, which is mechanism; the decision about what a table means stays with the app |
 
    `payments` ships the DDL as data (`schema.sql`), never auto-applied. A library
    that migrates your production database on upgrade is a dependency you cannot
