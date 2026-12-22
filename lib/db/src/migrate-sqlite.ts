@@ -106,13 +106,16 @@ export async function schemaShape(
 
   return rows
     .filter((row) => !isInternal(row, exclude))
-    .map((row) => ({
-      type: row.type === 'index' ? 'index' : 'table',
-      name: row.name,
-      sql: normaliseDdl(row.sql ?? ''),
-      ddl: (row.sql ?? '').trim(),
-      ...(row.type === 'index' ? { table: row.tbl_name } : {}),
-    }))
+    .map((row): SchemaObject => {
+      const type = row.type === 'index' ? 'index' : 'table';
+      return {
+        type,
+        name: row.name,
+        sql: normaliseDdl(row.sql ?? ''),
+        ddl: (row.sql ?? '').trim(),
+        ...(type === 'index' ? { table: row.tbl_name } : {}),
+      };
+    })
     .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type.localeCompare(b.type)));
 }
 
