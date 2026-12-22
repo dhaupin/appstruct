@@ -27,13 +27,13 @@ refs. What shipped belongs in `log/<date>.md`, not in a row.
 | T059-CORE-YTJMW | ship `@creadev.org/tasks`: lane file codec, keys, rule set, CLI | done | openhands | 2026-12-21 | appstruct#30 |
 | T060-CORE-JQH21 | migrate 17 per-package tables into one store and retire `scripts/task_ids.py` | done | openhands | 2026-12-21 | appstruct#30 |
 | T061-CORE-ER97T | `battery` job cannot install `coreforge@1.10.0` (not on npm); every `test` run since 01:52 is red for that alone | todo | - | 2026-12-21 | appstruct#34 |
-| T062-CORE-1FF3F | publish @creadev.org/tasks, then point the adopters at npx instead of an appstruct checkout | todo | openhands | 2026-12-21 | dhaupin/appstruct#30 |
+| T062-CORE-1FF3F | publish @creadev.org/tasks, then point the adopters at npx instead of an appstruct checkout | done | openhands | 2026-12-22 | dhaupin/appstruct#30 #51 |
 | T063-CORE-G6F46 | First publish of db, payments, runtime and tasks: a one-time token bootstrapped all four | done | - | 2026-12-21 | - |
-| T064-CORE-8V67R | Decide the dormant lib/security (0.3.4) and lib/qos (0.4.0) entries in release.packages now that both have their own repos at 0.3.5 | todo | - | 2026-12-21 | - |
-| T065-CORE-HBB1H | Re-render appstruct publish.yml when coreforge 1.10.0 lands: release.packages lists db, payments and tasks, and the rendered PACKAGES line does not | todo | - | 2026-12-21 | #24 |
+| T064-CORE-8V67R | Decide the dormant lib/security (0.3.4) and lib/qos (0.4.0) entries in release.packages now that both have their own repos at 0.3.5 | done | - | 2026-12-22 | #51 |
+| T065-CORE-HBB1H | Re-render appstruct publish.yml when coreforge 1.10.0 lands: release.packages lists db, payments and tasks, and the rendered PACKAGES line does not | done | - | 2026-12-22 | #24 #51 |
 | T066-CORE-AZ4GC | Register npm trusted publishers for the six published packages: npm trust refuses without a 2FA code | done | dhaupin | 2026-12-21 | - |
 | T067-CORE-59PE0 | appstruct's own first publish waits on coreforge 1.10.0: prepublishOnly runs sync:check | todo | - | 2026-12-21 | - |
-| T068-CORE-S3VMC | node_modules is tracked as a symlink to /tmp/deps/node_modules | todo | - | 2026-12-21 | - |
+| T068-CORE-S3VMC | node_modules is tracked as a symlink to /tmp/deps/node_modules | done | - | 2026-12-22 | #51 |
 | T069-CORE-QPG6P | README standard: one link bar (creadev, appstruct site, docs, npm, appstruct npm, source) on every package | done | - | 2026-12-21 | - |
 | T070-CORE-GR0AZ | The six published versions still carry the old README: a patch release is what updates the npm pages | in progress | openhands | 2026-12-21 | - |
 | T071-CORE-1B4Z4 | No per-component docs pages exist for db, payments, runtime and tasks, so their README docs links answer 404 | done | openhands | 2026-12-21 | - |
