@@ -1,11 +1,12 @@
 {
   "name": "@creadev.org/security",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "Shared security utilities - rate limiting, input sanitization, WAF, validation",
   "keywords": [
     "security",
     "rate-limit",
+    "rate-limit-d1",
     "waf",
     "sanitization",
     "validation"
@@ -50,6 +51,16 @@
       "require": {
         "types": "./dist/cjs/rate-limit.d.ts",
         "default": "./dist/cjs/rate-limit.js"
+      }
+    },
+    "./rate-limit-d1": {
+      "import": {
+        "types": "./dist/rate-limit-d1.d.ts",
+        "default": "./dist/rate-limit-d1.js"
+      },
+      "require": {
+        "types": "./dist/cjs/rate-limit-d1.d.ts",
+        "default": "./dist/cjs/rate-limit-d1.js"
       }
     },
     "./sanitize": {
