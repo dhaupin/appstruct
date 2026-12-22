@@ -29,7 +29,10 @@ beyond what it declares.
 
 ## Open work
 
-- **give `listen()` a transport or rename the package** — `createServer` returns a route table; nothing serves. Either Node's `http` behind the same surface, or the docs stop saying server.
+- ~~**give `listen()` a transport or rename the package**~~ - **closed in 0.4.0** by
+  naming the transport: `@creadev.org/server/fetch` is the Web Fetch handler that
+  Workers, Pages Functions, Bun and Deno call. `listen()` stays a logging no-op,
+  because a socket is the one shape those runtimes do not offer.
 - **test router matching** — Two assertions; path parameters and method matching are the contract.
 
 ## Contract

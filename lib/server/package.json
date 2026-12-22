@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/server",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "type": "module",
   "description": "HTTP server with security, qos, network handlers",
   "keywords": [
@@ -29,6 +29,16 @@
       "require": {
         "types": "./dist/cjs/index.d.ts",
         "default": "./dist/cjs/index.js"
+      }
+    },
+    "./fetch": {
+      "import": {
+        "types": "./dist/fetch.d.ts",
+        "default": "./dist/fetch.js"
+      },
+      "require": {
+        "types": "./dist/cjs/fetch.d.ts",
+        "default": "./dist/cjs/fetch.js"
       }
     }
   },

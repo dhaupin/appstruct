@@ -52,6 +52,8 @@
   items:
   - title: creadev-server docs
     url: /server/
+  - title: Fetch transport
+    url: /server/fetch/
 - title: "@creadev.org/storage"
   items:
   - title: creadev-storage docs

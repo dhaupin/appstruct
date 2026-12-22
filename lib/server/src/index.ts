@@ -41,8 +41,54 @@ export interface Response {
   headers: Record<string, string>;
 }
 
-export type Handler = (req: Request) => Response | Promise<Response>;
+/**
+ * What a transport passes to a handler alongside the request. Both members are
+ * opaque here: `env` is a binding set, `ctx` is a runtime's execution context,
+ * and this package has no opinion about either.
+ */
+export interface HandlerContext<Env = unknown, Ctx = unknown> {
+  readonly env: Env;
+  readonly ctx: Ctx;
+}
+
+export type Handler = (req: Request, context: HandlerContext) => Response | Promise<Response>;
 export type Middleware = (req: Request, next: () => Response) => Response;
+
+const EMPTY_CONTEXT: HandlerContext = { env: undefined, ctx: undefined };
+
+export interface RouteMatch {
+  readonly handler: Handler;
+  readonly pattern: string;
+  readonly params: Record<string, string>;
+}
+
+/**
+ * Match one path against one pattern. `:name` captures a segment; everything
+ * else is exact. A trailing slash is ignored, because `/items/` and `/items`
+ * are the same resource to everyone except a string comparison.
+ */
+export function matchPath(path: string, pattern: string): Record<string, string> | null {
+  const actual = trimTrailingSlash(path).split('/');
+  const expected = trimTrailingSlash(pattern).split('/');
+  if (actual.length !== expected.length) return null;
+
+  const params: Record<string, string> = {};
+  for (let i = 0; i < expected.length; i++) {
+    const segment = expected[i]!;
+    if (segment.startsWith(':')) {
+      const value = actual[i] ?? '';
+      if (value === '') return null;
+      params[segment.slice(1)] = decodeURIComponent(value);
+      continue;
+    }
+    if (segment !== actual[i]) return null;
+  }
+  return params;
+}
+
+function trimTrailingSlash(value: string): string {
+  return value.length > 1 && value.endsWith('/') ? value.slice(0, -1) : value;
+}
 
 // ============================================================================
 // MIDDLEWARE
@@ -171,22 +217,46 @@ export class Router {
     return this.on('DELETE', path, handler);
   }
 
+  /** Find the route for a method and path, with its path params. */
+  match(method: string, path: string): RouteMatch | null {
+    for (const [key, route] of this.routes) {
+      const separator = key.indexOf(':');
+      if (key.slice(0, separator) !== method) continue;
+      const pattern = key.slice(separator + 1);
+      const params = matchPath(path, pattern);
+      if (params) return { handler: route.handler, pattern, params };
+    }
+    return null;
+  }
+
+  /** Every method that has a route for this path, for a 405 and a preflight. */
+  allowedMethods(path: string): string[] {
+    const methods = new Set<string>();
+    for (const key of this.routes.keys()) {
+      const separator = key.indexOf(':');
+      if (matchPath(path, key.slice(separator + 1))) methods.add(key.slice(0, separator));
+    }
+    return [...methods].sort();
+  }
+
   /** Handle request */
-  handle(req: Request): Response | Promise<Response> {
+  handle(req: Request, context: HandlerContext = EMPTY_CONTEXT): Response | Promise<Response> {
     // Apply global middleware
     for (const fn of this.middleware) {
       const result = fn(req, () => ({ status: 200, body: null, headers: {} }));
       if (result.status !== 200) return result;
     }
 
-    // Find route
-    const key = `${req.method}:${req.path}`;
-    const route = this.routes.get(key);
-    if (!route) {
+    const match = this.match(req.method, req.path);
+    if (!match) {
+      const allowed = this.allowedMethods(req.path);
+      if (allowed.length > 0) {
+        return { status: 405, body: { error: 'Method not allowed' }, headers: { Allow: allowed.join(', ') } };
+      }
       return { status: 404, body: { error: 'Not found' }, headers: {} };
     }
 
-    return route.handler(req);
+    return match.handler({ ...req, params: match.params }, context);
   }
 }
 
