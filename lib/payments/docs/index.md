@@ -113,6 +113,43 @@ the amount to `refunded` twice; the provider's own key covers the narrower crash
 between its call and our row update. Both are needed because a store without a
 transaction cannot close that window from our side.
 
+## Subpaths and the provider split
+
+`@creadev.org/payments` is the ledger. `@creadev.org/payments/stripe` is one
+provider, `@creadev.org/payments/store-d1` is one store, and
+`@creadev.org/payments/gateway` is the port both the core and a provider agree
+on. An app that records money without a provider loads none of them.
+
+The split exists so the dependency arrow points one way: the connector imports
+the port, the core imports the port, and the core never imports the connector.
+That is what lets one product take hosted Checkout from Stripe while another
+uses `charge()` against a different provider, with no branch in the service.
+
+### What the connector owns, and what it refuses
+
+The connector owns the wire: form encoding, the auth header, the idempotency
+key, and the signature check. It does not own policy. It will not decide that an
+event is a duplicate (the ledger does), that an amount is wrong (the state
+machine does), or that a plan has lapsed (the host does).
+
+Two refusals are deliberate:
+
+- A session with no `url` throws. Returning one sends the payer to `null`.
+- An event that cannot name its payment throws. Stripe has no lookup by session,
+  so the id travels on `client_reference_id` and `metadata.payment_id`; an event
+  that lost it cannot settle, and guessing would settle the wrong row.
+
+An unknown event type returns `[]`. Throwing there would make the endpoint fail
+on a type Stripe adds tomorrow, which is a worse failure than ignoring it.
+
+### Why the store is a subpath and not a dependency
+
+The core still imports no driver. `store-d1` types its database structurally, so
+the module compiles without `@cloudflare/workers-types`, and a test can hand it a
+`node:sqlite` handle. The DDL is exported rather than executed on construction: a
+store that migrates when it is built is a store that races its own second
+instance.
+
 ## Order of operations
 
 `charge()` records `processing` **before** calling the provider, so a crash in

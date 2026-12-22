@@ -26,6 +26,9 @@ src/store.ts        the port, its version, and its errors
 src/memory-store.ts a non-durable reference implementation
 src/conformance.ts  the invariant suite that ships with the port
 src/payments.ts     create/charge/refund/cancel over a store and a provider
+src/gateway.ts      the gateway port: checkout, portal, webhook events
+src/stripe/         adapter (pure mapping) + connector (fetch injected)
+src/store-d1/       the store port over an injected D1 database
 schema.sql          DDL as data, never applied
 ```
 
@@ -50,7 +53,8 @@ hand-written row is how the `QOS` lane got two `T001`s. What shipped belongs in
 
 ## Open
 
-- No provider adapter ships yet. It needs a real sandbox to test.
+- The Stripe connector is tested against a fake transport, not Stripe's sandbox.
+  A sandbox run is still worth doing before the first live key.
 - `@creadev.org/payments/store` (the db-backed store) is the next package; it is
   the only place allowed to depend on `db`.
 - Metadata is `Record<string, string>` and unvalidated. Define what may go in it

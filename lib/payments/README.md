@@ -194,6 +194,68 @@ row update.
 own migration tool; expect to extend it, since two products will want different
 reconciliation columns on the same tables.
 
+## Subpaths
+
+The core is the ledger and the ports. A provider, a driver and a host each live
+behind their own entry point, so an app that only records money never loads
+them.
+
+| Import | What it is |
+| --- | --- |
+| `@creadev.org/payments` | money, the state machine, the ports, `createPayments` |
+| `@creadev.org/payments/gateway` | the gateway port: checkout, portal, webhook events |
+| `@creadev.org/payments/stripe` | the Stripe adapter (pure mapping) and connector (fetch injected) |
+| `@creadev.org/payments/store-d1` | the store port over a D1 database |
+
+### Stripe
+
+The connector takes its transport as an argument. Nothing here reaches for a
+global `fetch`, so a Worker, a Bun server and a Node process use the same code,
+and a test asserts the request shape with no network.
+
+```ts
+import { createPayments, memoryStore, money } from '@creadev.org/payments';
+import { createStripeConnector } from '@creadev.org/payments/stripe';
+
+const gateway = createStripeConnector({
+  secretKey: process.env.STRIPE_SECRET_KEY!,
+  webhookSecret: process.env.STRIPE_WEBHOOK_SECRET!,
+  fetch,
+});
+
+const payments = createPayments({ store, gateway });
+
+const { url } = await payments.checkout(payment.id, { successUrl, cancelUrl });
+
+// In the webhook endpoint, with the raw body:
+const events = await gateway.verifyWebhook(request);
+for (const event of events) await payments.applyEvent(event);
+```
+
+`createCheckout` sends the payment id out as `client_reference_id` and as
+`payment_intent_data[metadata][payment_id]`, which is how a `charge.refunded` or
+a failed intent finds its way back. The `Idempotency-Key` is derived from the
+payment id, so a retry collapses onto the first session instead of opening a
+second one.
+
+`verifyWebhook` checks the `Stripe-Signature` HMAC over the raw body, refuses a
+timestamp outside a 300-second window, and returns `[]` for an event type it has
+no opinion about rather than throwing.
+
+### D1
+
+```ts
+import { createD1Store, D1_DDL } from '@creadev.org/payments/store-d1';
+
+await env.DB.exec(D1_DDL); // once, in your migration
+const payments = createPayments({ store: createD1Store(env.DB) });
+```
+
+The uniqueness and the version guard are the database's: `idempotency_key` is
+`UNIQUE`, and `update` is `WHERE id = ? AND version = ?`, so two isolates cannot
+both settle a payment. `seq` is assigned inside the insert statement. It passes
+`storeConformance`, which the test runs against real SQLite.
+
 ## License
 
 MIT

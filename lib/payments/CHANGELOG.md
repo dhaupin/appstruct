@@ -2,6 +2,40 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
+The provider split: the ledger stays here, a provider and a driver move behind
+their own entry points.
+
+- `@creadev.org/payments/gateway` is the gateway port as its own entry point.
+  `PaymentGateway`, `CheckoutRequest`, `CheckoutSession`, `PortalRequest`,
+  `PortalSession`, `PaymentEvent` and `PaymentEventType`. The root export still
+  carries them, so nothing breaks.
+- `@creadev.org/payments/stripe` is the first provider: an adapter that maps
+  Stripe objects into this package's vocabulary and a connector that owns the
+  wire. The connector takes `fetch` as an argument, so a Worker, a Bun server and
+  a Node process use the same code and a test asserts the request shape with no
+  network.
+  - `createCheckout` sends `client_reference_id` and
+    `payment_intent_data[metadata][payment_id]`, and derives the
+    `Idempotency-Key` from the payment id, so a retry collapses onto the first
+    session rather than opening a second one.
+  - `verifyWebhook` checks the `Stripe-Signature` HMAC over the raw body,
+    compares in constant time, refuses a timestamp outside a 300-second window,
+    and returns `[]` for a type it has no opinion about instead of throwing.
+  - A session with no `url` and an event that cannot name its payment both
+    throw: one sends the payer to `null`, the other would settle the wrong row.
+- `@creadev.org/payments/store-d1` is the store port over a D1 database. The
+  database is typed structurally, so the module compiles without
+  `@cloudflare/workers-types`. `idempotency_key` is `UNIQUE`, `update` is
+  `WHERE id = ? AND version = ?`, and `seq` is assigned inside the insert
+  statement. `D1_DDL` ships as data and is never applied on construction. It
+  passes `storeConformance`, run in the test against real SQLite.
+- The core imports neither provider nor driver, and still does not: the arrow is
+  core → port, connector → port.
+
+Additive. No existing export changed meaning.
+
 ## [0.2.0] - 2026-12-22
 
 Hosted checkout, webhook settlement, and refunds that cannot lie.

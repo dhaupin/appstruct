@@ -1,0 +1,219 @@
+/**
+ * `@creadev.org/payments/store-d1`
+ *
+ * The store port over a D1 database. The database is injected and typed
+ * structurally, so this module imports no driver: a Cloudflare binding, a
+ * `node:sqlite` handle behind a shim, and a test all satisfy the same interface.
+ *
+ * The port's three promises are the database's job here, not a caller's:
+ *
+ *  1. `idempotency_key` is `UNIQUE`, so the second insert loses in SQLite rather
+ *     than in a read-then-write race between two isolates.
+ *  2. `update` is `... WHERE id = ? AND version = ?`, so a stale writer changes
+ *     zero rows and is told the version it lost to.
+ *  3. `seq` is assigned inside the insert (`MAX(seq) + 1` in the same statement),
+ *     which SQLite applies atomically, and the ledger has no update path.
+ *
+ * `D1_DDL` is the schema. It is exported rather than run on import: a store that
+ * migrates on construction is a store that can drop a table when two instances
+ * start at once.
+ */
+
+import type { LedgerEntry, Payment, PaymentStore } from '../store.js';
+import { DuplicateIdempotencyKeyError, PaymentNotFoundError, VersionConflictError } from '../store.js';
+import type { PaymentStatus } from '../state.js';
+
+export interface D1Result<T = unknown> {
+  results?: T[];
+  success?: boolean;
+  meta?: { changes?: number; last_row_id?: number };
+}
+
+export interface D1PreparedStatement {
+  bind(...values: unknown[]): D1PreparedStatement;
+  first<T = Record<string, unknown>>(column?: string): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<D1Result<T>>;
+  run(): Promise<D1Result<unknown>>;
+}
+
+export interface D1Database {
+  prepare(sql: string): D1PreparedStatement;
+}
+
+export const D1_DDL = `
+CREATE TABLE IF NOT EXISTS payments (
+  id              TEXT PRIMARY KEY,
+  status          TEXT NOT NULL,
+  amount          INTEGER NOT NULL,
+  currency        TEXT NOT NULL,
+  refunded        INTEGER NOT NULL DEFAULT 0,
+  version         INTEGER NOT NULL,
+  created_at      INTEGER NOT NULL,
+  updated_at      INTEGER NOT NULL,
+  idempotency_key TEXT NOT NULL UNIQUE,
+  provider_ref    TEXT,
+  metadata        TEXT
+);
+CREATE TABLE IF NOT EXISTS payment_ledger (
+  payment_id TEXT NOT NULL,
+  seq        INTEGER NOT NULL,
+  at         INTEGER NOT NULL,
+  type       TEXT NOT NULL,
+  data       TEXT NOT NULL,
+  PRIMARY KEY (payment_id, seq)
+);
+`;
+
+interface Row {
+  id: string;
+  status: string;
+  amount: number;
+  currency: string;
+  refunded: number;
+  version: number;
+  created_at: number;
+  updated_at: number;
+  idempotency_key: string;
+  provider_ref: string | null;
+  metadata: string | null;
+}
+
+const COLUMNS = `id, status, amount, currency, refunded, version, created_at, updated_at, idempotency_key, provider_ref, metadata`;
+
+function toPayment(row: Row): Payment {
+  return {
+    id: row.id,
+    status: row.status as PaymentStatus,
+    amount: { amount: row.amount, currency: row.currency },
+    refunded: { amount: row.refunded, currency: row.currency },
+    version: row.version,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    idempotencyKey: row.idempotency_key,
+    ...(row.provider_ref === null ? {} : { providerRef: row.provider_ref }),
+    ...(row.metadata === null ? {} : { metadata: JSON.parse(row.metadata) as Record<string, string> }),
+  };
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /UNIQUE constraint failed/i.test(message);
+}
+
+export function createD1Store(db: D1Database): PaymentStore {
+  const get = async (id: string): Promise<Payment | null> => {
+    const row = await db.prepare(`SELECT ${COLUMNS} FROM payments WHERE id = ?`).bind(id).first<Row>();
+    return row ? toPayment(row) : null;
+  };
+
+  return {
+    async insert(payment) {
+      try {
+        await db
+          .prepare(
+            `INSERT INTO payments (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            payment.id,
+            payment.status,
+            payment.amount.amount,
+            payment.amount.currency,
+            payment.refunded.amount,
+            payment.version,
+            payment.createdAt,
+            payment.updatedAt,
+            payment.idempotencyKey,
+            payment.providerRef ?? null,
+            payment.metadata ? JSON.stringify(payment.metadata) : null,
+          )
+          .run();
+      } catch (error) {
+        if (isUniqueViolation(error)) throw new DuplicateIdempotencyKeyError(payment.idempotencyKey);
+        throw error;
+      }
+    },
+
+    get,
+
+    async findByIdempotencyKey(key) {
+      const row = await db
+        .prepare(`SELECT ${COLUMNS} FROM payments WHERE idempotency_key = ?`)
+        .bind(key)
+        .first<Row>();
+      return row ? toPayment(row) : null;
+    },
+
+    async update(payment, expectedVersion) {
+      const result = await db
+        .prepare(
+          `UPDATE payments
+              SET status = ?, amount = ?, currency = ?, refunded = ?, version = version + 1,
+                  updated_at = ?, provider_ref = ?, metadata = ?
+            WHERE id = ? AND version = ?`,
+        )
+        .bind(
+          payment.status,
+          payment.amount.amount,
+          payment.amount.currency,
+          payment.refunded.amount,
+          payment.updatedAt,
+          payment.providerRef ?? null,
+          payment.metadata ? JSON.stringify(payment.metadata) : null,
+          payment.id,
+          expectedVersion,
+        )
+        .run();
+
+      if ((result.meta?.changes ?? 0) === 0) {
+        const current = await get(payment.id);
+        if (!current) throw new PaymentNotFoundError(payment.id);
+        throw new VersionConflictError(payment.id, expectedVersion, current.version);
+      }
+
+      // Read back rather than compute: the version was assigned by SQLite, and
+      // a store that returns what it hoped it wrote is not the source of truth.
+      const stored = await get(payment.id);
+      if (!stored) throw new PaymentNotFoundError(payment.id);
+      return stored;
+    },
+
+    async append(entry) {
+      // One statement, so the MAX and the INSERT cannot be split by a writer
+      // that would hand out the same seq twice.
+      await db
+        .prepare(
+          `INSERT INTO payment_ledger (payment_id, seq, at, type, data)
+           SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ? FROM payment_ledger WHERE payment_id = ?`,
+        )
+        .bind(entry.paymentId, entry.at, entry.type, JSON.stringify(entry.data ?? null), entry.paymentId)
+        .run();
+
+      const row = await db
+        .prepare(
+          `SELECT payment_id, seq, at, type, data FROM payment_ledger
+            WHERE payment_id = ? ORDER BY seq DESC LIMIT 1`,
+        )
+        .bind(entry.paymentId)
+        .first<{ payment_id: string; seq: number; at: number; type: string; data: string }>();
+      if (!row) throw new PaymentNotFoundError(entry.paymentId);
+      return { seq: row.seq, paymentId: row.payment_id, at: row.at, type: row.type, data: JSON.parse(row.data) };
+    },
+
+    async ledger(paymentId) {
+      const { results = [] } = await db
+        .prepare(
+          `SELECT payment_id, seq, at, type, data FROM payment_ledger
+            WHERE payment_id = ? ORDER BY seq ASC`,
+        )
+        .bind(paymentId)
+        .all<{ payment_id: string; seq: number; at: number; type: string; data: string }>();
+      return results.map<LedgerEntry>((row) => ({
+        seq: row.seq,
+        paymentId: row.payment_id,
+        at: row.at,
+        type: row.type,
+        data: JSON.parse(row.data),
+      }));
+    },
+  };
+}

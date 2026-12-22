@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/payments",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Payments - money, state machine, store port",
   "keywords": [
@@ -30,6 +30,36 @@
       "require": {
         "types": "./dist/cjs/index.d.ts",
         "default": "./dist/cjs/index.js"
+      }
+    },
+    "./gateway": {
+      "import": {
+        "types": "./dist/gateway.d.ts",
+        "default": "./dist/gateway.js"
+      },
+      "require": {
+        "types": "./dist/cjs/gateway.d.ts",
+        "default": "./dist/cjs/gateway.js"
+      }
+    },
+    "./stripe": {
+      "import": {
+        "types": "./dist/stripe/index.d.ts",
+        "default": "./dist/stripe/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/stripe/index.d.ts",
+        "default": "./dist/cjs/stripe/index.js"
+      }
+    },
+    "./store-d1": {
+      "import": {
+        "types": "./dist/store-d1/index.d.ts",
+        "default": "./dist/store-d1/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/store-d1/index.d.ts",
+        "default": "./dist/cjs/store-d1/index.js"
       }
     }
   },
