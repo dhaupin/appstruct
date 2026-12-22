@@ -54,7 +54,8 @@ rather than the rule it broke, because that is the message a caller can act on.
 | Port | The host supplies | The package guarantees |
 | --- | --- | --- |
 | `PaymentStore` | `insert`, `get`, `findByIdempotencyKey`, `update`, `append`, `ledger` | an idempotency key is unique in the **store**, two writers cannot both win at one `expectedVersion`, and the ledger is append-only with strictly increasing `seq` |
-| `Provider` | `charge`, optional `refund` | nothing is bundled: Stripe, Paddle and a bank transfer are all "something with `charge()`" |
+| `Provider` | `charge`, optional `refund`, optional `refunds` mode | nothing is bundled: Stripe, Paddle and a bank transfer are all "something with `charge()`" |
+| `PaymentGateway` | `createCheckout`, `createPortal`, `verifyWebhook` | nothing is bundled, and settlement is ours: a verified event goes through the same state machine as a charge |
 
 There is deliberately no transaction in the store port. A database-backed store
 can offer one through its own interface; requiring it here would exclude the
@@ -66,6 +67,56 @@ to what a method *means* should arrive with a case that fails on the old
 implementation. `memoryStore()` is a reference implementation that passes them -
 and is not durable, so it does not belong behind anything that takes money.
 
+## A hosted checkout is a second door, not a second model
+
+`charge()` assumes the host calls the provider and gets an answer. A hosted
+checkout cannot: it hands back a URL, the payer leaves, and the outcome arrives
+later as a webhook. `charge()` has no way to say "ask me again on Thursday", so
+the gateway is a separate optional port rather than a widened `ChargeResult`.
+
+```text
+create() -> requires_payment --checkout()--> provider page
+                                     |
+                          verifyWebhook() -> applyEvent()
+                                     |
+                          succeeded / failed / canceled
+```
+
+`applyEvent` is the settlement path, and it is idempotent in the way a webhook
+needs: an event that already landed returns the payment unchanged, so a provider
+retrying delivery is free. Two things it will not do:
+
+- **Guess the payment.** The event must carry the `paymentId` that round-tripped
+  through the provider, because the store port has no lookup by provider
+  reference. A gateway that cannot carry it back cannot settle.
+- **Accept a stranger's event.** An event whose `providerRef` belongs to a
+  different payment is refused rather than applied to the row it names.
+
+`requires_payment -> succeeded` is a legal move on its own. The provider
+confirmed on its own page, so there is no `processing` step for us to observe,
+and inventing one would put an event in the ledger that never happened.
+
+Plans, subscriptions and entitlements are not here. They are product policy: this
+records money and provider references, not what a plan means.
+
+## A refund needs a path
+
+`Provider.refund` is optional, and that used to be a silent failure: a host that
+never wired it recorded a local refund with no money behind it. Now a refund is
+refused unless the provider has a path.
+
+| `refunds` | What happens |
+| --- | --- |
+| `api` (default when `refund` exists) | the provider is called, then the row moves |
+| `manual` | the host settles it elsewhere, the ledger entry says `manual: true` |
+| `none` (default when `refund` is absent) | refused, and nothing is recorded |
+
+The caller's idempotency key is written on the ledger entry as well as sent to
+the provider. The ledger makes a retry replay the first result instead of adding
+the amount to `refunded` twice; the provider's own key covers the narrower crash
+between its call and our row update. Both are needed because a store without a
+transaction cannot close that window from our side.
+
 ## Order of operations
 
 `charge()` records `processing` **before** calling the provider, so a crash in
@@ -73,7 +124,7 @@ between leaves a payment that a provider lookup can resolve. The reverse order
 would leave a charge with no record, which nothing recovers.
 
 `refund()` calls the provider **before** recording, so a provider failure changes
-nothing locally.
+nothing locally, and a retry with the same key replays the recorded result.
 
 `schema.sql` ships as data and is never applied automatically. Apply it with your
 own migration tool and expect to extend it: two products want different
