@@ -30,7 +30,7 @@ full gate chain: capabilities, VAF validation, QoS budgets, and escrow.
   security posture.
 - [Vant dashboard](https://brain.creadev.org) is the browser window into a
   running pod.
-- [Creadev QoS](https://docs.creadev.org/creadev-qos/) is the sibling package for retry, timeouts,
+- [Creadev QoS](https://docs.creadev.org/appstruct/qos/) is the sibling package for retry, timeouts,
   circuit breakers, bulkheads, and throttlers.
-- [creadev-security on GitHub](https://github.com/dhaupin/creadev-security)
+- [creadev-security on GitHub](https://github.com/dhaupin/appstruct/tree/main/lib/security)
   holds the source, tests, and releases.

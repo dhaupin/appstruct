@@ -21,7 +21,7 @@ identifiers a repository deals in.
 npm install @creadev.org/security
 ```
 
-The root [README](https://github.com/dhaupin/creadev-security#readme) carries
+The root [README](https://github.com/dhaupin/appstruct/tree/main/lib/security#readme) carries
 install and quick start. These pages carry the contracts: what each helper
 promises, what it refuses, and which decisions stay with the caller.
 
