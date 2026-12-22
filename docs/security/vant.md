@@ -36,6 +36,6 @@ full gate chain: capabilities, VAF validation, QoS budgets, and escrow.
   running pod.
 - [Creadev QoS](https://docs.creadev.org/creadev-qos/) is the sibling package for retry, timeouts,
   circuit breakers, bulkheads, and throttlers.
-- [creadev-security on GitHub](https://github.com/dhaupin/creadev-security)
-  holds the source, tests, and releases.
+- [creadev-security in appstruct](https://github.com/dhaupin/appstruct/tree/main/lib/security)
+  holds the source and the tests.
 

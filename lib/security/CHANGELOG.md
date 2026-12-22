@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The docs index links to this package inside appstruct (`lib/security`) instead of
+  `dhaupin/creadev-security`, which no longer exists.
+
 ## [0.3.7] - 2026-12-21
 
 The package ships its own docs page, in the tarball and on the site.
