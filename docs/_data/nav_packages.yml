@@ -36,6 +36,10 @@
   items:
   - title: creadev-lock docs
     url: /lock/
+- title: "@creadev.org/log"
+  items:
+  - title: creadev-log docs
+    url: /log/
 - title: "@creadev.org/network"
   items:
   - title: creadev-network docs

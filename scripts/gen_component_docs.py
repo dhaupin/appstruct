@@ -94,6 +94,16 @@ DATA = {
         tasks=[("test expiry, rate limit and token mismatch", "One assertion today. These three are the whole safety story."),
                ("document that it is not distributed", "The name invites the wrong assumption.")],
     ),
+    "log": dict(
+        purpose="Structured logging that redacts before it writes. A key like `password` or `apiKey` is replaced by name, a token in a message or in a URL is replaced by shape, and the entry a sink receives has already been through it - so a sink cannot leak what it was never given. Levels are a threshold; `child()` carries context; a log call never throws, whatever it is handed.",
+        refuses=["A transport: a file, rotation, a `fetch` to a collector. A sink is a function, and shipping is the caller's.",
+                 "Sampling, tracing or metrics. This is one line per event, not a platform.",
+                 "Formatting for humans: entries are JSON, and a pretty printer belongs in a terminal, not in a library.",
+                 "Guessing at an unlabelled secret: a credential under a key called `id` is caught only if its shape says so."],
+        tasks=[("decide whether the console sink should pretty-print on a TTY", "JSON is right for a drain and hard to read in a terminal. The answer today is a `write` override, which every caller has to know about."),
+               ("prove the redaction list against a real incident log", "The patterns are the ones this family has met. A sweep over a week of production lines would say whether they are the right ones."),
+               ("decide whether `child()` may override redaction per scope", "It inherits today. A per-scope `allow` has not come up yet, and inventing an escape hatch early is how it becomes a habit.")],
+    ),
     "network": dict(
         purpose="Fetch with a host allowlist, a circuit breaker, a response cache and latency sampling. The egress edge.",
         refuses=["A browser shim — it uses the platform `fetch`.", "Retry policy of its own — `fetchWithRetry` wraps `qos`.", "Being optional: an empty allowlist allows every host, so callers must set one."],

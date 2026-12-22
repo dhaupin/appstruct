@@ -106,7 +106,7 @@ jobs:
         env:
           TAG_REF: ${{ github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}
-          PACKAGES: '. lib/api lib/auth lib/cache lib/config lib/db lib/encrypt lib/escrow lib/event lib/lock lib/network lib/payments lib/sandbox lib/server lib/storage lib/security lib/tasks lib/qos lib/runtime'
+          PACKAGES: '. lib/api lib/auth lib/cache lib/config lib/db lib/encrypt lib/escrow lib/event lib/lock lib/log lib/network lib/payments lib/sandbox lib/server lib/storage lib/security lib/tasks lib/qos lib/runtime'
           DOCKER_DIRS: ''
         run: |
           set -e

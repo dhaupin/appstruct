@@ -57,6 +57,10 @@ const site = {
         "docker": false
       },
       {
+        "dir": "lib/log",
+        "docker": false
+      },
+      {
         "dir": "lib/network",
         "docker": false
       },
