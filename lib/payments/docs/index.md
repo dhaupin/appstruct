@@ -142,6 +142,25 @@ Two refusals are deliberate:
 An unknown event type returns `[]`. Throwing there would make the endpoint fail
 on a type Stripe adds tomorrow, which is a worse failure than ignoring it.
 
+### A read-back is not the row you wrote
+
+`append()` assigns `seq` with `MAX(seq) + 1` inside the insert, which SQLite
+applies atomically, and then returns that row through `RETURNING`. The second
+half matters as much as the first. The original shape inserted, then asked for
+`ORDER BY seq DESC LIMIT 1`, and under concurrent appends every caller reported
+the last seq: 20 appends returned `20, 20, 20, ...` while the stored ledger was
+correctly `1..20`. The ledger was right and the answer was wrong, which is the
+failure a conformance suite that appends sequentially cannot see.
+
+`update()` is the same rule for the same reason. The version is assigned by
+SQLite in the `UPDATE ... WHERE id = ? AND version = ?`, so the row comes back
+from that statement; a `SELECT` afterwards can observe a later writer and report
+a version this caller never wrote.
+
+So the rule for this store: **a value the database assigned is read from the
+statement that assigned it.** `RETURNING` is the tool, and it needs SQLite 3.35
+or later, which is what D1 and `node:sqlite` both ship.
+
 ### Why the store is a subpath and not a dependency
 
 The core still imports no driver. `store-d1` types its database structurally, so

@@ -12,7 +12,10 @@
  *  2. `update` is `... WHERE id = ? AND version = ?`, so a stale writer changes
  *     zero rows and is told the version it lost to.
  *  3. `seq` is assigned inside the insert (`MAX(seq) + 1` in the same statement),
- *     which SQLite applies atomically, and the ledger has no update path.
+ *     which SQLite applies atomically, and the ledger has no update path. The
+ *     insert also RETURNs the row, because assigning the seq atomically and then
+ *     reading "the latest row" in a second statement hands the caller a seq that
+ *     belongs to another event.
  *
  * `D1_DDL` is the schema. It is exported rather than run on import: a store that
  * migrates on construction is a store that can drop a table when two instances
@@ -144,12 +147,17 @@ export function createD1Store(db: D1Database): PaymentStore {
     },
 
     async update(payment, expectedVersion) {
-      const result = await db
+      // RETURNING, not a read-back by id: the version is assigned by SQLite, so
+      // the row must come from the statement that assigned it. A second SELECT
+      // can see a later writer's row and report a version this caller never
+      // wrote.
+      const row = await db
         .prepare(
           `UPDATE payments
               SET status = ?, amount = ?, currency = ?, refunded = ?, version = version + 1,
                   updated_at = ?, provider_ref = ?, metadata = ?
-            WHERE id = ? AND version = ?`,
+            WHERE id = ? AND version = ?
+          RETURNING ${COLUMNS}`,
         )
         .bind(
           payment.status,
@@ -162,38 +170,28 @@ export function createD1Store(db: D1Database): PaymentStore {
           payment.id,
           expectedVersion,
         )
-        .run();
+        .first<Row>();
 
-      if ((result.meta?.changes ?? 0) === 0) {
+      if (!row) {
         const current = await get(payment.id);
         if (!current) throw new PaymentNotFoundError(payment.id);
         throw new VersionConflictError(payment.id, expectedVersion, current.version);
       }
-
-      // Read back rather than compute: the version was assigned by SQLite, and
-      // a store that returns what it hoped it wrote is not the source of truth.
-      const stored = await get(payment.id);
-      if (!stored) throw new PaymentNotFoundError(payment.id);
-      return stored;
+      return toPayment(row);
     },
 
     async append(entry) {
-      // One statement, so the MAX and the INSERT cannot be split by a writer
-      // that would hand out the same seq twice.
-      await db
-        .prepare(
-          `INSERT INTO payment_ledger (payment_id, seq, at, type, data)
-           SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ? FROM payment_ledger WHERE payment_id = ?`,
-        )
-        .bind(entry.paymentId, entry.at, entry.type, JSON.stringify(entry.data ?? null), entry.paymentId)
-        .run();
-
+      // One statement, and it returns the row it wrote. Assigning the seq
+      // atomically and then asking for "the latest row" is two statements, and
+      // between them another append lands: every caller then reports the last
+      // seq, which is a number belonging to someone else's event.
       const row = await db
         .prepare(
-          `SELECT payment_id, seq, at, type, data FROM payment_ledger
-            WHERE payment_id = ? ORDER BY seq DESC LIMIT 1`,
+          `INSERT INTO payment_ledger (payment_id, seq, at, type, data)
+           SELECT ?, COALESCE(MAX(seq), 0) + 1, ?, ?, ? FROM payment_ledger WHERE payment_id = ?
+           RETURNING payment_id, seq, at, type, data`,
         )
-        .bind(entry.paymentId)
+        .bind(entry.paymentId, entry.at, entry.type, JSON.stringify(entry.data ?? null), entry.paymentId)
         .first<{ payment_id: string; seq: number; at: number; type: string; data: string }>();
       if (!row) throw new PaymentNotFoundError(entry.paymentId);
       return { seq: row.seq, paymentId: row.payment_id, at: row.at, type: row.type, data: JSON.parse(row.data) };
