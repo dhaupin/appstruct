@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+`@creadev.org/security/rate-limit-d1`: the D1 `RateLimitStore` that every edge
+consumer was rewriting, with the four rules those rewrites kept rediscovering.
+
+- `createD1RateLimitStore(db)` - one upsert with a `CASE` on `window_start`, so
+  two isolates cannot both read `0` and both admit. Two concurrent `increment`
+  calls on one key return 1 and 2, never 1 and 1.
+- A stored `window_start` in the future is treated as absent, because a PoP can
+  be seconds ahead of the clock that is asking.
+- `read` reports the row for the requested window or `null`; `reset` deletes.
+- `RATE_LIMIT_DDL` as data, never applied on construction.
+- `pruneRateLimits(db, before)` for a sampled sweep, not a per-request delete. A
+  window ending exactly at the cutoff is kept.
+- The database is typed structurally, so no `@cloudflare/workers-types`. Policy
+  stays in `createRateLimiter`; the store only counts. No scopes, endpoint names
+  or breaker state in the package.
+- Tests run on real SQLite through `node:sqlite`: 15 cases, no network.
+
 The standalone `creadev-security` repository was folded into this monorepo and
 deleted, so its links are gone.
 
