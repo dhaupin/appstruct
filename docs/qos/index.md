@@ -20,7 +20,7 @@ when the thing it depends on is slow, flaky, or gone?
 npm install @creadev.org/qos
 ```
 
-The root [README](https://github.com/dhaupin/creadev-qos#readme) carries install
+The root [README](https://github.com/dhaupin/appstruct/tree/main/lib/qos#readme) carries install
 and quick start. These pages carry the contracts: the defaults, the failure
 semantics, and the bounds that keep a queue from becoming a denial of service.
 
@@ -40,5 +40,5 @@ item, because a caller that sized a queue against the old bound has a bug
 whether or not the type checker noticed.
 
 Part of [Creadev](https://creadev.org). The sibling package is
-[Creadev Security](https://docs.creadev.org/creadev-security).
+[Creadev Security](https://docs.creadev.org/appstruct/security/).
 

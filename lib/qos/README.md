@@ -17,7 +17,7 @@ npm install @creadev.org/qos
 ## Docs
 
 Full contracts and failure semantics live at
-[docs.creadev.org/creadev-qos](https://docs.creadev.org/creadev-qos). Each page
+[docs.creadev.org/appstruct/qos](https://docs.creadev.org/appstruct/qos/). Each page
 is also readable in the repo:
 
 - [retry](./docs/retry.md) - `withRetry`, `retryable`, `CircuitBreaker`
