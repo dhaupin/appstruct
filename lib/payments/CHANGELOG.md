@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+The grant port, decided in #76 and implemented here: entitlement is a different
+record from money, and every lane was reimplementing it.
+
+- `Grant` with `kind: 'subscription' | 'license'`, `status`, optional
+  `paymentId`, optional `periodEnd`, and `metadata` for the tier. No plan names,
+  limits, prices or provider references in the package.
+- `GrantStore` port with `insert`, `get`, `findBySubject` and a version-guarded
+  `update`; `grantConformance` (nine cases) and `memoryGrantStore()`.
+- `createGrants({ store, now?, newId? })` with `grant`, `applyEvent`, `get` and
+  `forSubject`. `applyEvent` refuses an illegal transition by name and treats an
+  event that changes nothing as a no-op, so a redelivered webhook is not a
+  conflict.
+- `effectiveStatus(grant, at)` and `isEntitled(grant, at)`: a canceled grant
+  keeps access until `periodEnd`, and an active one past its period end reads as
+  expired without anything being written.
+- A subscription requires `periodEnd`; a license may omit it and cannot be
+  `past_due`. Both rules are enforced in the service and in `GRANT_DDL`.
+- `@creadev.org/payments/grant-d1`: `createD1GrantStore` and `GRANT_DDL` as data.
+  `insert` and `update` are one statement each; a failed update tells a missing
+  grant from a stale version.
+
 ## [0.4.0] - 2026-12-22
 
 The store now refuses what the port promised it refused. `STORE_PORT_VERSION` is

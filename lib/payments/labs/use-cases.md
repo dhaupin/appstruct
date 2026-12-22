@@ -101,6 +101,10 @@ interface Grant {
 }
 ```
 
+Shipped in `payments 0.5.0` as `createGrants`, `GrantStore`, `grantConformance`,
+`memoryGrantStore()` and `@creadev.org/payments/grant-d1`. The store assigns
+`version`, so `Grant` carries one; everything else here is as written.
+
 Why a grant and not a subscription port:
 
 - **Gistory needs both kinds from one port.** A plan renews; a lifetime licence

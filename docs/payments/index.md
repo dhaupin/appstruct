@@ -84,6 +84,57 @@ database, and a caller is not the only writer:
   `revoke update, delete` in `schema.sql`. A ledger you can rewrite is a ledger
   that cannot prove anything.
 
+## The grant: entitlement, not money
+
+The ledger records money. A grant records what the buyer is entitled to, and
+which payment bought it. They are different lifetimes: a payment settles once,
+a subscription is entitled until its period ends, and keeping both in one row is
+how a billing system ends up unable to answer "does this user still have pro?".
+
+```ts
+const grants = createGrants({ store: memoryGrantStore() });
+
+const pro = await grants.grant({
+  subject: 'user_1',
+  kind: 'subscription',          // renews: periodEnd is required
+  periodEnd: at,
+  paymentId: 'pay_1',
+  metadata: { tier: 'pro', sites: '20' },
+});
+
+await grants.applyEvent({ type: 'cancel', id: pro.id });
+```
+
+Two kinds, because they fail differently: a `subscription` renews, so it has a
+`periodEnd` and can be `past_due`; a `license` does not renew, so it may have no
+`periodEnd` at all and cannot be `past_due`. A lifetime purchase is a license.
+
+What is deliberately absent: plan names, limits, prices, provider references. A
+tier is `metadata: { tier: 'pro', sites: '20' }`, because the package has no
+business knowing what "pro" means. `paymentId` is optional, because a comp or a
+manual code has no payment row and inventing one would put a lie in the ledger.
+
+`canceled` is not `expired`. A cancellation stops the renewal and keeps access
+until `periodEnd`; expiry is what ends it. `effectiveStatus(grant, at)` answers
+what the grant means right now without writing anything, because a clock is not
+an event and a read that mutates a row is a read that can fail.
+
+Events are explicit and an event that changes nothing is a no-op, so a webhook
+delivered twice does not become a version conflict:
+
+| event | from | to |
+| --- | --- | --- |
+| `renew` | active, past_due | active, new `periodEnd` |
+| `cancel` | active, past_due | canceled, `periodEnd` kept |
+| `mark_past_due` | active | past_due |
+| `expire` | active, past_due, canceled | expired |
+| `reactivate` | canceled, past_due, expired | active |
+
+Anything else throws `InvalidGrantTransitionError` naming the event and the
+status it could not leave. `GrantStore` gets `grantConformance` (nine cases) and
+`memoryGrantStore()`; `@creadev.org/payments/grant-d1` is the D1 store, with
+`GRANT_DDL` as data.
+
 ## A hosted checkout is a second door, not a second model
 
 `charge()` assumes the host calls the provider and gets an answer. A hosted
