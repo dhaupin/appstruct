@@ -9,6 +9,11 @@ describe('the payment state machine', () => {
     expect(canTransition('partially_refunded', 'refunded')).toBe(true);
   });
 
+  it('lets a hosted checkout confirm from requires_payment, with no observed processing', () => {
+    expect(canTransition('requires_payment', 'succeeded')).toBe(true);
+    expect(canTransition('created', 'succeeded')).toBe(false);
+  });
+
   it('refuses what cannot happen, and names the legal set', () => {
     expect(() => assertTransition('succeeded', 'processing')).toThrow(InvalidTransitionError);
     try {
