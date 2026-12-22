@@ -170,7 +170,8 @@ to use.
 | `maxDelayMs` | `30000` | Delay cap |
 | `timeout` / `ms` | `15000` | Per-attempt timeout |
 | `retryStatuses` | `[408, 429, 500, 502, 503, 504]` | Statuses to retry |
-| `retryUnsafeMethods` | `false` | Retry `POST`/`PATCH` |
+| `retryUnsafeMethods` | `false` | Retry `POST`/`PATCH`; requires `idempotencyKey` |
+| `idempotencyKey` | none | Same key on every attempt |
 
 ### Throttler
 

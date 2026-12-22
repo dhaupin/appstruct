@@ -110,7 +110,9 @@ opts into an unbounded or unparseable one.
 
 | Method | Description |
 |-------|-------------|
-| `new RateLimiter(opts)` | Create limiter with `maxRequests`, `windowMs`, `cleanupIntervalMs` |
+| `new RateLimiter(opts)` | Per-process limiter with `maxRequests`, `windowMs`, `cleanupIntervalMs` |
+| `createRateLimiter(opts)` | Same policy over a `RateLimitStore`, for edge and multi-instance |
+| `memoryRateLimitStore()` | Reference store: one process, or a test |
 | `limiter.check(key)` | Check if request allowed, returns `{ allowed, remaining, retryAfter }` |
 | `limiter.reset(key)` | Reset limiter for key |
 | `limiter.resetAll()` | Reset all limiters |

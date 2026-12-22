@@ -34,13 +34,44 @@ export interface QoSFetchOptions extends TimeoutOptions {
   retryStatuses?: number[];
   /** Alias for TimeoutOptions.ms */
   timeout?: number;
-  /** Retry POST/PATCH too (default: false; they may not be idempotent) */
+  /**
+   * Retry POST/PATCH too (default: false; they may not be idempotent). Refused
+   * without `idempotencyKey`: a retried POST with no key is the double-charge
+   * this option is meant to make safe, not to cause.
+   */
   retryUnsafeMethods?: boolean;
+  /**
+   * A key sent on every attempt, so the provider collapses a retry onto the
+   * first request. Required when retrying a non-idempotent method.
+   */
+  idempotencyKey?: string;
+  /** Header the key travels in (default: `Idempotency-Key`). */
+  idempotencyHeader?: string;
 }
 
 /** Default retryable status codes */
 const DEFAULT_RETRY_STATUSES = [408, 429, 500, 502, 503, 504];
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']);
+const DEFAULT_IDEMPOTENCY_HEADER = 'Idempotency-Key';
+// Printable ASCII without the control characters that would split a header.
+const IDEMPOTENCY_KEY_SHAPE = /^[\x20-\x7e]{1,255}$/;
+
+function idempotencyHeaders(
+  init: RequestInit,
+  key: string,
+  headerName: string,
+): Headers {
+  if (!IDEMPOTENCY_KEY_SHAPE.test(key) || key.trim() !== key) {
+    throw new RangeError('idempotencyKey must be 1-255 printable ASCII characters, without surrounding space');
+  }
+  const headers = new Headers(init.headers);
+  const existing = headers.get(headerName);
+  if (existing !== null && existing !== key) {
+    throw new RangeError(`${headerName} is already set to a different value`);
+  }
+  headers.set(headerName, key);
+  return headers;
+}
 
 class RetryableResponseError extends Error {
   constructor(readonly response: Response) {
@@ -68,14 +99,28 @@ export async function qosFetch(
     timeout,
     retryStatuses = DEFAULT_RETRY_STATUSES,
     retryUnsafeMethods = false,
+    idempotencyKey,
+    idempotencyHeader = DEFAULT_IDEMPOTENCY_HEADER,
     ...fetchInit
   } = options;
 
   const timeoutMs = timeout ?? ms ?? 15000;
   const method = (fetchInit.method ?? 'GET').toUpperCase();
-  const canRetry = retryUnsafeMethods || IDEMPOTENT_METHODS.has(method);
+  const idempotentMethod = IDEMPOTENT_METHODS.has(method);
+  if (retryUnsafeMethods && !idempotentMethod && !idempotencyKey) {
+    throw new RangeError(
+      `qosFetch: retryUnsafeMethods on ${method} needs an idempotencyKey, or the provider cannot tell a retry from a second request`,
+    );
+  }
 
-  const doFetch = () => fetchWithTimeout(url as string, { ...fetchInit, timeoutMs });
+  // Built once, outside the retry loop, so every attempt carries the same key.
+  const requestInit: RequestInit = idempotencyKey
+    ? { ...fetchInit, headers: idempotencyHeaders(fetchInit, idempotencyKey, idempotencyHeader) }
+    : fetchInit;
+
+  const canRetry = retryUnsafeMethods || idempotentMethod;
+
+  const doFetch = () => fetchWithTimeout(url as string, { ...requestInit, timeoutMs });
   if (!canRetry) return doFetch();
 
   const fetchOnce = async () => {

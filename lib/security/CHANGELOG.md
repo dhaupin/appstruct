@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+Edge defaults, and a limiter that can be a budget across instances.
+
+- `getClientIP` reads `CF-Connecting-IP` only. `X-Forwarded-For`, `X-Real-IP` and
+  `True-Client-IP` are client-controlled unless your own proxy overwrites them,
+  so they are an opt-in: `getClientIP(headers, { headers: [...] })`, with
+  `FORWARDED_IP_HEADERS` exported for the call site that means it. A value that
+  is not shaped like an address is refused instead of returned.
+- `getCsp()` no longer defaults to `'unsafe-inline'` in `style-src`, and no
+  longer defaults `connect-src` to an application host. Every directive starts
+  at `'self'`; callers add what the app needs.
+- `getSecurityHeaders()` no longer sends `X-XSS-Protection`. The legacy auditor
+  has its own XSS bugs and the browsers that ship it honour CSP.
+- `createRateLimiter({ store })`: the same policy over a `RateLimitStore`, so a
+  D1, Redis or Durable Object store enforces one budget across instances.
+  `memoryRateLimitStore()` is the reference store and the right one for a test.
+  Windows are aligned to `windowStart` so instances agree without coordinating.
+- `RateLimiter` is unchanged and is documented as per-process: it is not an
+  abuse boundary behind more than one instance or across a restart.
+
+Breaking: a caller that relied on the old `getClientIP` reading
+`X-Forwarded-For`, on the old CSP default, or on `X-XSS-Protection` has to say
+so now. Each is a one-line change at the call site.
+
+
 ### Added
 
 - `regex-safety`: `validatePattern`, `compilePattern`, `isSafePattern`,

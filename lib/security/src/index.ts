@@ -23,8 +23,21 @@
  * ============================================================================
  */
 
-export { RateLimiter, debounce, throttle, rafThrottle } from './rate-limit.js';
-export type { RateLimitOptions, CheckResult } from './rate-limit.js';
+export {
+  RateLimiter,
+  createRateLimiter,
+  memoryRateLimitStore,
+  debounce,
+  throttle,
+  rafThrottle,
+} from './rate-limit.js';
+export type {
+  RateLimitOptions,
+  CheckResult,
+  RateLimitStore,
+  StoreRateLimiter,
+  StoreRateLimiterOptions,
+} from './rate-limit.js';
 
 export {
   sanitizePath,
@@ -35,8 +48,9 @@ export {
   getSecurityHeaders,
   getCsp,
   getClientIP,
+  FORWARDED_IP_HEADERS,
 } from './sanitize.js';
-export type { ValidationResult, WafOptions } from './sanitize.js';
+export type { ValidationResult, WafOptions, ClientIpOptions } from './sanitize.js';
 
 export {
   validateUUID,

@@ -194,7 +194,8 @@ export function getSecurityHeaders(): Record<string, string> {
   return {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
-    'X-XSS-Protection': '1; mode=block',
+    // X-XSS-Protection is deliberately absent: the legacy auditor it turns on
+    // has its own XSS bugs, and every browser that ships it also honours CSP.
     'Referrer-Policy': 'strict-origin-when-cross-origin',
   };
 }
@@ -206,12 +207,17 @@ export function getCsp(options: {
   imgSrc?: string[];
   connectSrc?: string[];
 } = {}): string {
+  // Safe by default means self and nothing else. A policy that starts with
+  // 'unsafe-inline' or an application's API host is a policy for one app, and
+  // whoever copies it inherits an allowance they never chose. Callers add what
+  // they need; img-src keeps `https:` and `data:` because an image source is not
+  // a script source.
   const defaults = {
     scriptSrc: ["'self'"],
-    styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+    styleSrc: ["'self'"],
     imgSrc: ["'self'", 'https:', 'data:'],
     // Localhost is intentionally not in the default; add it explicitly for dev.
-    connectSrc: ["'self'", 'https://api.github.com'],
+    connectSrc: ["'self'"],
   };
   
   const merged = {
@@ -238,35 +244,61 @@ export function getCsp(options: {
 // CLIENT IP DETECTION
 // ============================================================================
 
-const CLIENT_IP_HEADERS = [
-  'CF-Connecting-IP',
-  'True-Client-IP',
-  'X-Real-IP',
-  'X-Forwarded-For',
-];
+/**
+ * Headers a proxy you control overwrites. `X-Forwarded-For` is the one every
+ * caller can forge: an edge that strips inbound copies makes it trustworthy,
+ * and nothing else does.
+ */
+export const FORWARDED_IP_HEADERS = ['X-Real-IP', 'X-Forwarded-For'] as const;
+
+/** Cloudflare overwrites this one at the edge, so it is the only default. */
+const DEFAULT_CLIENT_IP_HEADERS = ['CF-Connecting-IP'] as const;
+
+const IP_SHAPE = /^[0-9A-Fa-f:.]{2,45}$/;
+
+export interface ClientIpOptions {
+  /**
+   * Exact header names to consult, in order. The caller is asserting that a
+   * proxy it controls sets every one of them, because the value goes straight
+   * into rate-limit keys and logs.
+   */
+  headers?: readonly string[];
+}
 
 /**
- * Get real client IP from proxy headers.
- * Accepts Headers object or plain record of header name -> value.
+ * Get the client IP from a header a trusted proxy set.
  *
- * Trust boundary: these headers are client-controlled unless the app sits
- * behind a proxy that overwrites them (Cloudflare sets CF-Connecting-IP).
- * Do not use the result for authorization without that guarantee.
+ * Only `CF-Connecting-IP` is read by default: Cloudflare strips inbound copies,
+ * so a forged value cannot survive the edge. Everything else in
+ * `FORWARDED_IP_HEADERS` is client-controlled unless your own proxy overwrites
+ * it, so those are an explicit opt-in:
+ *
+ * ```ts
+ * getClientIP(headers, { headers: ['CF-Connecting-IP', ...FORWARDED_IP_HEADERS] });
+ * ```
+ *
+ * The value is checked against an address shape before it is returned: a helper
+ * that hands back attacker text is the bug it is supposed to prevent.
  */
-export function getClientIP(headers: Headers | Record<string, string>): string | null {
-  const getHeader = (name: string): string | null => {
-    if (headers instanceof Headers) {
-      return headers.get(name);
+export function getClientIP(
+  headers: Headers | Record<string, string>,
+  options: ClientIpOptions = {},
+): string | null {
+  const lookup = (name: string): string | null => {
+    if (headers instanceof Headers) return headers.get(name);
+    const target = name.toLowerCase();
+    for (const [key, value] of Object.entries(headers as Record<string, string>)) {
+      if (key.toLowerCase() === target) return value ?? null;
     }
-    return (headers as Record<string, string>)[name] || null;
+    return null;
   };
 
-  for (const headerName of CLIENT_IP_HEADERS) {
-    const value = getHeader(headerName);
-    if (value) {
-      if (headerName === 'X-Forwarded-For') return value.split(',')[0].trim();
-      return value;
-    }
+  for (const headerName of options.headers ?? DEFAULT_CLIENT_IP_HEADERS) {
+    const value = lookup(headerName);
+    if (!value) continue;
+    // A comma list is a proxy chain; the first entry is the original client.
+    const first = value.split(',')[0].trim();
+    if (IP_SHAPE.test(first)) return first;
   }
   return null;
 }

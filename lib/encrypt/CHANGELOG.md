@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-22
+
+- `encrypt()` no longer builds its base64 with `String.fromCharCode(...combined)`.
+  A spread passes one argument per byte, so a multi-megabyte payload threw
+  `RangeError: Maximum call stack size exceeded`. The conversion now goes
+  through the chunked helper `seal()` already used. The wire format is
+  unchanged: standard base64 of salt, iv, ciphertext and tag.
+
 ## [0.4.1] - 2026-12-21
 
 The package ships its own docs page, in the tarball and on the site.

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+- `qosFetch` takes `idempotencyKey` and `idempotencyHeader`. The header is built
+  once, outside the retry loop, so every attempt carries the same key and the
+  provider can collapse a retry onto the first request.
+- `retryUnsafeMethods: true` on a non-idempotent method now requires a key and
+  is refused without one. The option existed to make a retry safe; retrying a
+  POST the provider cannot recognise was the failure it was meant to prevent.
+- A key that is not printable ASCII, or that disagrees with an `Idempotency-Key`
+  the caller already set, is refused before the first attempt.
+
+Breaking: a caller that set `retryUnsafeMethods` without a key now gets a
+`RangeError` at the call site instead of a silent unsafe retry.
+
+
 ## [0.4.1] - 2026-12-21
 
 The package ships its own docs page, in the tarball and on the site.

@@ -127,16 +127,105 @@ describe('qosFetch', () => {
     vi.unstubAllGlobals();
   });
 
-  it('retries POST when retryUnsafeMethods is true', async () => {
+  it('refuses retryUnsafeMethods on a POST without an idempotency key', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      qosFetch('https://example.com', { method: 'POST', retryUnsafeMethods: true, retries: 1, timeout: 50 }),
+    ).rejects.toThrow(/needs an idempotencyKey/);
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('retries POST when retryUnsafeMethods is true and a key is supplied', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response('', { status: 500 }))
       .mockResolvedValueOnce(new Response('ok', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     const res = await qosFetch('https://example.com', {
-      method: 'POST', retryUnsafeMethods: true, retries: 1, baseDelayMs: 1, timeout: 50,
+      method: 'POST', retryUnsafeMethods: true, idempotencyKey: 'checkout:sub_123',
+      retries: 1, baseDelayMs: 1, timeout: 50,
     });
     expect(res.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  it('sends the same idempotency header on every attempt', async () => {
+    const seen: Array<string | null> = [];
+    const fetchMock = vi.fn().mockImplementation((_url, init: RequestInit) => {
+      seen.push(new Headers(init.headers).get('Idempotency-Key'));
+      return Promise.resolve(seen.length < 3 ? new Response('', { status: 503 }) : new Response('ok', { status: 200 }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await qosFetch('https://example.com', {
+      method: 'PATCH', retryUnsafeMethods: true, idempotencyKey: 'refund:pay_1',
+      retries: 2, baseDelayMs: 1, timeout: 50,
+    });
+
+    expect(res.status).toBe(200);
+    expect(seen).toEqual(['refund:pay_1', 'refund:pay_1', 'refund:pay_1']);
+    vi.unstubAllGlobals();
+  });
+
+  it('honours a custom idempotency header and keeps the caller\'s other headers', async () => {
+    const fetchMock = vi.fn().mockImplementation((_url, init: RequestInit) => {
+      const headers = new Headers(init.headers);
+      expect(headers.get('X-Request-Id')).toBe('r-1');
+      expect(headers.get('X-Idempotency')).toBe('k-1');
+      return Promise.resolve(new Response('ok', { status: 200 }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await qosFetch('https://example.com', {
+      method: 'POST', retryUnsafeMethods: true, idempotencyKey: 'k-1', idempotencyHeader: 'X-Idempotency',
+      headers: { 'X-Request-Id': 'r-1' }, retries: 0, timeout: 50,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('refuses a key that conflicts with a header the caller already set', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      qosFetch('https://example.com', {
+        method: 'POST', retryUnsafeMethods: true, idempotencyKey: 'k-1',
+        headers: { 'Idempotency-Key': 'other' }, retries: 1, timeout: 50,
+      }),
+    ).rejects.toThrow(/already set to a different value/);
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('refuses a key that is not header-safe', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      qosFetch('https://example.com', {
+        method: 'POST', retryUnsafeMethods: true, idempotencyKey: 'bad\r\nX-Injected: 1', retries: 1, timeout: 50,
+      }),
+    ).rejects.toThrow(/printable ASCII/);
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('still applies the timeout to a keyed retry', async () => {
+    const fetchMock = vi.fn().mockImplementation((_url, init: RequestInit) => new Promise((_resolve, reject) => {
+      init.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      qosFetch('https://example.com', {
+        method: 'POST', retryUnsafeMethods: true, idempotencyKey: 'k-1', retries: 1, baseDelayMs: 1, timeout: 10,
+      }),
+    ).rejects.toThrow();
     vi.unstubAllGlobals();
   });
 
