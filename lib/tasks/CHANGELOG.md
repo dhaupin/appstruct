@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-21
+
+### Fixed
+
+- `creadev-tasks --version` answers with the package version. The release
+  ladder probes an installed bin for its version, so 0.1.2 published and then
+  failed the verify leg: the CLI read `--version` as a command name and printed
+  usage instead.
+
 ## [0.1.2] - 2026-12-21
 
 The package ships its own docs page, in the tarball and on the site.

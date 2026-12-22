@@ -13,6 +13,7 @@
  *   creadev-tasks fmt    [dir]           rewrite every lane file and the README
  *   creadev-tasks index  [dir]           rewrite the store's README only
  *   creadev-tasks migrate <file> --out <dir> --date YYYY-MM-DD
+ *   creadev-tasks --version              print the package version
  *
  * Exit codes: 0 clean, 1 problems found, 2 the command was wrong.
  */
@@ -27,6 +28,9 @@ import { readStore } from './read.js'
 import { formatLane, parseLane, type Task, type TaskStatus } from './store.js'
 import { renderIndex, validateIndex } from './validate.js'
 import { validateReports } from './validate.js'
+
+/** Kept beside the package version by a test, so the two cannot drift. */
+export const VERSION = '0.1.3'
 
 interface Args {
   command: string
@@ -271,6 +275,14 @@ function fmt(dir: string): number {
 }
 
 function main(argv: string[]): number {
+  // `--version` answers before parsing: the release ladder probes an installed
+  // bin for its version, and a CLI that answers usage instead reads as no
+  // version at all.
+  if (argv[0] === '--version' || argv[0] === '-v' || argv[0] === 'version') {
+    process.stdout.write(`${VERSION}\n`)
+    return 0
+  }
+
   const { command, positional, flags } = parseArgs(argv)
   // Where the store is: `--dir` always wins. Only the commands whose first
   // positional really is a directory fall back to it, so `close <KEY>` cannot
@@ -308,7 +320,7 @@ function main(argv: string[]): number {
       return migrate(source, flags.out ?? 'labs/tasks', flags.date ?? new Date().toISOString().slice(0, 10))
     }
     default:
-      console.error(`tasks: unknown command "${command}" (check, list, add, close, set, log, mint, fmt, index, migrate)`)
+      console.error(`tasks: unknown command "${command}" (check, list, add, close, set, log, mint, fmt, index, migrate, --version)`)
       return 2
   }
 }
