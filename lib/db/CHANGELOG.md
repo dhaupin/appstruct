@@ -2,6 +2,35 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
+Migrations ship as an entry point, because applying an app-owned set of SQL files
+is mechanism and the schema is still the app's.
+
+- `@creadev.org/db/migrate`: `migrate({ db, files, table, mode })` applies
+  `NNNN_name.sql` files in lexical order and records `(name, checksum,
+  applied_at)` in a ledger. `mode` is `apply`, `plan` or `check`; `check` throws
+  `MIGRATION_PENDING` so a CI gate fails instead of passing quietly.
+- A migration whose contents changed after it was applied throws
+  `MIGRATION_CHANGED` and names itself. It is refused before any pending file
+  runs, so a changed history stops the run rather than half-applying a newer
+  file. `MIGRATION_FAILED` names the file that broke and leaves the ledger at the
+  last good step.
+- The checksum is FNV-1a, the algorithm the ledger it replaces already used, so
+  an existing database does not read every applied migration as changed.
+- A file name that is not `NNNN_name.sql` and a ledger table name that is not a
+  table name are both refused before a statement runs. The table name is
+  interpolated, never parameterised.
+- `@creadev.org/db/migrate/node`: `filesFromDirectory(dir)`, the only part that
+  touches a filesystem, kept in its own entry point so a Worker build never sees
+  `node:fs`.
+
+Verified against the reference it replaces: Gistory's 14 migrations apply to a
+fresh database through this runner, a second run applies nothing, and the
+resulting shape matches its `schema.sql` object for object.
+
+Additive. No existing export changed meaning.
+
 ## [0.1.3] - 2026-12-22
 
 Documentation only: the D1 question is answered rather than left implied.

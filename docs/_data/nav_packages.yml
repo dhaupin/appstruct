@@ -18,6 +18,8 @@
   items:
   - title: creadev-db docs
     url: /db/
+  - title: Migrations
+    url: /db/migrate/
 - title: "@creadev.org/encrypt"
   items:
   - title: creadev-encrypt docs

@@ -82,9 +82,15 @@ binding is the honest shape, and adding `db` in between only adds a lie.
 
 ## What it is not
 
-No query builder, no migrations, no schema, no retry. Those are decisions about a
-database, and this package deliberately makes none of them: it holds the
-connections and it keeps the transaction boundary honest.
+No query builder, no schema, no retry. Those are decisions about a database, and
+this package deliberately makes none of them: it holds the connections and it
+keeps the transaction boundary honest.
+
+Applying an app-owned set of SQL files is mechanism rather than schema, so it
+does ship, as a separate entry point: [Migrations]({{ '/db/migrate/' | relative_url }}) applies
+`NNNN_name.sql` files in order, records a checksum, and refuses a file that
+changed after it ran. It never runs on import, and it never decides what a table
+means. The schema stays the app's.
 
 The [payments]({{ '/payments/' | relative_url }}) package sits on a store port like this one
 without importing it, which is the point of keeping the driver out.
