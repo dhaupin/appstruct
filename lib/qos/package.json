@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/qos",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "type": "module",
   "description": "Shared QoS utilities - retry, timeout, circuit breaker, http utilities",
   "keywords": [
@@ -60,6 +60,16 @@
       "require": {
         "types": "./dist/cjs/timeout.d.ts",
         "default": "./dist/cjs/timeout.js"
+      }
+    },
+    "./clock": {
+      "import": {
+        "types": "./dist/clock.d.ts",
+        "default": "./dist/clock.js"
+      },
+      "require": {
+        "types": "./dist/cjs/clock.d.ts",
+        "default": "./dist/cjs/clock.js"
       }
     },
     "./bulkhead": {

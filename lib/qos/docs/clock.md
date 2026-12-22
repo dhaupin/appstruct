@@ -13,8 +13,11 @@ timers in this package measure durations, and `Date.now()` is a wall clock: NTP
 steps it, a container resyncs it, a laptop resumes from sleep and it jumps by
 hours in either direction. Every duration measured against it inherits the jump.
 
+Both live behind `@creadev.org/qos/clock`, so a package that only needs time
+does not pull the whole of `qos`:
+
 ```typescript
-import { createClock } from '@creadev.org/qos';
+import { createClock } from '@creadev.org/qos/clock';
 
 const clock = createClock();      // performance.now(), monotonic
 clock.now();                       // milliseconds
@@ -86,8 +89,9 @@ check calls that fresh, which is exactly how a backwards step admits a replay.
 
 | Call site | Kind | Decision |
 | --- | --- | --- |
-| `auth` `validateSession` (`Date.now() > expiresAt`) | freshness | should refuse: a backwards step extends a session past its TTL. Not wired yet - `auth` has no dependency on `qos`, and adding that edge is a layer decision, not a bug fix |
-| `auth` `isLockedOut` | freshness, in the admitting direction | should refuse: a forwards step releases a lockout early. Same follow-up |
+| `auth` `validateSession` | duration | **decided**: the deadline is a monotonic duration from `createClock`, so a step cannot extend a session. Nothing to refuse - the answer is measured, not guessed |
+| `auth` `isLockedOut` | duration | **decided**: same, on the same clock |
+| `auth` `restoreSessions` | freshness: a stored `expiresAt` against the wall clock | **decided**: `createClockGuard().assertTrusted('restoring sessions')`, so a step is `ClockUntrustedError` rather than an extended or voided session |
 | `escrow` `canUseQuota` window | duration | answers on `Date.now()` today; moving it to the monotonic clock is a duration fix, not a refusal |
 | `escrow` approval `timestamp` | recorded, never compared | nothing to decide |
 | `security` rate-limit windows, firewall timing | duration | as `escrow` |

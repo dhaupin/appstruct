@@ -1,5 +1,5 @@
 /**
- * Time, split in two.
+ * Time, split in two - and the guard for the one question that needs it.
  *
  * The wall clock is for **display** and for **comparing across machines**: it is
  * the number a person reads and the number another host agrees with. It is also
@@ -9,32 +9,35 @@
  *   - a session whose `expiresAt` is an hour in the future becomes valid for
  *     another hour when the clock steps back, because the comparison never
  *     reaches it;
- *   - a lockout armed for five minutes stays armed for an hour, because
- *     `now < lockedUntil` stays true;
+ *   - a lockout armed for five minutes stays armed for an hour;
  *   - a forwards step does the opposite and ends both early.
  *
- * A monotonic source advances at one rate and never jumps, so every deadline in
- * this package is measured on it. The wall clock is still recorded on the
- * session, because `expiresAt` is what an admin screen shows and what a second
- * host would compare against.
+ * So every deadline in this package is a duration on a monotonic source, and
+ * `qos` owns that source: `createClock` clamps a source that goes backwards, so
+ * a deadline can stall but never un-expire. `auth` does not re-implement the
+ * clamp, and it does not import the whole of `qos` to get it - the subpath is
+ * `@creadev.org/qos/clock`.
  *
- * ## The refusal, and why it is this one
+ * ## The one wall comparison, and its guard
  *
- * `qos 0.6.0` ships `createClockGuard`, which refuses freshness answers while
- * the wall clock is untrusted. `auth` does not adopt it, and the reason is
- * narrow: nothing here compares a wall stamp that came from outside the process.
- * Sessions and lockouts are created and checked in one process, so a monotonic
- * deadline is not a guess to be refused - it is the answer. Adopting the guard
- * would add a dependency edge from a security package to a reliability package
- * with no call site to justify it. If `auth` ever grows a session it can restore
- * from a stored wall stamp, that is the trigger to adopt the guard, and the
- * refusal will be `ClockUntrustedError` at that call.
+ * A stored session is different. `expiresAt` in a serialized record is a wall
+ * stamp, and `restoreSessions` has to ask how much of it is left - the exact
+ * comparison a step corrupts. That is what `createClockGuard` answers: it
+ * samples wall and monotonic time together, and while they disagree by more than
+ * a budget it refuses with `ClockUntrustedError` instead of guessing. Trust
+ * returns after the clock has been calm for `settleMs`.
  *
- * The one degraded case is named instead of hidden: a runtime with no monotonic
- * source falls back to the wall clock, and `monotonicSource` says so. A caller
- * that cannot accept the fallback asks for `requireMonotonic`, and gets
- * `MonotonicClockUnavailableError` rather than a quiet weakening.
+ * In-memory deadlines do not go through the guard. They are measured, not
+ * guessed, so refusing them would reject answers that are still exactly right.
  */
+
+import {
+  createClock,
+  createClockGuard,
+  ClockUntrustedError,
+  type ClockGuard,
+  type ClockGuardOptions,
+} from '@creadev.org/qos/clock';
 
 export interface AuthClock {
   /** Wall-clock milliseconds. For `expiresAt`, display and cross-machine comparison. */
@@ -79,10 +82,11 @@ function detectMono(): (() => number) | null {
 export function createAuthClock(options: AuthClockOptions = {}): AuthClock {
   const wall = options.wall ?? Date.now;
   const mono = options.mono === undefined ? detectMono() : options.mono;
+  const clock = createClock(mono ?? wall);
 
   return {
     wall,
-    monotonic: mono ?? wall,
+    monotonic: () => clock.now(),
     monotonicSource: mono !== null,
   };
 }
@@ -99,3 +103,11 @@ export function requireMonotonicClock(clock: AuthClock = systemClock): AuthClock
   if (!clock.monotonicSource) throw new MonotonicClockUnavailableError();
   return clock;
 }
+
+/** The guard for wall stamps, so a caller can share the one `auth` uses. */
+export function createAuthGuard(options?: ClockGuardOptions): ClockGuard {
+  return createClockGuard(options);
+}
+
+export { ClockUntrustedError };
+export type { ClockGuard, ClockGuardOptions, ClockGuardStats } from '@creadev.org/qos/clock';

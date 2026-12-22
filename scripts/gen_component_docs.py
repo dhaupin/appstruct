@@ -53,11 +53,11 @@ DATA = {
                ("decide whether it should call `network` instead of `fetch`", "It bypasses the allowlist today, so `api` and `network` disagree about which hosts are reachable.")],
     ),
     "auth": dict(
-        purpose="Sessions and tokens: issue, verify, expire. Small enough to read in one sitting, which is the point for anything holding a credential. Deadlines are measured on a monotonic clock; the wall clock is for display.",
+        purpose="Sessions and tokens: issue, verify, expire, and survive a restart. Small enough to read in one sitting, which is the point for anything holding a credential. Deadlines are monotonic durations from `qos`; the wall clock is for display, and the one wall comparison - a restored session - goes through `qos`'s clock guard.",
         refuses=["Password storage or hashing policy — that is `encrypt`.", "A user database.", "Transport security — that is the caller's TLS.",
-                 "A dependency on `qos` for its clock guard: nothing here compares a wall stamp from outside the process, so the guard would have no call site. See the clock note in the repo AGENTS.md."],
+                 "Storing the monotonic deadline in a serialized session: it is local to the process that armed it, so a restore recomputes one from the wall stamp - and refuses through a clock step rather than guessing."],
         tasks=[("document the token format", "Nothing states whether a token is opaque or self-describing, which decides whether it can be verified without state."),
-               ("decide what a persisted session would need", "Restoring a session from a stored wall stamp is the case that needs `createClockGuard`; until then, deadlines are monotonic and local.")],
+               ("decide whether a token is stored or hashed", "`exportSessions` carries raw bearer tokens because `validateToken` compares them. Storing a digest would make the dump less dangerous and the compare still constant-time.")],
     ),
     "cache": dict(
         purpose="An LRU with TTL, sized, with hit/miss/eviction stats. The one thing every service needs and nobody wants to write twice.",

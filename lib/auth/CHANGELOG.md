@@ -2,6 +2,35 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+`auth` depends on `qos` for time, and a session can now outlive the process that
+issued it.
+
+- `@creadev.org/qos/clock` is the import: `createClock` supplies the monotonic
+  source (so a deadline is a clamped duration, not a wall guess) and
+  `createClockGuard` supplies the freshness guard. `auth` no longer carries its
+  own clamp.
+- `exportSessions()` returns `{ id, token, createdAt, expiresAt, data }` and
+  `restoreSessions(records, { maxLifetimeMs? })` adopts them, recomputing each
+  deadline from what is left of `expiresAt` so a restart does not restart the
+  expiry. It reports `{ restored, expired, implausible }`.
+- A restored session is the one wall-stamp comparison in the package, so it goes
+  through `createClockGuard().assertTrusted('restoring sessions')`: a clock step
+  is a `ClockUntrustedError`, not a session that outlives its expiry or one that
+  is voided early. The guard is injectable as `AuthOptions.guard`, and
+  `createAuthGuard` is exported so a caller can share the instance.
+- `exportSessions` carries raw bearer tokens, because `validateToken` compares
+  the token itself. The docs say to store the dump like a credential; hashing is
+  recorded as open work rather than changed here.
+- Dependents' `qos` ranges move to `^0.7.0` for the new subpath:
+  `escrow`, `lock`, `network`, `sandbox`.
+
+Tests: 24 in this package, 6 of them new: a restore round-trip, an expired
+record, an implausible one, the refusal through a step, the exported shape, and a
+non-finite `expiresAt`.
+
+
 ## [0.4.0] - 2026-12-22
 
 Session expiry and lockout are measured on a monotonic clock, so a backwards

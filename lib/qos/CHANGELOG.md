@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-22
+
+`clock` is a subpath, so a package that needs time does not pull the whole of
+`qos`.
+
+- `@creadev.org/qos/clock` re-exports `createClock`, `createClockGuard`,
+  `ClockUntrustedError` and their types. The root entry is unchanged.
+- `auth` is the first dependent to use it: deadlines from `createClock`, and the
+  guard for the one wall comparison it has, a session restored from a stored
+  `expiresAt`. The audit table in `docs/clock.md` records that decision for the
+  three `auth` call sites it used to list as unwired.
+- Dependents' ranges move to `^0.7.0` (`escrow`, `lock`, `network`, `sandbox`),
+  which the workspace-ranges gate requires: `^0.6.0` does not reach `0.7.0`, and
+  a nested registry copy is what that gate exists to prevent.
+
+
 The standalone `creadev-qos` repository was folded into this monorepo and deleted,
 so its links are gone.
 
