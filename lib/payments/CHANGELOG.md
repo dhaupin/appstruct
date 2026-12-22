@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-22
+
+Hosted checkout, webhook settlement, and refunds that cannot lie.
+
+- `PaymentGateway`: an optional second port with `createCheckout`,
+  `createPortal` and `verifyWebhook`, plus `capabilities`. `Provider` is a charge
+  door and cannot express a hosted checkout, which returns a URL and settles
+  later.
+- `Payments.checkout(paymentId, input?)`: moves the payment to
+  `requires_payment`, records the session's `providerRef`, and returns the URL.
+- `Payments.applyEvent(event)`: settles a normalized `PaymentEvent` through the
+  existing state machine. A repeat of an event that already landed returns the
+  payment unchanged; an event whose `providerRef` belongs to another payment is
+  refused.
+- `requires_payment -> succeeded` is now a legal transition. A hosted checkout
+  confirms on the provider's page, so there is no `processing` step to record.
+- `Provider.refunds` (`'api' | 'manual' | 'none'`) and a refund with no path is
+  refused instead of recorded. `'manual'` is the explicit opt-in for a host that
+  settles refunds outside the API and marks the ledger entry.
+- `refund()` records its idempotency key on the ledger entry and replays the
+  first result on a retry, so the same key cannot add to `refunded` twice.
+- Breaking: a provider without `refund` no longer records refunds. Pass
+  `refunds: 'manual'` to keep the old behaviour deliberately.
+
 ## [0.1.2] - 2026-12-21
 
 The package ships its own docs page, in the tarball and on the site.

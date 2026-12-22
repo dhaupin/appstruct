@@ -60,7 +60,7 @@ npx appstruct list
 # lib/event     0.4.1     @creadev.org/event@0.4.1
 # lib/lock      0.4.1     @creadev.org/lock@0.4.1
 # lib/network   0.3.3     @creadev.org/network@0.3.3
-# lib/payments  0.1.2     @creadev.org/payments@0.1.2
+# lib/payments  0.2.0     @creadev.org/payments@0.2.0
 # lib/sandbox   0.3.3     @creadev.org/sandbox@0.3.3
 # lib/server    0.3.3     @creadev.org/server@0.3.3
 # lib/storage   0.3.3     @creadev.org/storage@0.3.3

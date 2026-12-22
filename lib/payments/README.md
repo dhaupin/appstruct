@@ -34,6 +34,18 @@ await payments.charge(payment.id);
 await payments.refund(payment.id, { amount: money(99, 'USD'), idempotencyKey: 'refund-4411-a' });
 ```
 
+With a hosted gateway, the outcome arrives later, so the host settles it:
+
+```typescript
+const session = await payments.checkout(payment.id, { successUrl: 'https://app.example/paid' });
+return Response.redirect(session.url);
+
+// in the webhook route
+for (const event of await gateway.verifyWebhook(request)) {
+  await payments.applyEvent(event);
+}
+```
+
 ## Money
 
 `{ amount: number, currency: string }`, where `amount` is a **safe integer of
@@ -53,7 +65,9 @@ reconciliation ticket six weeks later.
 
 `created → requires_payment → processing → succeeded → partially_refunded → refunded`,
 with `failed` and `canceled` reachable from the states that can actually fail or
-be abandoned. Everything terminal is terminal: a failed payment is not retried in
+be abandoned. `requires_payment → succeeded` is legal on its own: a hosted
+checkout confirms on the provider's page and reports one outcome, so there is no
+`processing` step for us to observe. Everything terminal is terminal: a failed payment is not retried in
 place, so the attempt that failed stays legible in the ledger.
 
 ```typescript
@@ -112,11 +126,55 @@ not put it behind anything that takes money.
 interface Provider {
   charge(request: { payment: Payment; idempotencyKey: string }): Promise<ChargeResult>;
   refund?(request: { payment: Payment; amount: Money; idempotencyKey: string }): Promise<void>;
+  /** `api` calls refund, `manual` says the host settles outside it, `none` refuses. */
+  refunds?: 'api' | 'manual' | 'none';
 }
 ```
 
 Nothing is bundled: Stripe, Paddle and a bank transfer are all "something with
 charge()", and this package knows none of their names.
+
+A refund with no path is refused, not recorded. `refunds` is inferred from
+`refund` when omitted, and a provider without one is `none`, so a host that
+forgot to wire refunds gets an error instead of a ledger that says money went
+back when none moved. `manual` is the explicit opt-in for a host that settles
+refunds in a dashboard or by transfer; the ledger entry carries `manual: true`.
+
+## The gateway port
+
+`Provider` is a charge door: call it, get an answer. A hosted checkout cannot be
+that - it hands back a URL, the payer leaves, and the outcome arrives as a
+webhook - so the gateway is a second, optional port.
+
+```typescript
+interface PaymentGateway {
+  id: string;
+  capabilities: readonly ('charge' | 'checkout' | 'portal' | 'webhook')[];
+  createCheckout?(request: { payment: Payment; successUrl?: string; cancelUrl?: string }): Promise<{ providerRef: string; url: string }>;
+  createPortal?(request: { customerRef: string; returnUrl?: string }): Promise<{ url: string }>;
+  verifyWebhook?(request: Request): Promise<PaymentEvent[]>;
+}
+```
+
+`verifyWebhook` verifies the signature and normalizes, or throws. `applyEvent`
+then maps one event onto the same state machine and ledger as `charge()`:
+
+| event | effect |
+| --- | --- |
+| `payment.processing` | `created`/`requires_payment` → `processing` |
+| `payment.succeeded` | → `succeeded`, recording `providerRef` |
+| `payment.failed` | → `failed`, with the provider's reason |
+| `payment.canceled` | → `canceled` |
+| `payment.refunded` | `succeeded`/`partially_refunded` → `refunded`, by `amount` or the remainder |
+
+Every event must carry the `paymentId` it round-tripped through the provider
+(`client_reference_id` in Stripe), because the store port has no lookup by
+provider reference. An event that already landed returns the payment unchanged,
+so a provider retrying a webhook is free. An event whose `providerRef` belongs to
+a different payment is refused.
+
+Plans, subscriptions and entitlements are product policy and stay in the host.
+This package records money and provider references, not what a plan means.
 
 ## Order of operations
 
@@ -125,7 +183,10 @@ between leaves a payment that can be resolved by a provider lookup. The reverse
 order would leave a charge with no record, which nothing can recover.
 
 `refund()` calls the provider **before** recording, so a provider failure changes
-nothing locally.
+nothing locally. The caller's idempotency key is recorded on the ledger entry and
+sent to the provider: the ledger makes a retry replay instead of adding the
+amount twice, and the provider's own key covers a crash between its call and our
+row update.
 
 ## Schema
 
