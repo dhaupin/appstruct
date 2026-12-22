@@ -125,13 +125,14 @@ DATA = {
                ("`AMBIGUOUS_ALTERNATION` is literal-only", "The scan compares alternatives as text, so `(a[0-9]|a1)+` passes it. Widening it means a real parser, not a longer regex; until then the ceiling on input length is the second line of defence.")],
     ),
     "server": dict(
-        purpose="A router, a middleware set and a route table. Today it is the routing half only: `listen()` logs an address and opens no port.",
-        refuses=["Being a framework — no templating, no ORM, no opinions about handlers.", "Opening a socket until the transport lands.", "TLS termination."],
+        purpose="A router, a middleware set and a route table. Today it is the routing half only: `listen()` logs an address and opens no port. The middleware are thin wrappers over `security`, which owns the allowlist, the CSP and the limiter.",
+        refuses=["Being a framework — no templating, no ORM, no opinions about handlers.", "Opening a socket until the transport lands.", "TLS termination.",
+                 "Owning a second CORS allowlist, CSP or limiter: those are `security`'s, and a copy here would be the one that drifts."],
         surface="`src/index.ts` and `src/fetch.ts` (the `./fetch` entry point)",
         index_desc="the router, middleware and helpers",
         files=[("src/fetch.ts", "the Web Fetch transport, the `./fetch` entry point")],
         tasks=[("give `listen()` a transport or rename the package", "`createServer` returns a route table; nothing serves. Either Node's `http` behind the same surface, or the docs stop saying server."),
-               ("test router matching", "Two assertions; path parameters and method matching are the contract.")],
+               ("test router matching", "Path parameters and method matching are the contract; the middleware now have behavioural tests, the router still has two.")],
     ),
     "storage": dict(
         purpose="Named stores with brain/memory/islands semantics: get, set, list, scoped per island, in memory.",
