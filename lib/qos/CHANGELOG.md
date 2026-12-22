@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-22
+
+`RetryOptions.delayFor` lets a caller replace the computed backoff for a given
+failure, which is how a server's `Retry-After` reaches the retry loop.
+
+- `delayFor(error, attempt, computedMs)` is called only when a retry is about to
+  happen, and its return value is the wait. A non-finite or negative value is a
+  `RangeError`, because a delay that is not a number is a busy loop.
+- `api` is the first caller: it parses `Retry-After` (seconds or an HTTP date) and
+  passes it through, so a 429 waits what the server asked for instead of the
+  backoff guess.
+
+
 ## [0.7.0] - 2026-12-22
 
 `clock` is a subpath, so a package that needs time does not pull the whole of

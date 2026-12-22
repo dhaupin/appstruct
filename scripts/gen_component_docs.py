@@ -47,10 +47,10 @@ REPO = "https://github.com/dhaupin/appstruct"
 
 DATA = {
     "api": dict(
-        purpose="A thin client over `fetch`: one base URL, one timeout, four verbs. It exists so a caller does not hand-roll request options in every module.",
-        refuses=["Retries and backoff — that is `qos`.", "A host allowlist — that is `network`.", "Routing or serving — that is `server`."],
-        tasks=[("cover the error paths", "Non-2xx, network failure, timeout. Six assertions over nine exports is thin."),
-               ("decide whether it should call `network` instead of `fetch`", "It bypasses the allowlist today, so `api` and `network` disagree about which hosts are reachable.")],
+        purpose="A thin client over `fetch`: one base URL, one timeout, five verbs, and a result object instead of a throw. The retry policy is `qos`'s `withRetry`, the abort is `qos`'s `fetchWithTimeout`, and `Retry-After` replaces the backoff when the server sends one.",
+        refuses=["Writing its own backoff — that is `qos`.", "A host allowlist — that is `network`.", "Routing or serving — that is `server`.", "Retrying an answer: a 404 is final, and only a 5xx or a 429 is worth another attempt."],
+        tasks=[("decide whether it should call `network` instead of `fetch`", "It bypasses the allowlist today, so `api` and `network` disagree about which hosts are reachable."),
+               ("decide whether a retried write needs an idempotency key", "A retried `POST` is a second write. The client documents the hazard and adds no key; generating one per logical request would make the retry safe by default.")],
     ),
     "auth": dict(
         purpose="Sessions and tokens: issue, verify, expire, and survive a restart. Small enough to read in one sitting, which is the point for anything holding a credential. Deadlines are monotonic durations from `qos`; the wall clock is for display, and the one wall comparison - a restored session - goes through `qos`'s clock guard.",

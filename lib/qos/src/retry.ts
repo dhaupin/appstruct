@@ -36,6 +36,11 @@ export interface RetryOptions {
   jitter?: boolean;
   /** Retry on specific errors */
   retryableErrors?: ((error: unknown) => boolean);
+  /**
+   * Replace the computed delay for a failure, e.g. with a server's
+   * `Retry-After`. Called only when a retry is about to happen.
+   */
+  delayFor?: (error: unknown, attempt: number, computedMs: number) => number;
 }
 
 const DEFAULT_RETRIES = 3;
@@ -83,6 +88,7 @@ export async function withRetry<T>(
     backoffMultiplier = DEFAULT_BACKOFF,
     jitter = true,
     retryableErrors = defaultRetryable,
+    delayFor,
   } = options;
 
   if (!Number.isInteger(retries) || retries < 0) {
@@ -108,13 +114,17 @@ export async function withRetry<T>(
       
       // Check if should retry
       if (attempt < retries && retryableErrors(error)) {
-        const delay = calculateDelay(
+        const computed = calculateDelay(
           attempt,
           baseDelayMs,
           maxDelayMs,
           backoffMultiplier,
           jitter
         );
+        const delay = delayFor ? delayFor(error, attempt, computed) : computed;
+        if (!Number.isFinite(delay) || delay < 0) {
+          throw new RangeError('delayFor must return a finite number >= 0');
+        }
         await new Promise(r => setTimeout(r, delay));
         continue;
       }

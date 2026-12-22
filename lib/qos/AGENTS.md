@@ -44,7 +44,7 @@ A hand-written row is how the `QOS` lane got two `T001`s. What shipped belongs i
 
 ## Conventions
 
-- 58 test(s) today. A thin suite is a known gap: add the row for it
+- 61 test(s) today. A thin suite is a known gap: add the row for it
   before working around it.
 - Errors are thrown, not returned, unless the surface already returns a result
   object. Do not mix the two in one function.

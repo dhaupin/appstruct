@@ -30,6 +30,53 @@ describe('withRetry', () => {
     }, { retries: 3, baseDelayMs: 10 });
     expect(result).toBe('ok');
   });
+
+  it('lets delayFor replace the computed backoff', async () => {
+    const seen: Array<{ attempt: number; computed: number }> = [];
+    let attempts = 0;
+
+    const result = await withRetry(
+      () => {
+        attempts++;
+        if (attempts < 3) throw new Error('network');
+        return Promise.resolve('ok');
+      },
+      {
+        retries: 2,
+        baseDelayMs: 1_000,
+        jitter: false,
+        delayFor: (error, attempt, computed) => {
+          seen.push({ attempt, computed });
+          expect((error as Error).message).toBe('network');
+          return 0;
+        },
+      },
+    );
+
+    expect(result).toBe('ok');
+    expect(seen).toEqual([
+      { attempt: 0, computed: 1_000 },
+      { attempt: 1, computed: 2_000 },
+    ]);
+  });
+
+  it('refuses a delayFor that returns a non-finite delay', async () => {
+    await expect(
+      withRetry(() => Promise.reject(new Error('network')), {
+        retries: 1,
+        baseDelayMs: 1,
+        delayFor: () => Number.NaN,
+      }),
+    ).rejects.toThrow(RangeError);
+  });
+
+  it('does not call delayFor when there is no retry left', async () => {
+    const delayFor = vi.fn(() => 0);
+    await expect(
+      withRetry(() => Promise.reject(new Error('network')), { retries: 0, delayFor }),
+    ).rejects.toThrow('network');
+    expect(delayFor).not.toHaveBeenCalled();
+  });
 });
 
 describe('CircuitBreaker', () => {

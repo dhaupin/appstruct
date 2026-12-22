@@ -2,7 +2,7 @@
 permalink: api/
 layout: default
 title: creadev-api docs
-description: A fetch wrapper that returns a result instead of throwing, retries what threw, and bounds every attempt with a timeout.
+description: A fetch wrapper that returns a result instead of throwing, retries what is worth retrying, and bounds every attempt with a timeout.
 section: api
 nav_order: 1
 ---
@@ -14,7 +14,9 @@ nav_order: 1
 
 `@creadev.org/api` is a small fetch wrapper: a base URL, default headers, a
 timeout per attempt, and bounded retries. It answers with a result object rather
-than throwing, so a caller decides what a failure means.
+than throwing, so a caller decides what a failure means. The retry policy and the
+timeout are [`@creadev.org/qos`]({{ '/qos/' | relative_url }})'s - `withRetry` and `fetchWithTimeout` -
+so there is one backoff and one abort in the family.
 
 ```bash
 npm install @creadev.org/api
@@ -29,27 +31,33 @@ list cannot show: what comes back, and what gets retried.
 ```typescript
 interface ApiResponse<T> {
   ok: boolean;
-  status: number;   // 0 when every attempt threw
+  status: number;   // 0 only when no attempt got an answer
   data?: T;
-  error?: string;   // the last thrown message, when status is 0
+  error?: string;   // the last failure: a thrown message, or `HTTP <status>`
 }
 ```
 
 A non-2xx response is a result, not an exception: `ok` is `false` and `status`
 is what the server said. Only a request that never got a response ends at
-`status: 0`. So `await get('/users')` does not throw for a 500, and a `try/catch`
-around it catches only what the wrapper itself could not absorb.
+`status: 0`, so a 503 that used up its retries is still reported as a 503. `await
+get('/users')` does not throw for a 500, and a `try/catch` around it catches only
+what the wrapper itself could not absorb.
 
 ## What gets retried
 
 | Case | Retried? |
 | --- | --- |
 | The request threw - DNS, refused connection, abort on timeout | yes, up to `retries` (default 3) |
-| A 4xx or 5xx response | **no** - returned to the caller immediately |
+| A 5xx response | yes - the server is busy or broken, not wrong about the request |
+| A 429 response | yes, and the wait is the server's `Retry-After` |
+| Any other 4xx | **no** - a 404 does not become a 200, and three attempts cost three writes |
 | A body that is not JSON | no - `data` is `undefined`, `ok` is whatever the status said |
 
-Backoff between attempts is `retryDelay * 2^attempt` (default 1000 ms), and each
-attempt gets its own `timeout` (default 30000 ms).
+Backoff between attempts is `retryDelay * 2^attempt` plus up to 25% jitter
+(default `retryDelay` 1000 ms), and each attempt gets its own `timeout` (default
+30000 ms). A `Retry-After` header - seconds or an HTTP date, parsed by
+`parseRetryAfter` - replaces the backoff for that attempt: the server said when it
+would be ready, which beats a guess.
 
 A retried `POST` is a second write. The wrapper has no idempotency key and does
 not add one, so a timeout on a create can leave two rows: pass the key yourself
