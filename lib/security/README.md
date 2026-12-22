@@ -19,6 +19,7 @@ Each page is also readable in the repo:
 - [Rate limiting](./docs/rate-limit.md)
 - [CORS](./docs/cors.md)
 - [Validation](./docs/validation.md)
+- [Pattern safety](./docs/regex-safety.md)
 
 ## Install
 
@@ -87,6 +88,22 @@ securityConfig.getLogLevel();  // 'warn'
 securityConfig.getStatus();    // { enabled, logLevel, … }
 ```
 
+### Pattern Safety
+
+```typescript
+import { compilePattern, globToRegExp, isSafePattern } from '@creadev.org/security/regex-safety';
+
+compilePattern('^v\\d+\\.\\d+$');   // ok
+compilePattern('(a+)+$');             // throws: NESTED_QUANTIFIER
+isSafePattern('(a|aa)+');             // false
+globToRegExp('myorg/*');              // linear by construction
+```
+
+An operator-supplied pattern that backtracks exponentially blocks the event
+loop, so there is no timeout that helps. These refuse the shape at load and
+name the rule. `{ unsafe: true }` opts into a slow pattern knowingly; it never
+opts into an unbounded or unparseable one.
+
 ## API
 
 ### Rate Limiter
@@ -130,6 +147,20 @@ interface FirewallResult {
 | `secureValidators.uuid(input)` | Validate UUID format |
 | `secureValidators.filename(input)` | Validate filename (no path traversal) |
 | `secureValidators.positiveInt(input)` | Validate positive integer |
+
+### Pattern Safety
+
+| Function | Description |
+|----------|-------------|
+| `validatePattern(src, opts?)` | `{ source, rules, unsafe, regex }`, or throws `UnsafePatternError` |
+| `compilePattern(src, flags?, opts?)` | A `RegExp` from a pattern that passed |
+| `isSafePattern(src, opts?)` | Predicate form, `false` instead of a throw |
+| `globToRegExp(glob, opts?)` | Anchored regex; every metacharacter escaped first |
+| `validateFilterExpression(expr)` | Validates the globs inside `glob(path, "a/*")` |
+
+`UnsafePatternError` carries `rule` (the finding that decided) and `rules`
+(every finding), plus `code: 'INPUT_VALIDATION_FAILED'`. Ceilings:
+`MAX_PATTERN_LENGTH` 512, `MAX_GLOB_LENGTH` 256, `MAX_REPEAT` 10000.
 
 ## Types
 

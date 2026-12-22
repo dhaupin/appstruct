@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `regex-safety`: `validatePattern`, `compilePattern`, `isSafePattern`,
+  `globToRegExp`, `validateFilterExpression`, `UnsafePatternError` and the three
+  ceilings. An operator-supplied pattern is refused at load when it can backtrack
+  exponentially (`(a+)+`, `(a|aa)+`, `(a)\1`), with the rule that fired on the
+  error; `{ unsafe: true }` is the only way to compile one knowingly, and it
+  still cannot accept an unparseable or over-long pattern. Ported from vant's
+  `lib/regex-safety.js`, where the same shapes stalled a pod's only thread.
+- The `./regex-safety` subpath export.
+
 ## [0.3.7] - 2026-12-21
 
 The package ships its own docs page, in the tarball and on the site.
