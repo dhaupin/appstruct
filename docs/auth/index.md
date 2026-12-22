@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-auth docs
 
-# creadev-auth docs
-
 `@creadev.org/auth` holds sessions and answers two questions: is this session id
 live, and which session does this token belong to. It keeps them in a `Map`, so
 it is a building block for a single process, not a session store you can run

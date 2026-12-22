@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-qos docs
 
-# creadev-qos docs
-
 `@creadev.org/qos` is the resilience half of the Creadev libraries. Every
 primitive answers the same question in a different way: what does this call do
 when the thing it depends on is slow, flaky, or gone?

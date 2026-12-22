@@ -10,8 +10,6 @@ nav_order: 8
 
 # Pattern safety
 
-# Pattern safety
-
 A `new RegExp` over a value an operator, a config file, or a peer supplied is a
 remote outage in Node. One catastrophic-backtracking pattern blocks the only
 thread, so every request behind it stalls until the pattern gives up. There is

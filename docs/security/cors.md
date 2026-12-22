@@ -10,8 +10,6 @@ nav_order: 6
 
 # CORS
 
-# CORS
-
 ```ts
 const headers = buildCorsHeaders(request, {
   allowedOrigins: 'https://app.example.com,https://staging.example.com',

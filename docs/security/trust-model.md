@@ -10,8 +10,6 @@ nav_order: 2
 
 # Trust model
 
-# Trust model
-
 These utilities remove a class of mistakes. They do not make a decision for
 you, and treating one as an authorization check is how a safe helper becomes an
 unsafe system.

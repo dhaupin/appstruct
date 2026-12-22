@@ -10,8 +10,6 @@ nav_order: 2
 
 # Retry and circuit breaking
 
-# Retry and circuit breaking
-
 ## `withRetry(operation, options?)`
 
 Runs `operation` until it resolves or a non-retryable error is thrown. The

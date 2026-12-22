@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-event docs
 
-# creadev-event docs
-
 `@creadev.org/event` holds three in-memory primitives - `EventEmitter`, `Queue`,
 `PubSub` - and one that outlives the process: `createJournal`.
 

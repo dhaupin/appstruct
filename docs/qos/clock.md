@@ -10,8 +10,6 @@ nav_order: 8
 
 # Clock
 
-# Clock
-
 `createClock()` wraps a millisecond source so it never moves backwards. The
 timers in this package measure durations, and `Date.now()` is a wall clock: NTP
 steps it, a container resyncs it, a laptop resumes from sleep and it jumps by

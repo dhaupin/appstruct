@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-network docs
 
-# creadev-network docs
-
 `@creadev.org/network` is the fetch a service should use when the URL came from
 somewhere it does not control: an allowlist, a refusal of private addresses, a
 circuit breaker, retries with backoff, and a cache for `GET`.

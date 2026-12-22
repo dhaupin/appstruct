@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-sandbox docs
 
-# creadev-sandbox docs
-
 `@creadev.org/sandbox` wraps an operation in a bulkhead and a quota. It answers
 one question: may this agent run one more read, or one more write, right now?
 

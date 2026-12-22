@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-tasks docs
 
-# creadev-tasks docs
-
 `@creadev.org/tasks` is a task store with no service behind it. The store is a
 directory in the repo, the rules are checked by a command, and every file in it
 is one a person would have written anyway.

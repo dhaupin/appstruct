@@ -10,8 +10,6 @@ nav_order: 5
 
 # Bulkhead
 
-# Bulkhead
-
 Limits how many operations run at once and queues the rest.
 
 ```typescript

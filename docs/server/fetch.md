@@ -10,8 +10,6 @@ nav_order: 2
 
 # Fetch transport
 
-# Fetch transport
-
 `createFetchHandler` is the transport: it maps a Web `Request` to the route table
 and returns a Web `Response`. That is the signature every runtime without a socket
 calls, which is why `listen()` never had to become one.

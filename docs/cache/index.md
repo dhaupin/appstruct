@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-cache docs
 
-# creadev-cache docs
-
 `@creadev.org/cache` is an in-process LRU with a TTL per entry and a byte budget.
 `LRU` is the same class under a second name.
 

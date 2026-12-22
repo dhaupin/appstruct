@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-api docs
 
-# creadev-api docs
-
 `@creadev.org/api` is a small fetch wrapper: a base URL, default headers, a
 timeout per attempt, and bounded retries. It answers with a result object rather
 than throwing, so a caller decides what a failure means. The retry policy and the

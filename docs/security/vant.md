@@ -10,8 +10,6 @@ nav_order: 9
 
 # Use with Vant
 
-# Use with Vant
-
 Vant is the memory-first agent OS from the same workshop. Its dashboard has a
 VAF page that reads a running pod's input-check limits and counters, so the page
 answers one question: what limits does this pod enforce right now?

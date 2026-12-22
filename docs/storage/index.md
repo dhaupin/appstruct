@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-storage docs
 
-# creadev-storage docs
-
 `@creadev.org/storage` is a named key-value store held in a `Map`, plus `Brain`,
 which groups stores under names. Nothing here is durable: the name is a label,
 not a path.

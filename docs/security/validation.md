@@ -10,8 +10,6 @@ nav_order: 7
 
 # Validation
 
-# Validation
-
 | Helper | Contract |
 |---|---|
 | `validateUUID` | 8-4-4-4-12 hex UUID |

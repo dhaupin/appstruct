@@ -10,8 +10,6 @@ nav_order: 1
 
 # creadev-lock docs
 
-# creadev-lock docs
-
 `@creadev.org/lock` ships two locks because there are two problems. `Lock` is a
 `Map`: it coordinates callers inside one process. `acquireFileLock` is a file: it
 coordinates processes. Using the wrong one is the mistake this page exists to
