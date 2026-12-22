@@ -40,6 +40,8 @@ export { isSecureRequest } from './http.js';
 
 export { createClock } from './clock.js';
 export type { Clock } from './clock.js';
+export { createClockGuard, ClockUntrustedError } from './clock-guard.js';
+export type { ClockGuard, ClockGuardOptions, ClockGuardStats, ClockSample } from './clock-guard.js';
 
 // NEW from vant: Throttler
 export { Throttler, createThrottler } from './throttler.js';

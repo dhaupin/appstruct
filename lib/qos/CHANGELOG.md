@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-22
+
+`createClock` keeps durations on a monotonic source, which is right for a
+breaker window and insufficient for freshness: a wall step does not make time
+pass, it makes a wall comparison wrong. This adds the other half.
+
+- `createClockGuard()` samples wall and monotonic time together and marks the
+  clock untrusted when `wallDelta - monoDelta` exceeds `budgetMs` (default
+  1000). Trust returns after `settleMs` (default 60000) of monotonic calm, so the
+  wait cannot be shortened by the clock being wrong.
+- `trusted()`, `assertTrusted(decision)`, `withinWindow(atWall, maxAgeMs)` and
+  `isBefore(timeoutWall)` refuse with `ClockUntrustedError`
+  (`code: 'CLOCK_UNTRUSTED'`) rather than answering. Every decision samples
+  first, so a caller that never ran a timer cannot read a freshness answer
+  through a step it did not notice.
+- A stamp from the future refuses as well: `now - at` is negative, and a naive
+  age check calls that fresh, which is how a backwards step admits a replay.
+- The docs record the policy split and an audit of every place this repository
+  answers freshness, including the two `auth` call sites that should adopt the
+  guard once the `auth` -> `qos` dependency edge is decided.
+
+Additive: `createClock` is unchanged and still the right answer for durations.
+
 ## [0.5.0] - 2026-12-22
 
 - `qosFetch` takes `idempotencyKey` and `idempotencyHeader`. The header is built
