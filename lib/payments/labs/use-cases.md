@@ -6,7 +6,7 @@ inventory first, and a decision second, and the decision is written down here
 rather than guessed in a port.
 
 Read on 2026-12-22 from the repos themselves, not from memory. Every claim below
-names the file it came from.
+names the file it came from, or says that it was stated rather than read.
 
 ## The lanes
 
@@ -14,15 +14,22 @@ names the file it came from.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `dhaupin/gistory` | `srv/billing` with manual/none/Stripe adapters, ledger in D1 | unset (pricing table in `labs/prd-tiers.md` is cost-derived, no currency yet) | not implemented; refunds move a payment to `partially_refunded`/`refunded` (`labs/prd-billing.md` phases) | recurring plan **and** one-time lifetime licence | no | `customer.subscription.created/updated/deleted`, `checkout.session.completed`, `payment.failed`, `invoice.*`; raw-body HMAC verified in the connector | open question (`labs/prd-billing.md` "Tax/VAT and invoice ownership") |
 | `weisync` | Stripe plugin behind a processor registry (`src/lib/billing/stripe-plugin.ts`), Supabase functions for webhooks | USD only, integer cents (`src/types/billing.ts`) | money refunds: none found; *credit* refunds on failed runs (`supabase/functions/execute-cron/index.ts`) | monthly and yearly subscription, plus metered credits | no | subscription lifecycle through the Supabase function; signature verified there | none found |
-| `dhaupin/railyard` | none | - | - | - | - | - | - |
-| `dhaupin/synmergia` | none | - | - | - | - | - | - |
+| `dhaupin/railyard` | none in code; **subscription tiers stated** (free 3 sites, pro 20, enterprise 100+) | - | - | recurring tiers, entitlement by limit | no | - | - |
+| `dhaupin/synmergia` | none in code; **premium currency stated**, in-game and web store/checkout | premium currency **and** money | - | one-time currency packs, in-game **and** web checkout | no | - | - |
 | our own dogfood app | none, unnamed | - | - | - | - | - | - |
 
-Two lanes have requirements. Railyard and Synmergia have none, and the grep that
-found nothing is the evidence: no `stripe`, `payment`, `billing`, `currency`,
-`refund` or `subscription` in their PRDs, tasks or source. A lane with no
-requirements is not a constraint on the model, and inventing one for it is how a
-port gets a field nobody uses.
+The grep that found nothing in Railyard and Synmergia is still true: no `stripe`,
+`payment`, `billing`, `currency`, `refund` or `subscription` in their PRDs, tasks
+or source. But "no code" stopped meaning "no requirements" on 2026-12-22, when the
+product owner stated both directly: Railyard sells subscription tiers (free 3
+sites, pro 20, enterprise 100+), and Synmergia sells premium currency from an
+in-game store and a web store.
+
+That distinction is the reason this section changed shape. A lane with no code
+and no stated requirement is not a constraint, and inventing one for it is how a
+port gets a field nobody uses. A lane with a stated requirement and no code is a
+constraint we cannot check against an implementation, so it is recorded as stated
+rather than read, and the model is measured against it on paper.
 
 `weisync` is the prior art, not a target: it is older, it is built, and it
 predates this model. It is read here for what it proves is needed, not copied.
@@ -46,6 +53,34 @@ predates this model. It is read here for what it proves is needed, not copied.
    what happens when Pro lapses (read-only, downgrade, grace) and leaves it open;
    weisync answers it with plan limits in `PLAN_CATALOG`. Both keep entitlements
    out of the ledger, and both are right to: the ledger records money that moved.
+
+## What the stated lanes add
+
+Neither statement changes the decision below; both sharpen it.
+
+**Railyard's tiers are the grant, with a number attached.** Free, pro and
+enterprise are the same entitlement at three limits. The limit is not money and
+does not belong in a ledger row: it is a field on the entitlement, and the app
+enforces it. The tier name and the limit go in `Grant.metadata`, which is what
+`metadata` is for.
+
+**Synmergia is two ledgers, and only one of them is this package.** A currency
+pack is bought once, for money, through hosted checkout - one product, one
+payment, exactly finding 1 below. Spending the currency afterwards is the app's
+own ledger, the same conclusion weisync reached for credits: the meter deducts
+and refunds in the app, and only the purchase is money. Two consequences worth
+writing down before someone models a wallet here:
+
+- A wallet balance is not a payment, a refund or an order. If it lives in
+  `payments`, every currency grant needs a fake payment row, and the ledger stops
+  being a record of money that moved.
+- In-game purchases may arrive through a platform store rather than a card. The
+  grant shape does not care: `paymentId` points at whichever ledger row the
+  purchase produced, and the provider is that row's business.
+
+**The web store and the in-game store are one product and one entitlement.** Two
+checkout surfaces, one grant. If they diverge, the divergence is in the checkout,
+not in what the buyer is entitled to.
 
 ## The decision: neither subscriptions nor orders. A grant.
 
@@ -123,5 +158,13 @@ divergence this issue exists to prevent.
 - **Gistory:** the currency for the paid tiers, once pricing is derived from cost.
 - **Weisync:** whether the credit meter stays in Postgres (it should) and whether
   money refunds are ever issued (today: no).
+- **Railyard:** whether the tiers are sold as recurring subscriptions (the grant
+  supports it) or as one-time annual passes, and whether the site limit is
+  enforced by the app or by the provider.
+- **Synmergia:** where the wallet lives (it should be the app's store, not this
+  ledger), whether in-game purchases go through a platform store, and whether
+  currency packs expire. An expiring balance is a policy question, not a ledger
+  field.
 - **Anyone:** a second lane that needs metered money is the trigger for a usage
-  port. One lane is not.
+  port. One lane is not. Two lanes that need a wallet are the trigger for a
+  wallet port - and that is still not this package's ledger.
