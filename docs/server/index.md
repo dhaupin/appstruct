@@ -2,7 +2,7 @@
 permalink: server/
 layout: default
 title: creadev-server docs
-description: A route table and a middleware set with no socket behind it - createServer builds the app, and listen() only logs where it would have listened.
+description: A route table, a middleware set, and a Web Fetch transport - the shape Workers, Pages Functions, Bun and Deno call.
 section: server
 nav_order: 1
 ---
@@ -38,11 +38,22 @@ await app.listen();   // logs the address, opens nothing
 | `Router` - `get`, `post`, `put`, `delete`, pattern matching | real, and testable without a socket |
 | `parseQuery(url)`, `parseParams(path, pattern)` | real |
 | `cors()`, `json()`, `helmet()`, `rateLimit()` | middleware functions, applied in `use()` order |
-| the transport | **not written** |
+| the transport | `@creadev.org/server/fetch`, see [Fetch]({{ '/server/fetch/' | relative_url }}) |
 
-So the useful thing today is the route table: you can build the app, add
-middleware, and assert on routing and on the middleware chain without a listening
-socket. Use a real HTTP framework to serve it.
+`listen()` still opens nothing: it is a no-op that logs, and it stays that way.
+The transport is the Web Fetch shape, because that is what every runtime without
+a socket calls - Workers, Pages Functions, Bun, Deno.
+
+```typescript
+import { createFetchHandler } from '@creadev.org/server/fetch';
+
+const app = createServer();
+app.get('/health', () => ({ status: 200, body: { ok: true }, headers: {} }));
+
+export const fetch = createFetchHandler(app);
+```
+
+If you want a socket, put this package behind one. It does not want to own one.
 
 ## The middleware
 

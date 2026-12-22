@@ -25,8 +25,15 @@ await app.listen();
 ```
 
 `createServer` builds a route table, not a socket: `listen()` logs the address
-and returns `{ host, port }` without opening a port. Treat this as a router and
-a middleware set until the transport lands.
+and returns `{ host, port }` without opening a port. The transport is
+`@creadev.org/server/fetch`, which maps a Web `Request` to the table and returns
+a Web `Response` - the shape Workers, Pages Functions, Bun and Deno call:
+
+```typescript
+import { createFetchHandler } from '@creadev.org/server/fetch';
+
+export const fetch = createFetchHandler(app, { basePath: '/api' });
+```
 
 ## API
 

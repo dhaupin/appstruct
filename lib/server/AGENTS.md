@@ -11,7 +11,8 @@
    package in dependency order, `npx vitest run lib/server` runs this one.
 3. A sibling `@creadev.org/*` is imported through its published entry point,
    never through its `src/`. Sibling dependencies here: none.
-4. Public surface is `src/index.ts` only. Adding an export is additive; changing
+4. Public surface is `src/index.ts` and `src/fetch.ts` (the `./fetch` entry
+   point). Adding an export is additive; changing
    a return type is a release note item.
 5. Every new behaviour gets a test that can fail. `sandbox` shipped
    `expect(true).toBe(true)` for months and nobody noticed.
@@ -19,7 +20,8 @@
 ## Layout
 
 ```
-src/index.ts         the whole package
+src/index.ts         the router, middleware and helpers
+src/fetch.ts         the Web Fetch transport, the `./fetch` entry point
 src/index.test.ts    vitest, collected from the repo root
 dist/                build output (never edited, never committed)
 labs/prd-server.md   what this is for and what it refuses to do
