@@ -13,7 +13,7 @@ Each lane is a file with its own table and its own diff. Session notes go in
 | AUTH | 2 | 0 | 0 | 0 | 2 |
 | CACHE | 2 | 0 | 0 | 0 | 2 |
 | CONFIG | 2 | 0 | 0 | 0 | 2 |
-| CORE | 12 | 3 | 0 | 17 | 15 |
+| CORE | 8 | 3 | 0 | 21 | 11 |
 | DB | 0 | 0 | 0 | 1 | 0 |
 | ENCRYPT | 2 | 0 | 0 | 0 | 2 |
 | ESCROW | 4 | 0 | 0 | 0 | 4 |
