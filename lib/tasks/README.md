@@ -143,10 +143,11 @@ duplicate key can hide in a store the check never reads.
 
 ## Status
 
-0.1.0. The format, the rules, and the migration. Three repos use it: appstruct
-(25 lanes, the source of the package), creadev-security and creadev-qos (one lane
-each). No GitHub integration yet, which means a key in an open pull request is
-not visible to `check` until the branch lands.
+0.1.0. The format, the rules, and the migration. One repo uses it: appstruct, 25
+lanes, the source of the package. The two standalone repos that adopted it -
+creadev-security and creadev-qos - were folded into appstruct and deleted, so
+their lanes live here now. No GitHub integration yet, which means a key in an
+open pull request is not visible to `check` until the branch lands.
 
 ## Links
 

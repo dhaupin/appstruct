@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+The standalone `creadev-qos` repository was folded into this monorepo and deleted,
+so its links are gone.
+
+- The `compare` and `releases/tag` link definitions at the foot of this file
+  pointed at `github.com/dhaupin/creadev-qos`, which now returns 404. They are
+  removed; the entries above keep their dates and their text.
+- The package docs render at https://docs.creadev.org/appstruct/qos/ - the old
+  `docs.creadev.org/creadev-qos` address is a 404. The 0.4.0 note below recorded
+  the site as it stood then; the address in it is historical, not current.
+
 ## [0.6.0] - 2026-12-22
 
 `createClock` keeps durations on a monotonic source, which is right for a
@@ -153,10 +163,3 @@ Durations are measured with a monotonic clock, not the wall clock.
 ### Added
 
 - Initial release: retry, timeout, throttler, bulkhead, circuit breaker, and secure-request primitives.
-
-[Unreleased]: https://github.com/dhaupin/creadev-qos/compare/v0.3.4...HEAD
-[0.3.4]: https://github.com/dhaupin/creadev-qos/compare/v0.3.3...v0.3.4
-[0.3.3]: https://github.com/dhaupin/creadev-qos/compare/v0.3.2...v0.3.3
-[0.3.2]: https://github.com/dhaupin/creadev-qos/compare/v0.3.1...v0.3.2
-[0.3.1]: https://github.com/dhaupin/creadev-qos/compare/v0.1.0...v0.3.1
-[0.1.0]: https://github.com/dhaupin/creadev-qos/releases/tag/v0.1.0
