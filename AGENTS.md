@@ -179,6 +179,29 @@ lane - the one `labs/tasks/components.json` names - not in `CORE`.
   inherits it and sets `module: "CommonJS"` is `TS5095`; the CJS config needs
   `moduleResolution: "node"`.
 
+## Clock: wall for display, monotonic for deadlines
+
+A duration measured on `Date.now()` inherits every NTP step, container resync
+and resume-from-suspend, so a session can outlive its expiry and a lockout can
+outlast its window. `qos` solves this for durations (`createClock`) and for
+freshness (`createClockGuard`), and `auth` solves it locally with
+`src/clock.ts`.
+
+The decision, so it is not relitigated per package:
+
+- **A deadline is a duration, so it is monotonic.** `performance.now` in Node and
+  Workers; `Date.now` only where no monotonic source exists, and then
+  `monotonicSource` says so out loud.
+- **A wall stamp is for display and for another host to compare.** It is never
+  the thing a local freshness decision reads.
+- **`auth` does not import `qos` for the guard.** It has no wall-stamp
+  comparison, so the guard would have no call site, and a security package
+  should not depend on a reliability package to be correct. The trigger to
+  revisit: a persisted session restored from a stored wall stamp.
+- **A package that does compare an external wall stamp imports
+  `createClockGuard`** and refuses with `ClockUntrustedError`; do not answer
+  `false` quietly.
+
 ## Packaging: every component answers both loaders
 
 - Every `lib/*` package ships an ESM and a CommonJS leg. The post-publish

@@ -51,7 +51,7 @@ Each component ships on its own tag, and appstruct ships on its own:
 npx appstruct list
 # .             1.0.0     v1.0.0
 # lib/api       0.3.6     @creadev.org/api@0.3.6
-# lib/auth      0.3.3     @creadev.org/auth@0.3.3
+# lib/auth      0.4.0     @creadev.org/auth@0.4.0
 # lib/cache     0.4.1     @creadev.org/cache@0.4.1
 # lib/config    0.3.3     @creadev.org/config@0.3.3
 # lib/db        0.3.0     @creadev.org/db@0.3.0

@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+Session expiry and lockout are measured on a monotonic clock, so a backwards
+wall-clock step can no longer extend either.
+
+- `src/clock.ts`: `AuthClock` with `wall()` for display and `monotonic()` for
+  deadlines, plus `monotonicSource` so a runtime without `performance.now` says
+  so instead of degrading silently.
+- `createSession` records `createdAt`/`expiresAt` from the wall clock and the
+  deadline from the monotonic one; `validateSession`, `clean`, `recordFailure`
+  and `isLockedOut` all compare monotonic values. A step back of an hour no
+  longer revives an expired session or keeps a five-minute lockout armed.
+- `AuthOptions.clock` injects a clock, which is how a test steps the wall clock
+  without stepping time; `AuthOptions.requireMonotonic` throws
+  `MonotonicClockUnavailableError` (`MONOTONIC_CLOCK_UNAVAILABLE`) rather than
+  accepting the wall fallback.
+- `AuthSession.expiresAt` stays a wall stamp and is documented as display-only.
+- No dependency on `qos`: nothing here compares a wall stamp from outside the
+  process, so `createClockGuard` would have no call site. The reason is recorded
+  in the repo `AGENTS.md` and in the docs, along with the trigger to revisit it.
+- 12 new tests, including the two steps: a backwards step that does not revive a
+  session or a lockout, and a forwards step that expires normally.
+
 ## [0.3.3] - 2026-12-21
 
 The package ships its own docs page, in the tarball and on the site.

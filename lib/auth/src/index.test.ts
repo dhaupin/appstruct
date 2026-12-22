@@ -1,5 +1,38 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { Auth, createAuth, validateToken } from '../src/index';
+import {
+  MonotonicClockUnavailableError,
+  createAuthClock,
+  requireMonotonicClock,
+  systemAuthClock,
+  type AuthClock,
+} from '../src/clock';
+
+/**
+ * A clock whose wall and monotonic halves move independently, so a test can step
+ * one without the other - which is what a real NTP step does.
+ */
+function fakeClock(startWall = 1_000_000) {
+  let wall = startWall;
+  let mono = 0;
+  const clock: AuthClock = {
+    wall: () => wall,
+    monotonic: () => mono,
+    monotonicSource: true,
+  };
+  return {
+    clock,
+    /** Ordinary time passing: both halves move. */
+    advance(ms: number) {
+      wall += ms;
+      mono += ms;
+    },
+    /** A wall-clock step, with no time passing. */
+    stepWall(ms: number) {
+      wall += ms;
+    },
+  };
+}
 
 describe('Auth', () => {
   it('creates instance', () => {
@@ -55,24 +88,20 @@ describe('lockout', () => {
   });
 
   it('expires with lockoutDuration instead of locking the account for good', () => {
-    vi.useFakeTimers();
-    try {
-      const auth = new Auth({ maxAttempts: 2, lockoutDuration: 60_000 });
-      auth.recordFailure('user');
-      auth.recordFailure('user');
-      expect(auth.isLockedOut('user')).toBe(true);
+    const time = fakeClock();
+    const auth = new Auth({ maxAttempts: 2, lockoutDuration: 60_000, clock: time.clock });
+    auth.recordFailure('user');
+    auth.recordFailure('user');
+    expect(auth.isLockedOut('user')).toBe(true);
 
-      vi.advanceTimersByTime(59_999);
-      expect(auth.isLockedOut('user')).toBe(true);
+    time.advance(59_999);
+    expect(auth.isLockedOut('user')).toBe(true);
 
-      vi.advanceTimersByTime(2);
-      expect(auth.isLockedOut('user')).toBe(false);
-      // The count reset with the window, so one more failure is not a lockout.
-      auth.recordFailure('user');
-      expect(auth.isLockedOut('user')).toBe(false);
-    } finally {
-      vi.useRealTimers();
-    }
+    time.advance(2);
+    expect(auth.isLockedOut('user')).toBe(false);
+    // The count reset with the window, so one more failure is not a lockout.
+    auth.recordFailure('user');
+    expect(auth.isLockedOut('user')).toBe(false);
   });
 
   it('unlocks the moment the caller clears the failures', () => {
@@ -89,5 +118,104 @@ describe('validateToken', () => {
   it('validates token', () => {
     const result = validateToken('tok_test');
     expect(typeof result === 'string' || result === undefined).toBe(true);
+  });
+});
+
+describe('a wall clock that steps', () => {
+  it('does not revive an expired session when the wall clock steps back', () => {
+    const time = fakeClock();
+    const auth = new Auth({ clock: time.clock });
+    const id = auth.createSession('tok_step', 1_000);
+
+    time.advance(500);
+    expect(auth.validateSession(id)).toBe(true);
+
+    // The session's period passes while the wall clock is rewound an hour.
+    time.stepWall(-3_600_000);
+    time.advance(600);
+
+    expect(auth.validateSession(id)).toBe(false);
+    expect(auth.getSession(id)).toBeUndefined();
+  });
+
+  it('keeps a lockout alive for its own window, not for the rewind', () => {
+    const time = fakeClock();
+    const auth = new Auth({ maxAttempts: 1, lockoutDuration: 60_000, clock: time.clock });
+    auth.recordFailure('user');
+    expect(auth.isLockedOut('user')).toBe(true);
+
+    time.stepWall(-3_600_000);
+    time.advance(60_001);
+
+    expect(auth.isLockedOut('user')).toBe(false);
+  });
+
+  it('expires normally when the wall clock jumps forward', () => {
+    const time = fakeClock();
+    const auth = new Auth({ clock: time.clock });
+    const id = auth.createSession('tok_forward', 60_000);
+
+    // A forward step is not time passing: the session has not aged.
+    time.stepWall(3_600_000);
+    expect(auth.validateSession(id)).toBe(true);
+
+    time.advance(60_001);
+    expect(auth.validateSession(id)).toBe(false);
+  });
+
+  it('sweeps on the monotonic deadline, not on the wall stamp', () => {
+    const time = fakeClock();
+    const auth = new Auth({ clock: time.clock });
+    const id = auth.createSession('tok_clean', 1_000);
+
+    time.stepWall(-3_600_000);
+    expect(auth.clean()).toBe(0);
+
+    time.advance(1_001);
+    expect(auth.clean()).toBe(1);
+    expect(auth.getSession(id)).toBeUndefined();
+  });
+
+  it('keeps the wall stamp on the session, for display', () => {
+    const time = fakeClock(1_000_000);
+    const auth = new Auth({ clock: time.clock });
+    const id = auth.createSession('tok_display', 5_000);
+
+    const session = auth.getSession(id)!;
+    expect(session.createdAt).toBe(1_000_000);
+    expect(session.expiresAt).toBe(1_005_000);
+  });
+});
+
+describe('the clock itself', () => {
+  it('uses a monotonic source in this runtime', () => {
+    expect(systemAuthClock().monotonicSource).toBe(true);
+    expect(typeof systemAuthClock().monotonic()).toBe('number');
+  });
+
+  it('says so when the runtime has none, and refuses when asked to require one', () => {
+    const clock = createAuthClock({ wall: () => 1_000, mono: null });
+
+    expect(clock.monotonicSource).toBe(false);
+    expect(clock.monotonic()).toBe(1_000);
+    expect(() => requireMonotonicClock(clock)).toThrow(MonotonicClockUnavailableError);
+  });
+
+  it('refuses at construction when the caller requires a monotonic clock', () => {
+    const clock = createAuthClock({ mono: null });
+    expect(() => new Auth({ clock, requireMonotonic: true })).toThrow(MonotonicClockUnavailableError);
+  });
+
+  it('names the refusal with a code a caller can branch on', () => {
+    const clock = createAuthClock({ mono: null });
+    let thrown: unknown = null;
+    try {
+      new Auth({ clock, requireMonotonic: true });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(MonotonicClockUnavailableError);
+    expect((thrown as MonotonicClockUnavailableError).code).toBe('MONOTONIC_CLOCK_UNAVAILABLE');
   });
 });
