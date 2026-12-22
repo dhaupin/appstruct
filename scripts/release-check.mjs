@@ -10,7 +10,12 @@ import { join, resolve } from 'node:path'
 // cannot be published again, and a copy older than what npm serves is drift
 // between this tree and the repo that owns the package - both are refused.
 // --offline skips the query, for a machine that cannot reach the registry.
+// --published-ok is for a tree whose cut has already landed: a version the
+// registry serves is reported rather than refused, because there is nothing
+// left to rehearse. Drift behind the registry is still refused, and every
+// structural check still runs, so the flag cannot hide an empty tarball.
 const offline = process.argv.includes('--offline')
+const publishedOk = process.argv.includes('--published-ok')
 
 function registryVersions(name) {
   try {
@@ -93,7 +98,9 @@ for (const r of rows) {
   }
   if (published.includes(r.version)) {
     r.registry = 'already published'
-    r.problems.push(`${r.version} is already on npm - bump the version or drop the tag`)
+    if (!publishedOk) {
+      r.problems.push(`${r.version} is already on npm - bump the version or drop the tag`)
+    }
     continue
   }
   const newest = published.sort(compareVersions).at(-1)

@@ -85,7 +85,10 @@ jobs:
       # tag exists.
       - name: Release rehearsal (receipts, dist, tarball)
         if: ${{ hashFiles('lib/*/package.json') != '' }}
-        run: npm run release:check
+        # Every push runs against a tree whose last cut may already be on the
+        # registry, so the rehearsal reports a served version instead of
+        # refusing it. A pre-cut run without the flag still refuses.
+        run: npm run release:check -- --published-ok
 
       # The publish lane is rendered from `release.packages`; `sync` does not
       # touch it, so a package added or removed without a re-render ships a
