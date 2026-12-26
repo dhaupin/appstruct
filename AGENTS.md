@@ -85,7 +85,9 @@ for a CLI with no version output.
 **`release:check` refuses a version the registry already serves**, which is the
 state every released tree is in. CI runs it with `--published-ok` (reported, not
 refused); a pre-cut run without the flag still refuses, and drift behind the
-registry is refused either way.
+registry is refused either way. It also refuses a package that imports a
+sibling's dist but only builds itself in `prepublishOnly`: the tag checkout is
+clean, so that package dies in the lane after the tag already exists.
 
 **Every package, the root included, cuts over OIDC.** `v1.0.0` reded with
 `ENEEDAUTH` until the root's trusted publisher was registered against this repo;

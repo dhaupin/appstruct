@@ -65,6 +65,17 @@ for (const dirName of declared) {
 
   if (!isRoot && !existsSync(join(dir, 'dist'))) problems.push('dist/ missing - run build:lib')
 
+  // A tag checkout is clean. A package that imports a sibling's dist must build
+  // the workspace in its own prepublish gate, or `npm publish` dies in the lane
+  // after the tag already exists.
+  const workspaceDeps = Object.keys(pkg.dependencies ?? {}).filter((n) => n.startsWith('@creadev.org/'))
+  if (!isRoot && workspaceDeps.length) {
+    const prepublish = String(pkg.scripts?.prepublishOnly ?? '')
+    if (!prepublish.includes('--prefix ../.. run build:lib')) {
+      problems.push('prepublishOnly must run build:lib at the workspace root before publishing')
+    }
+  }
+
   let files = []
   if (isRoot || existsSync(join(dir, 'dist'))) {
     const out = execFileSync('npm', ['pack', '--dry-run', '--json'], { cwd: dir, encoding: 'utf8' })
