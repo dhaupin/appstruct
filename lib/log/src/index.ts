@@ -142,7 +142,7 @@ function splitData(
  */
 export function createLogger(options: LoggerOptions = {}): Logger {
   const level = options.level ?? 'info';
-  if (!(level in LEVELS)) {
+  if (!Object.prototype.hasOwnProperty.call(LEVELS, level)) {
     throw new RangeError(`log: "${String(level)}" is not a level (${Object.keys(LEVELS).join(', ')})`);
   }
 

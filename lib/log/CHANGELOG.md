@@ -5,6 +5,17 @@ Versions follow the repo release lane: one tag per package, `<name>@<version>`.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-26
+
+`createLogger` now refuses an inherited object key as a level.
+
+- The old check was `level in LEVELS`, which also accepts `toString`,
+  `constructor`, and `__proto__`. Those built a logger whose `isEnabled('error')`
+  was false, so a configuration value that was not a level became silence
+  instead of the promised construction error.
+- The check is now an own-property test. The valid levels and the 0.1.0 contract
+  are unchanged.
+
 ## [0.1.0] - 2026-12-22
 
 First release: structured logging that redacts before it writes.
