@@ -119,7 +119,7 @@
     "build:esm": "tsc",
     "build:cjs": "tsc -p tsconfig.cjs.json && node scripts/write-cjs-package.mjs",
     "test": "vitest",
-    "prepublishOnly": "npm run build && npx vitest run"
+    "prepublishOnly": "npm --prefix ../.. run build:lib && npx vitest run"
   },
   "devDependencies": {
     "coreforge": "1.9.0",

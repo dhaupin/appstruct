@@ -21,6 +21,9 @@ generic here and not there.
   `paths` resolve against the config's directory without one since 4.1. This
   package pins TypeScript 7, so the old form was a build failure waiting for the
   next `npm run build`.
+- The publish gate builds the workspace before this package. The old script
+  built only `security`, so a clean tag checkout had no `@creadev.org/db` dist
+  and `npm publish` failed before it reached the registry.
 
 
 ## [0.5.0] - 2026-12-22
