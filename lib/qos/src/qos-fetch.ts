@@ -28,7 +28,11 @@ export interface QoSFetchOptions extends TimeoutOptions {
   retries?: number;
   /** Base delay in ms (default: 1000) */
   baseDelayMs?: number;
-  /** Max delay cap in ms (default: 30000) */
+  /**
+   * Max delay cap in ms for the computed backoff (default: 30000). A
+   * `Retry-After` wait is the server's request, not a backoff guess, so it is
+   * not capped.
+   */
   maxDelayMs?: number;
   /** Retryable HTTP status codes */
   retryStatuses?: number[];
@@ -56,6 +60,18 @@ const DEFAULT_IDEMPOTENCY_HEADER = 'Idempotency-Key';
 // Printable ASCII without the control characters that would split a header.
 const IDEMPOTENCY_KEY_SHAPE = /^[\x20-\x7e]{1,255}$/;
 
+/** Parse `Retry-After` as delay-seconds or an HTTP date; `null` when unusable. */
+function parseRetryAfter(value: string | null, now = Date.now()): number | null {
+  if (!value) return null;
+
+  const trimmed = value.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed) * 1000;
+
+  const at = Date.parse(trimmed);
+  if (Number.isNaN(at)) return null;
+  return Math.max(0, at - now);
+}
+
 function idempotencyHeaders(
   init: RequestInit,
   key: string,
@@ -74,9 +90,12 @@ function idempotencyHeaders(
 }
 
 class RetryableResponseError extends Error {
+  readonly retryAfterMs: number | null;
+
   constructor(readonly response: Response) {
     super(`Retryable HTTP ${response.status}`);
     this.name = 'RetryableResponseError';
+    this.retryAfterMs = parseRetryAfter(response.headers.get('retry-after'));
   }
 }
 
@@ -143,6 +162,13 @@ export async function qosFetch(
         }
         return typeof error === 'object' && error !== null &&
           (error as { name?: string }).name === 'AbortError';
+      },
+      delayFor: (error, _attempt, computed) => {
+        if (!(error instanceof RetryableResponseError)) return computed;
+        // This hook runs only when another attempt is about to start, so the
+        // final response keeps a readable body.
+        void error.response.body?.cancel().catch(() => {});
+        return error.retryAfterMs ?? computed;
       },
     });
   } catch (error) {
