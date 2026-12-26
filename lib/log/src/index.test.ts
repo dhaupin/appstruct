@@ -51,6 +51,13 @@ describe('createLogger', () => {
     expect(() => createLogger({ level: 'verbose' })).toThrow(RangeError);
   });
 
+  it('refuses inherited object keys as levels', () => {
+    for (const level of ['toString', 'constructor', '__proto__']) {
+      // @ts-expect-error a prototype key is not a logging level
+      expect(() => createLogger({ level })).toThrow(RangeError);
+    }
+  });
+
   it('redacts the message as well as the fields', () => {
     const memory = createMemorySink();
     const log = createLogger({ sink: memory.sink, now: fixed });

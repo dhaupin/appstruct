@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/log",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Structured logging with redaction: secrets, tokens and credentials are removed before a line leaves the process",
   "keywords": [

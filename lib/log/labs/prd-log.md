@@ -1,6 +1,6 @@
 # PRD — @creadev.org/log
 
-Status: 0.1.0 · 2026-12-21 · lane `LOG`
+Status: 0.1.1 · 2026-12-21 · lane `LOG`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [LOG.md](../../labs/tasks/LOG.md)
 
 ## What it is for
@@ -15,7 +15,7 @@ beyond what it declares.
 
 `EmittedLevel`, `LogEntry`, `LogLevel`, `Logger`, `LoggerOptions`, `REDACTED`, `createConsoleSink`, `createLogger`, `createMemorySink`, `isLevelEnabled`, `isSecretKey`, `redact`, `redactString`, `serialiseError`
 
-46 test(s).
+47 test(s).
 
 ## Depends on
 
