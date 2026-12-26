@@ -28,7 +28,7 @@ const res = await qosFetch('https://api.example.com/data', {
 |---|---|---|
 | `retries` | `3` | Retry attempts after the first attempt |
 | `baseDelayMs` | `1000` | Base delay |
-| `maxDelayMs` | `30000` | Delay cap |
+| `maxDelayMs` | `30000` | Cap for the computed backoff; a `Retry-After` wait is not capped |
 | `timeout` / `ms` | `15000` | Per-attempt timeout; `timeout` wins when both are set |
 | `retryStatuses` | `[408, 429, 500, 502, 503, 504]` | Status codes that trigger a retry |
 | `retryUnsafeMethods` | `false` | Also retry `POST`/`PATCH`; needs `idempotencyKey` |
@@ -76,7 +76,9 @@ thrown immediately.
   the same value. A key that is not printable ASCII, or that disagrees with an
   `Idempotency-Key` the caller already set, is refused before anything is sent.
 - The timeout applies per attempt, not to the whole retry sequence.
-- `qosFetch` does not consume the body. A caller that retries manually should
-  be aware of body streams.
+- A `Retry-After` header on a retryable response replaces the computed backoff.
+  It is the server's request, so `maxDelayMs` caps only the backoff guess.
+- The body of a response that will be retried is cancelled before the next
+  attempt. The final response is returned with its body intact.
 - Pass a caller `AbortSignal` through `signal`; `fetchWithTimeout` forwards it.
 

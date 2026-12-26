@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-26
+
+`qosFetch` follows the same `Retry-After` and body-lifecycle rules as `api`.
+
+- A retryable 429/503 that carries `Retry-After` waits what the server asked for
+  instead of the computed backoff. The wait is the server's request, so
+  `maxDelayMs` caps only the computed backoff, not this value.
+- The body of a response that will be retried is cancelled before the next
+  attempt. The final response is returned with its body intact, so a caller can
+  still read the status that exhausted the budget.
+
 ## [0.7.1] - 2026-12-22
 
 `RetryOptions.delayFor` lets a caller replace the computed backoff for a given

@@ -68,7 +68,7 @@ npx appstruct list
 # lib/storage   0.3.3     @creadev.org/storage@0.3.3
 # lib/security  0.5.1     @creadev.org/security@0.5.1
 # lib/tasks     0.1.3     @creadev.org/tasks@0.1.3
-# lib/qos       0.7.1     @creadev.org/qos@0.7.1
+# lib/qos       0.7.2     @creadev.org/qos@0.7.2
 # lib/runtime   0.3.3     @creadev.org/runtime@0.3.3
 ```
 <!-- versions:end -->

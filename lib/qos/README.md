@@ -115,7 +115,7 @@ const secure = isSecureRequest(request.headers);
 |---|---|---|---|
 | `retries` | `number` | `3` | Retry attempts after the first failure |
 | `baseDelayMs` | `number` | `1000` | Base delay |
-| `maxDelayMs` | `number` | `30000` | Delay cap |
+| `maxDelayMs` | `number` | `30000` | Cap for the computed backoff; `Retry-After` waits are not capped |
 | `backoffMultiplier` | `number` | `2` | Exponential multiplier |
 | `jitter` | `boolean` | `true` | Add 0-25% jitter |
 | `retryableErrors` | `(error) => boolean` | built-in | Retry predicate |
@@ -167,11 +167,15 @@ to use.
 |---|---|---|
 | `retries` | `3` | Retry attempts |
 | `baseDelayMs` | `1000` | Base delay |
-| `maxDelayMs` | `30000` | Delay cap |
+| `maxDelayMs` | `30000` | Cap for the computed backoff; `Retry-After` waits are not capped |
 | `timeout` / `ms` | `15000` | Per-attempt timeout |
 | `retryStatuses` | `[408, 429, 500, 502, 503, 504]` | Statuses to retry |
 | `retryUnsafeMethods` | `false` | Retry `POST`/`PATCH`; requires `idempotencyKey` |
 | `idempotencyKey` | none | Same key on every attempt |
+
+A retryable response with `Retry-After` waits what the server asked for; the
+body of a response that will be retried is cancelled, while the final response
+keeps its body readable.
 
 ### Throttler
 

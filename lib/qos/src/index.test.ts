@@ -165,6 +165,47 @@ describe('qosFetch', () => {
     vi.unstubAllGlobals();
   });
 
+  it('waits what Retry-After asked for, even past maxDelayMs', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce(new Response('', { status: 429, headers: { 'Retry-After': '7' } }))
+        .mockResolvedValueOnce(new Response('ok', { status: 200 }));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = qosFetch('https://example.com', {
+        retries: 1, baseDelayMs: 1, maxDelayMs: 10, timeout: 60_000,
+      });
+
+      await vi.advanceTimersByTimeAsync(6_999);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await expect(pending).resolves.toMatchObject({ status: 200 });
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('cancels a retried body but leaves the final response body readable', async () => {
+    let firstCancelled = 0;
+    let finalCancelled = 0;
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(new ReadableStream({ cancel: () => { firstCancelled++ } }), { status: 503 }))
+      .mockResolvedValueOnce(new Response(new ReadableStream({ cancel: () => { finalCancelled++ } }), { status: 503 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await qosFetch('https://example.com', { retries: 1, baseDelayMs: 0, timeout: 50 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(res.status).toBe(503);
+    expect(firstCancelled).toBe(1);
+    expect(finalCancelled).toBe(0);
+    vi.unstubAllGlobals();
+  });
+
   it('does not retry POST by default', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 500 }));
     vi.stubGlobal('fetch', fetchMock);
