@@ -120,7 +120,7 @@ export function buildCorsHeaders(
   // Vary is still required: the header set depends on Origin either way, and a
   // shared cache that keys only on the URL will hand the allowlisted origin's
   // response - ACAO and all - to the next caller.
-  const rest = { ...defaultHeaders, Vary: 'Origin' };
+  const rest: Record<string, string> = { ...defaultHeaders, Vary: 'Origin' };
   delete rest['Access-Control-Allow-Origin'];
   return rest;
 }
