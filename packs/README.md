@@ -1,6 +1,6 @@
 # packs/ - the extension-surface directory
 
-This directory is the shell's slot for **packs**: optional, self-contained extension bundles that adopters (or you) drop in to teach a host new behaviors. The `packs/` contract is a family spec, not shell content - the shell ships only what it needs to run itself: the `coreforge-ledger` theme, and the three preset packs that name its site recipes.
+This directory is a **packs** slot: optional, self-contained extension bundles that adopters (or you) drop in to teach a host new behaviors. The `packs/` contract is a family spec, not shell content. A tree's `packs/public/` is its own: the shell's own tree carries the `coreforge-ledger` theme and the three `coreforge-preset-*` recipes, while an adopter's carries that site's packs.
 
 ## The `preset` profile
 
@@ -12,7 +12,7 @@ import { preset } from 'coreforge/presets'
 export default preset({ routes: ['/', '/terms', '/privacy'], hydrate: false })
 ```
 
-One pack per preset, so a site can ship its own recipe without touching the shell's: `create --preset coreforge-preset-static`, or drop a pack in `packs/local/<name>/preset.mjs` and pass its name. Explicit flags win over a recipe - `--preset <name> --theme coreforge-ledger` is a static site with the ledger palette, not a conflict. The frame's third layer is the site's own `site.config.js`, which is where a recipe lands once it is applied.
+One pack per preset, so a site can ship its own recipe without touching the shell's: `create --preset <name>`, or drop a pack in `packs/local/<name>/preset.mjs` and pass its name. The shell's own tree uses `coreforge-preset-static` as the worked example. Explicit flags win over a recipe - `--preset <name> --theme <pack>` is a static site with the chosen palette, not a conflict. The frame's third layer is the site's own `site.config.js`, which is where a recipe lands once it is applied.
 
 ## The shape (the 30-second version)
 
