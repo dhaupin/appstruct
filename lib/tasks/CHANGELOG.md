@@ -2,6 +2,112 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+A pass over every rule that had a wrong answer when a store was larger than the
+one it was written against: three adopters, 366 numbered rows, four agents.
+
+### Added
+
+- **`creadev-tasks mint` now records the allocation** in
+  `labs/tasks/reserved.json` (`{ id, lane, owner, at, seq, state }`). The
+  protocol every adopter runs is "allocate the key before the branch"; `mint`
+  printed a key and wrote nothing, so four agents minting before their rows
+  existed all got the same number and the duplicate surfaced at merge, where the
+  cure - renumbering - is forbidden. `add --key <KEY>` adopts a reservation and
+  marks it `released`, so the number is never handed out again.
+- **`creadev-tasks claim <KEY> --owner x` / `release <KEY>`.** A claim is
+  refused when somebody else holds the row, `--force` takes it over and reports
+  the previous owner, and a `done` row has to be reopened before it can be
+  claimed. `release` drops the owner and leaves the status alone.
+- **`numbers: "global" | "lane"`** in `tasks.config.json`. `global` (default)
+  keeps the existing rule - a number belongs to one task in the store. `lane`
+  scopes it per lane, which is what mycelium has always run (29 numbers in two
+  lanes each); without it, migrating mycelium means renumbering keys that are
+  already in branch names.
+- **`check --strict`** fails on warnings as well as errors, and `check --json`
+  reports `errors` and `warnings` separately.
+- **`check --reports <dir>`**, defaulting to `reports/` beside the store
+  (`labs/reports` for `labs/tasks`).
+- `isLink`, `LINK_RE`, `formatLegacyKey`, `cellIsClean`, `isError`,
+  `claimTask`, `releaseTask`, `validateReservations`, `parseReserved`,
+  `formatReserved`, `reserve`, `releaseReservation`, `reservedKeys`,
+  `RESERVED_FILE`, and the `IdConfig` / `NumbersPolicy` / `Reservation` types.
+
+### Fixed
+
+- **Serial mint over a store holding a diff key produced `TNaN-…`.** The
+  counter took `Math.max` over `Number(undefined)`; it now counts only keys that
+  carry a number, and the key it returns is parsed before it is returned.
+- **Two serial mints without a reservation both returned `T001`.** Fixed by the
+  reservation file; `mint` also reads reservations as taken keys.
+- **A serial mint beside diff rows restarted a counter.** `addTask` refuses a
+  serial mint over a store that holds diff keys, and names the config line that
+  fixes it, instead of writing `T001` next to `T0FW24`.
+- **The serial regex stopped at three digits**, so `T1000`, `T1002` and `T1003`
+  (vant) were invisible: not counted, not ordered, not duplicate-checked.
+- **`add` wrote rows its own `check` refused.** A lane is now formatted, parsed
+  back and refused before it is written, so `TNaN-…` cannot land again.
+- **Concurrent writers lost rows.** `add`, `set`, `close`, `log`, `fmt`,
+  `index` and `mint` read a file, changed it and wrote it back with no lock;
+  eight parallel adds left five rows. Every writer now takes `<store>/.lock`
+  (a directory, atomic `mkdir`, stale after 30s) and writes through a temp file
+  and `rename`. `scripts/concurrency-check.mjs` runs the race in CI.
+- **`list --owner` returned every row.** It is a filter now, and `list` prints
+  the owner.
+- **A link could not name a task.** `links` accepted only `#25`, `vant#809` and
+  `dhaupin/appstruct#26`, so `T052-PAY-EJ2DK` and `vant:T052-PAY-EJ2DK` - how
+  one task blocks another - were refused as `bad-link`.
+- **Keys with no nonce (`T052-PAY`) were unreadable.** Three adopters wrote them;
+  they now parse as the `legacy` family, keep their number, sort with the
+  serial keys, and are a single `legacy-key` **warning** rather than one error
+  per row.
+- **A `.MD` lane file was skipped in silence**, and so was a symlinked lane;
+  `check` answered `PASS (0 task(s))` for a store whose rows were all present.
+  Both are named now (`lane-case`, `lane-symlink`), and a store with no lane file
+  at all is `no-lanes`.
+- **Report checking depended on the working directory.** `check` read
+  `labs/reports` relative to the process, so running it from anywhere but the
+  root missed every report problem (19 in mycelium) or graded another repo's.
+- **A report citing a sibling repo failed.** `T316-SYN-P0QY8` in a mycelium
+  report is a reference to synmergia's runtime, not a claim that mycelium owns
+  it; keys in lanes the store does not have are skipped.
+- **A report that cited its task without the nonce failed.** Every mycelium
+  report is `T421_SQL_…` and cites `T421-SQL`; the row is `T421-SQL-2K9VD`. A
+  citation with no nonce now resolves against the number in its lane, which took
+  mycelium's report findings from 35 to the 5 that name a number no row claims.
+- **A key named in prose was graded as a row.** `T461-OPS-63WPQ` appears four
+  times in mycelium's ledger and is listed once; duplicates and number claims are
+  now read from the rows, so a citation in a title is a citation.
+- **A stale generated index failed the gate.** It is a warning: two branches
+  that each refresh it conflict, and `fmt` repairs it in one command.
+- **An unknown flag was ignored.** `add --ownr openhands` wrote a row with no
+  owner and said nothing; each command now lists the flags it takes and exits 2
+  on anything else. `--version` answers before parsing.
+- **The migration reported success on a file it could not convert.** synmergia's
+  11k-line ledger cites 43 keys in prose and has no table: it migrated to zero
+  lanes and the result passed every check because it held nothing. `migrate`
+  now refuses, says the file is a session log, and exits 1.
+- **`landed` and `prd-written` were not statuses.** vant writes `landed` for
+  done and mycelium writes `prd-written` for not-started; both were recorded as
+  `todo` with a problem. `merged`, `closed`, `resolved`, `fixed`, `verified`,
+  `active`, `started`, `claimed`, `on hold`, `paused` and `stalled` are mapped too.
+- **Suffixed session headings were not dated sections.** `## 2026-12-14b --
+  round 117` kept the whole log undated; the suffix is a session id inside the
+  day, so the day is `2026-12-14` and the heading is preserved verbatim.
+- **`slotFor` refused an all-digit slot with the wrong reason** ("the epoch must
+  be at least 10 minutes before the clock" - untrue for minute 32). It names the
+  slot and the minute, and `mintDiffKeys` steps to the next minute instead of
+  failing one allocation in 335.
+
+### Security
+
+- **A cell cannot hold a control or bidi character.** `list` prints titles to a
+  terminal and every docs site renders them, so `\u001b]0;pwned\u0007` was a
+  terminal hijack and `\u202e` was a filename that read backwards. Refused on
+  write (`mutate`), on format (`formatLane`) and reported on read
+  (`control-char`).
+
 ## [0.2.1] - 2026-12-28
 
 ### Changed

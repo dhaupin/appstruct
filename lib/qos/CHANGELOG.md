@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-28
+
+- **A `Retry-After` is capped at one hour by default.** The header is
+  upstream-controlled: `Retry-After: 999999999` is thirty years, which Node
+  silently clamps to 24.8 days and the caller waits for. `maxRetryAfterMs` sets
+  the cap, and `Infinity` restores the old "whatever the server asked for"
+  behaviour. This is a behaviour change for a `Retry-After` longer than an hour,
+  which is why the minor version moves.
+
 ## [0.7.2] - 2026-12-26
 
 `qosFetch` follows the same `Retry-After` and body-lifecycle rules as `api`.

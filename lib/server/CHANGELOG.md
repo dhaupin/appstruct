@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+- `cors()` with no `origin` sends no `Access-Control-Allow-Origin`, so a browser
+  on another origin cannot read the response. It used to send `*`. `origin: '*'`
+  is the explicit opt-in. This follows `@creadev.org/security` 0.6.0, which made
+  the wildcard opt-in at the builder, and the range moves to `^0.6.0`.
+
 ## [0.5.0] - 2026-12-22
 
 The middleware stop being a second, weaker copy of `security`'s.

@@ -14,14 +14,17 @@ export {
   KEY_RE,
   KEY_SCAN_RE,
   LANE_RE,
+  LINK_RE,
   NONCE_LEN,
   SHORT_KEY_RE,
   SLOT_LEN,
   SLOT_MINUTES,
   formatDiffKey,
   formatKey,
+  formatLegacyKey,
   isKey,
   isLane,
+  isLink,
   keyOrder,
   mintDiffKeys,
   mintKeys,
@@ -30,16 +33,19 @@ export {
   randomNonce,
   scanKeys,
   slotFor,
+  type IdConfig,
   type IdFamily,
+  type NumbersPolicy,
   type TaskKey,
 } from './key.js'
 
 export {
   COLUMNS,
   DATE_RE,
-  LINK_RE,
   STATUSES,
+  cellIsClean,
   formatLane,
+  isError,
   laneFileHeader,
   parseLane,
   parseStore,
@@ -53,6 +59,8 @@ export {
 export {
   addTask,
   appendLog,
+  claimTask,
+  releaseTask,
   taskNumber,
   updateTask,
   type AddInput,
@@ -61,11 +69,25 @@ export {
 } from './mutate.js'
 
 export {
+  RESERVED_FILE,
+  formatReserved,
+  nextSeq,
+  parseReserved,
+  releaseReservation,
+  reserve,
+  reservedKeys,
+  type Reservation,
+  type ReservationState,
+} from './reserved.js'
+
+export {
   renderIndex,
   validateIndex,
   validateReports,
+  validateReservations,
   validateStore,
   type StoreReport,
+  type ValidateOptions,
 } from './validate.js'
 
 export {

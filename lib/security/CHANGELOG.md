@@ -7,6 +7,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+`buildCorsHeaders` no longer sends a wildcard nobody asked for.
+
+- With no `allowedOrigins`, the response carries no `Access-Control-Allow-Origin`
+  at all. It used to send `*`, which lets any page a user visits read the
+  response to a request it can make. `allowedOrigins: '*'`, or a list containing
+  `*`, is the explicit opt-in and behaves exactly as before.
+- An empty allowlist (`''`, whitespace, `[]`) is treated as no allowlist rather
+  than as an allowlist that matches nothing; both send no origin, and only the
+  second sent `Vary`.
+- The header set no longer depends on `Origin` when there is no allowlist, so
+  those responses do not send `Vary: Origin`.
+
+This is a behaviour change, which is why the minor version moves: a caller that
+omitted `allowedOrigins` and relied on the wildcard has to say `'*'`. Nothing in
+the family did - the only caller is `@creadev.org/server`'s `cors()`, which is
+closed by default in its own 0.6.0.
+
+## [0.5.2] - 2026-12-28
+
+Five answers that were right for the string and wrong for what a browser or a
+cache does with it.
+
+- **`sanitizeUrl` let a backslash through as an authority.** A browser reads `\`
+  as `/` in an http(s) URL, so `sanitizeUrl('/\\evil.com')` returned a value that
+  resolves to `https://evil.com/` - the same primitive the function already
+  rejects as `//evil.com`. The `//` check now runs on the string the browser will
+  parse, and a relative URL is returned with its slashes normalised.
+- **`sanitizeHtml`'s fallback kept a named-entity scheme.** `href="javascript&colon;…"`
+  is `javascript:` to the parser; only numeric references were decoded. The
+  decoder now handles the named references that can assemble a scheme or an
+  authority (`colon`, `Tab`, `NewLine`, `sol`, `bsol`, `period`, `amp`) in the
+  same single pass, so `&#38;colon;` still decodes once and stays inert.
+- **A protocol-relative attribute value survived the fallback.** `&sol;&sol;host`
+  and `\\host` are `//host` to the parser and now become `href="#"`.
+- **`sanitizeFilename` could return a name ending in a dot.** The 255-character
+  cap ran after the trailing-dot trim, so a cut could restore one, and Windows
+  drops it - two names, one file.
+- **`buildCorsHeaders` sent no `Vary` on the refusal.** The header set depends on
+  `Origin` on both branches, so a shared cache keyed on the URL could hand the
+  allowlisted origin's answer, ACAO included, to the next caller.
+- **The WAF read a parameter name as an event handler.** `on\w+=` matched
+  anywhere, so `?online=1`, `?only=x` and `?once=true` were blocked as XSS. The
+  handler pattern now needs the delimiter it has in markup and is tested against
+  parameter values; `<img onerror=1>` is still blocked.
+- `CorsOptions.allowedOrigins` is typed `string | string[]`, which it has always
+  accepted.
+
 ## [0.5.1] - 2026-12-22
 
 The D1 binding types come from `@creadev.org/db/d1` instead of being declared

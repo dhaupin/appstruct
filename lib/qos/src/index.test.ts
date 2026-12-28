@@ -189,6 +189,30 @@ describe('qosFetch', () => {
     }
   });
 
+  it('caps a Retry-After a hostile upstream set to thirty years', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce(new Response('', { status: 429, headers: { 'Retry-After': '999999999' } }))
+        .mockResolvedValueOnce(new Response('ok', { status: 200 }));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const pending = qosFetch('https://example.com', {
+        retries: 1, baseDelayMs: 1, timeout: 60_000, maxRetryAfterMs: 5_000,
+      });
+
+      await vi.advanceTimersByTimeAsync(4_999);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await expect(pending).resolves.toMatchObject({ status: 200 });
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('cancels a retried body but leaves the final response body readable', async () => {
     let firstCancelled = 0;
     let finalCancelled = 0;

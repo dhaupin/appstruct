@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-28
+
+- Depends on `@creadev.org/qos` `^0.8.0`, which caps a `Retry-After` at one
+  hour by default. A patch release, because the range is the whole change and
+  the previous one could not resolve the fixed version.
+
 ## [0.5.0] - 2026-12-22
 
 `auth` depends on `qos` for time, and a session can now outlive the process that

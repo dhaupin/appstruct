@@ -129,7 +129,14 @@ export interface WafOptions {
   blockSql?: boolean;
 }
 
-const XSS_PATTERNS = /(<script|javascript:|on\w+\s*=|eval\(|expression\(|alert\(|data:text\/html)/i;
+const XSS_PATTERNS = /(<script|javascript:|eval\(|expression\(|alert\(|data:text\/html)/i;
+/**
+ * An event handler needs a delimiter in front of it: in markup it is always
+ * `onerror=` after a space, a quote, a slash or `<`. Matching `on\w+=` anywhere
+ * blocked `?online=1`, `?only=x` and `?once=true`, which is every parameter a
+ * form ever called "on…", and none of them is a handler.
+ */
+const XSS_HANDLER = /[\s"'`<>/]on[a-z]+\s*=/i;
 const SQL_PATTERNS = /(\bunion\b|\bselect\b|\bdrop\b|\btable\b|--|\/\*|\*\/|xp_)/i;
 
 /** Create WAF instance */
@@ -157,6 +164,17 @@ export function createWaf(options: WafOptions = {}) {
 
     if (blockXss && XSS_PATTERNS.test(decoded)) {
       return { allowed: false, reason: 'XSS pattern detected' };
+    }
+
+    // A handler is a value, not a parameter name: `?q=<img onerror=1>` carries
+    // one, `?online=1` does not.
+    if (blockXss) {
+      for (const pair of decoded.split('&')) {
+        const eq = pair.indexOf('=');
+        if (eq !== -1 && XSS_HANDLER.test(pair.slice(eq + 1))) {
+          return { allowed: false, reason: 'XSS pattern detected' };
+        }
+      }
     }
 
     if (blockSql && SQL_PATTERNS.test(decoded)) {

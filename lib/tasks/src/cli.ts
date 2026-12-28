@@ -2,15 +2,18 @@
 /**
  * creadev-tasks - the store from a shell.
  *
- *   creadev-tasks check  [dir]           validate (default: labs/tasks)
- *   creadev-tasks list   [dir]           open rows, as text or --json
- *   creadev-tasks add    --lane PAY --title "..." [--status todo] [--owner x]
- *                        [--link #12 ...] [--date YYYY-MM-DD | --wall "<stamp>"]
+ *   creadev-tasks check  [dir] [--strict] [--reports <dir>]
+ *   creadev-tasks list   [dir] [--status s] [--lane L] [--owner who] [--json]
+ *   creadev-tasks add    --lane PAY --title "..." [--key T052-PAY-EJ2DK]
+ *                        [--status todo] [--owner x] [--link #12 ...]
+ *                        [--date YYYY-MM-DD | --wall "<stamp>"]
+ *   creadev-tasks claim  <KEY> --owner x [--force]
+ *   creadev-tasks release <KEY>
  *   creadev-tasks close  <KEY> [--link ...] [--date ...]
  *   creadev-tasks set    <KEY> [--status ...] [--owner ...] [--title ...] [--link ...]
  *   creadev-tasks log    [dir] --title "..." (--body "..." | --file <path> | --stdin)
  *                        [--date YYYY-MM-DD | --wall "<stamp>"]
- *   creadev-tasks mint   --lane PAY -n 2 print new keys for a lane
+ *   creadev-tasks mint   --lane PAY -n 2 [--owner x]  allocate and record the keys
  *   creadev-tasks show   T0Q7X           resolve a key or a unique prefix
  *   creadev-tasks fmt    [dir]           rewrite every lane file and the README
  *   creadev-tasks index  [dir]           rewrite the store's README only
@@ -18,27 +21,59 @@
  *   creadev-tasks --version              print the package version
  *
  * Exit codes: 0 clean, 1 problems found, 2 the command was wrong.
+ *
+ * Two rules hold for every command that writes:
+ *
+ * - It takes `<dir>/.lock` first. Four agents in one checkout is the case this
+ *   package exists for, and two `add`s that read the same rows both wrote the
+ *   file, so one row vanished with exit 0. The lock is a directory, which is
+ *   atomic on every filesystem `mkdir` is.
+ * - It writes through a temp file and renames. A crash mid-write leaves the old
+ *   file, never half a row.
  */
 
-import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+
 import { dayOf } from './day.js'
-import { mintDiffKeys, mintKeys, parseIdConfig, parseKey, scanKeys, type IdFamily } from './key.js'
+import { mintDiffKeys, mintKeys, parseIdConfig, parseKey, scanKeys, type IdConfig, type IdFamily } from './key.js'
 import { migrateLegacy, migrationFiles } from './migrate.js'
-import { addTask, appendLog, type LogEntry, updateTask } from './mutate.js'
+import { addTask, appendLog, claimTask, releaseTask, type LogEntry, updateTask } from './mutate.js'
 import { readStore } from './read.js'
-import { formatLane, parseLane, type Task, type TaskStatus } from './store.js'
-import { renderIndex, validateIndex } from './validate.js'
-import { validateReports } from './validate.js'
+import { RESERVED_FILE, formatReserved, releaseReservation, reserve, reservedKeys } from './reserved.js'
+import { formatLane, isError, parseLane, type Problem, type Task, type TaskStatus } from './store.js'
+import { renderIndex, validateIndex, validateReports, validateReservations } from './validate.js'
 
 /** Kept beside the package version by a test, so the two cannot drift. */
-export const VERSION = '0.2.1'
+export const VERSION = '0.3.0'
 
 interface Args {
   command: string
   positional: string[]
   flags: Record<string, string>
+}
+
+/**
+ * Every flag a command accepts. An unknown flag is an error, not a shrug: `add
+ * --ownr openhands` used to write a row with no owner and say nothing, and the
+ * row then read as unclaimed work somebody else could take.
+ */
+const FLAGS: Record<string, string[]> = {
+  check: ['dir', 'json', 'strict', 'reports', 'wall'],
+  list: ['dir', 'json', 'status', 'lane', 'owner'],
+  show: ['dir'],
+  add: ['dir', 'lane', 'title', 'status', 'owner', 'link', 'date', 'wall', 'key'],
+  set: ['dir', 'status', 'owner', 'title', 'link', 'date', 'wall'],
+  close: ['dir', 'link', 'date', 'wall'],
+  claim: ['dir', 'owner', 'force', 'date', 'wall'],
+  release: ['dir', 'date', 'wall'],
+  log: ['dir', 'title', 'body', 'file', 'stdin', 'date', 'wall'],
+  fmt: ['dir'],
+  mint: ['dir', 'lane', 'n', 'count', 'mode', 'scan', 'owner', 'date', 'wall'],
+  index: ['dir'],
+  migrate: ['out', 'date', 'wall'],
+  help: [],
 }
 
 function parseArgs(argv: string[]): Args {
@@ -66,33 +101,131 @@ function parseArgs(argv: string[]): Args {
  * mints. Absent means serial, which is what every store that predates diff mode
  * is, so no repo has to add the file to keep working.
  */
-export function readIdConfig(dir: string): { mode: IdFamily; epoch: string } {
+export function readIdConfig(dir: string): IdConfig {
   const path = join(dir, 'tasks.config.json')
-  if (!existsSync(path)) return { mode: 'serial', epoch: '2026-01-01' }
+  if (!existsSync(path)) return { mode: 'serial', epoch: '2026-01-01', numbers: 'global' }
   return parseIdConfig(JSON.parse(readFileSync(path, 'utf8')), path)
 }
 
-function check(dir: string, json: boolean): number {
+const sleepSync = (ms: number): void => {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+}
+
+/**
+ * Run `fn` holding `<dir>/.lock`.
+ *
+ * A directory is the lock because `mkdir` is atomic and fails with `EEXIST` on
+ * every filesystem this runs on. A lock older than 30 seconds is assumed to be
+ * from a process that died: the longest thing a command does here is write one
+ * file, so a lock that old is a crash, and stealing it beats hanging CI.
+ */
+export function withLock<T>(dir: string, fn: () => T, options: { waitMs?: number; staleMs?: number } = {}): T {
+  const lock = join(dir, '.lock')
+  const waitMs = options.waitMs ?? 10_000
+  const staleMs = options.staleMs ?? 30_000
+  const deadline = Date.now() + waitMs
+  mkdirSync(dir, { recursive: true })
+  for (;;) {
+    try {
+      mkdirSync(lock)
+      break
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+      try {
+        if (Date.now() - statSync(lock).mtimeMs > staleMs) {
+          rmSync(lock, { recursive: true, force: true })
+          continue
+        }
+      } catch {
+        continue
+      }
+      if (Date.now() > deadline) throw new Error(`another creadev-tasks run holds ${lock}; gave up after ${waitMs}ms`)
+      sleepSync(25)
+    }
+  }
+  try {
+    return fn()
+  } finally {
+    rmSync(lock, { recursive: true, force: true })
+  }
+}
+
+/** Write through a temp file and rename: a reader sees the old file or the new one. */
+export function writeAtomic(path: string, text: string): void {
+  const tmp = `${path}.tmp-${process.pid}-${Math.random().toString(32).slice(2, 8)}`
+  try {
+    const fd = openSync(tmp, 'w')
+    try {
+      writeFileSync(fd, text)
+      fsyncSync(fd)
+    } finally {
+      closeSync(fd)
+    }
+    renameSync(tmp, path)
+  } catch (error) {
+    rmSync(tmp, { force: true })
+    throw error
+  }
+}
+
+const formatProblem = (problem: Problem): string => `tasks: ${problem.where}: ${problem.message} [${problem.code}]`
+
+function check(dir: string, flags: Record<string, string>): number {
   const store = readStore({ dir })
-  const reports = existsSync('labs/reports')
-    ? readdirSync('labs/reports')
+  // Reports live beside the store (`labs/reports` next to `labs/tasks`), not
+  // beside the process: `check <dir>` from another directory used to grade no
+  // reports at all, or grade somebody else's.
+  const reportsDir = flags.reports ?? join(dirname(dir), 'reports')
+  const reports = existsSync(reportsDir)
+    ? readdirSync(reportsDir)
         .filter((name) => name.endsWith('.md'))
-        .map((name) => ({ where: `labs/reports/${name}`, text: readFileSync(join('labs/reports', name), 'utf8') }))
+        .map((name) => ({ where: join(reportsDir, name), text: readFileSync(join(reportsDir, name), 'utf8') }))
     : []
   const lanes = store.files.map((file) => file.lane).sort()
   const readme = join(dir, 'README.md')
   const index = validateIndex(store.report, lanes, existsSync(readme) ? readFileSync(readme, 'utf8') : null)
-  const problems = [...store.problems, ...index, ...validateReports(reports, store.report.tasks)]
-
-  if (json) {
-    console.log(JSON.stringify({ tasks: store.report.tasks.length, counts: store.report.counts, problems }, null, 2))
-  } else {
-    for (const problem of problems) console.error(`tasks: ${problem.where}: ${problem.message} [${problem.code}]`)
-    const open = store.report.tasks.filter((task) => task.status !== 'done').length
-    const verdict = problems.length ? 'FAIL' : 'PASS'
-    console.log(`tasks: ${verdict} (${store.report.tasks.length} task(s), ${open} open, ${problems.length} problem(s))`)
+  let today: string | undefined
+  try {
+    today = dayOf(flags.wall)
+  } catch {
+    today = undefined
   }
-  return problems.length ? 1 : 0
+  const problems = [
+    ...store.problems,
+    ...index,
+    ...validateReports(reports, store.report.tasks, lanes),
+    ...validateReservations(store.reservations, store.report.tasks, { today }),
+  ]
+  const errors = problems.filter(isError)
+  const warnings = problems.filter((problem) => !isError(problem))
+  const failing = flags.strict === 'true' ? problems : errors
+
+  if (flags.json === 'true') {
+    console.log(
+      JSON.stringify(
+        { tasks: store.report.tasks.length, counts: store.report.counts, problems, errors: errors.length, warnings: warnings.length },
+        null,
+        2,
+      ),
+    )
+  } else {
+    for (const problem of problems) console.error(formatProblem(problem))
+    const open = store.report.tasks.filter((task) => task.status !== 'done').length
+    const verdict = failing.length ? 'FAIL' : 'PASS'
+    const note = warnings.length ? `, ${warnings.length} warning(s)` : ''
+    console.log(`tasks: ${verdict} (${store.report.tasks.length} task(s), ${open} open, ${errors.length} error(s)${note})`)
+  }
+  return failing.length ? 1 : 0
+}
+
+/** Every key the store already knows: rows, allocations, and any file passed in. */
+function knownKeys(dir: string, extra: string[] = []): Set<string> {
+  const store = readStore({ dir })
+  const existing = new Set([...store.report.tasks.map((task) => task.id), ...reservedKeys(store.reservations)])
+  for (const path of extra) {
+    for (const key of scanKeys(readFileSync(path, 'utf8'))) existing.add(key)
+  }
+  return existing
 }
 
 function mint(lane: string | undefined, count: number, dir: string, extra: string[], flags: Record<string, string>): number {
@@ -100,25 +233,28 @@ function mint(lane: string | undefined, count: number, dir: string, extra: strin
     console.error('tasks: --lane is required')
     return 2
   }
-  const store = readStore({ dir })
-  const existing = new Set(store.report.tasks.map((task) => task.id))
-  for (const path of extra) {
-    for (const key of scanKeys(readFileSync(path, 'utf8'))) existing.add(key)
-  }
   try {
     const config = readIdConfig(dir)
     const mode = (flags.mode as IdFamily | undefined) ?? config.mode
     if (mode !== 'serial' && mode !== 'diff') throw new Error(`--mode must be "serial" or "diff", got "${mode}"`)
-    const keys =
-      mode === 'diff'
-        ? mintDiffKeys(lane, existing, { count, epoch: config.epoch })
-        : mintKeys(lane, existing, { count })
+    const at = today(flags)
+    // Read, mint and reserve under one lock: a mint that prints a key and records
+    // nothing is the race this whole file is about.
+    const keys = withLock(dir, () => {
+      const existing = knownKeys(dir, extra)
+      const minted =
+        mode === 'diff'
+          ? mintDiffKeys(lane, existing, { count, epoch: config.epoch })
+          : mintKeys(lane, existing, { count, numbers: config.numbers })
+      const store = readStore({ dir })
+      writeAtomic(join(dir, RESERVED_FILE), formatReserved(reserve(store.reservations, minted, { owner: flags.owner ?? '', at })))
+      return minted
+    })
     for (const key of keys) console.log(key)
+    return 0
   } catch (error) {
-    console.error(`tasks: ${(error as Error).message}`)
-    return 2
+    return refuse('mint', error)
   }
-  return 0
 }
 
 /**
@@ -150,22 +286,26 @@ function show(dir: string, prefix: string | undefined): number {
 
 function index(dir: string): number {
   const store = readStore({ dir })
-  if (store.problems.length) for (const problem of store.problems) console.error(`tasks: ${problem.where}: ${problem.message}`)
+  for (const problem of store.problems) console.error(formatProblem(problem))
   const lanes = store.files.map((file) => file.lane).sort()
-  writeFileSync(join(dir, 'README.md'), renderIndex(store.report, lanes))
+  writeAtomic(join(dir, 'README.md'), renderIndex(store.report, lanes))
   console.log(`tasks: index written for ${lanes.length} lane(s)`)
-  return store.problems.length ? 1 : 0
+  return store.problems.filter(isError).length ? 1 : 0
 }
 
 function migrate(source: string, out: string, date: string): number {
   const text = readFileSync(source, 'utf8')
   const migration = migrateLegacy(text, date)
   for (const problem of migration.problems) console.error(`tasks: ${source}: ${problem}`)
+  if (migration.refusal !== null) {
+    console.error(`tasks: migrate: ${source}: ${migration.refusal}`)
+    return 1
+  }
   const files = migrationFiles(migration)
   for (const file of files) {
     const target = join(out, file.path)
     mkdirSync(dirname(target), { recursive: true })
-    writeFileSync(target, file.text)
+    writeAtomic(target, file.text)
     console.log(`tasks: wrote ${target}`)
   }
   const lanes = Object.keys(migration.lanes).length
@@ -173,14 +313,8 @@ function migrate(source: string, out: string, date: string): number {
   return 0
 }
 
-
 /** `--date` is a literal day (a backfill); otherwise the day comes from the stamp. */
 const today = (flags: Record<string, string>): string => flags.date ?? dayOf(flags.wall)
-
-/** Every key in the store under `dir`, so a mint cannot collide across lanes. */
-function storeKeys(dir: string): Set<string> {
-  return new Set(readStore({ dir }).report.tasks.map((task) => task.id))
-}
 
 /** The rows of one lane, or none when the file does not exist yet. */
 function laneTasks(dir: string, lane: string): Task[] {
@@ -194,9 +328,22 @@ function laneTasks(dir: string, lane: string): Task[] {
   return parsed.tasks
 }
 
+/**
+ * Write a lane only if the bytes read back clean.
+ *
+ * `add` used to write `TNaN-CORE-XXXXX` and exit 0; `check` then refused the
+ * file the same command had just written, and every later edit to that lane
+ * failed until a person opened it. A writer that validates its own output costs
+ * one parse and removes that whole class.
+ */
 function writeLane(dir: string, lane: string, tasks: Task[]): void {
   mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, `${lane}.md`), formatLane(lane, tasks))
+  const text = formatLane(lane, tasks)
+  const parsed = parseLane(lane, text, `${dir}/${lane}.md`)
+  if (parsed.problems.length) {
+    throw new Error(`refusing to write a lane check would reject: ${parsed.problems[0].message} [${parsed.problems[0].code}]`)
+  }
+  writeAtomic(join(dir, `${lane}.md`), text)
 }
 
 function refuse(command: string, error: unknown): number {
@@ -204,25 +351,40 @@ function refuse(command: string, error: unknown): number {
   return 2
 }
 
+/** Mark a key's reservation released once its row exists, so it is neither orphan nor reuse. */
+function consumeReservation(dir: string, id: string): void {
+  const store = readStore({ dir })
+  if (!store.reservations.some((entry) => entry.id === id && entry.state === 'held')) return
+  writeAtomic(join(dir, RESERVED_FILE), formatReserved(releaseReservation(store.reservations, id)))
+}
+
 function add(dir: string, flags: Record<string, string>, extra: string[]): number {
-  const lane = (flags.lane ?? '').toUpperCase()
+  const key = flags.key ? parseKey(flags.key) : null
+  if (flags.key && !key) return refuse('add', new Error(`--key "${flags.key}" is not a task key`))
+  const lane = (flags.lane ?? key?.lane ?? '').toUpperCase()
   if (!lane) return refuse('add', new Error('--lane is required'))
   try {
-    const tasks = laneTasks(dir, lane)
-    const existing = storeKeys(dir)
-    const { task, tasks: next } = addTask(tasks, {
-      lane,
-      title: flags.title ?? '',
-      status: flags.status as TaskStatus | undefined,
-      owner: flags.owner,
-      updated: today(flags),
-      links: [...(flags.link ? [flags.link] : []), ...extra],
-      existing,
-      id: { mode: readIdConfig(dir).mode, epoch: readIdConfig(dir).epoch },
+    return withLock(dir, () => {
+      const tasks = laneTasks(dir, lane)
+      const existing = knownKeys(dir)
+      const config = readIdConfig(dir)
+      const { task, tasks: next } = addTask(tasks, {
+        lane,
+        title: flags.title ?? '',
+        status: flags.status as TaskStatus | undefined,
+        owner: flags.owner,
+        updated: today(flags),
+        links: [...(flags.link ? [flags.link] : []), ...extra],
+        existing,
+        taken: tasks.map((task) => task.id),
+        id: { mode: config.mode, epoch: config.epoch, numbers: config.numbers },
+        key: key?.id,
+      })
+      writeLane(dir, lane, next)
+      consumeReservation(dir, task.id)
+      console.log(task.id)
+      return 0
     })
-    writeLane(dir, lane, next)
-    console.log(task.id)
-    return 0
   } catch (error) {
     return refuse('add', error)
   }
@@ -233,24 +395,66 @@ function move(dir: string, id: string | undefined, flags: Record<string, string>
   const lane = parseKey(id)?.lane
   if (!lane) return refuse('set', new Error(`"${id}" is not a task key`))
   try {
-    const tasks = laneTasks(dir, lane)
-    const before = tasks.find((task) => task.id === id)
-    if (!before) throw new Error(`no task ${id} in ${lane}.md`)
-    const links = flags.link || extra.length
-      ? [...new Set([...before.links, ...(flags.link ? [flags.link] : []), ...extra])]
-      : undefined
-    const { task, tasks: next } = updateTask(tasks, id, {
-      title: flags.title,
-      status: close ? 'done' : (flags.status as TaskStatus | undefined),
-      owner: flags.owner,
-      updated: today(flags),
-      links,
+    return withLock(dir, () => {
+      const tasks = laneTasks(dir, lane)
+      const before = tasks.find((task) => task.id === id)
+      if (!before) throw new Error(`no task ${id} in ${lane}.md`)
+      const links = flags.link || extra.length
+        ? [...new Set([...before.links, ...(flags.link ? [flags.link] : []), ...extra])]
+        : undefined
+      const { task, tasks: next } = updateTask(tasks, id, {
+        title: flags.title,
+        status: close ? 'done' : (flags.status as TaskStatus | undefined),
+        owner: flags.owner,
+        updated: today(flags),
+        links,
+      })
+      writeLane(dir, lane, next)
+      console.log(`${task.id} ${task.status}${task.links.length ? ' ' + task.links.join(' ') : ''}`)
+      return 0
     })
-    writeLane(dir, lane, next)
-    console.log(`${task.id} ${task.status}${task.links.length ? ' ' + task.links.join(' ') : ''}`)
-    return 0
   } catch (error) {
     return refuse(close ? 'close' : 'set', error)
+  }
+}
+
+/** Take a row, or say who has it. Refuses a second owner unless `--force`. */
+function claim(dir: string, id: string | undefined, flags: Record<string, string>): number {
+  if (!id) return refuse('claim', new Error('a task key is required, e.g. T052-PAY-EJ2DK'))
+  const lane = parseKey(id)?.lane
+  if (!lane) return refuse('claim', new Error(`"${id}" is not a task key`))
+  if (!flags.owner) return refuse('claim', new Error('--owner is required'))
+  try {
+    return withLock(dir, () => {
+      const tasks = laneTasks(dir, lane)
+      const { task, tasks: next, previousOwner } = claimTask(tasks, id, flags.owner, {
+        force: flags.force === 'true',
+        updated: today(flags),
+      })
+      writeLane(dir, lane, next)
+      const took = previousOwner && previousOwner !== task.owner ? ` (took over from ${previousOwner})` : ''
+      console.log(`${task.id} ${task.status} ${task.owner}${took}`)
+      return 0
+    })
+  } catch (error) {
+    return refuse('claim', error)
+  }
+}
+
+function release(dir: string, id: string | undefined, flags: Record<string, string>): number {
+  if (!id) return refuse('release', new Error('a task key is required, e.g. T052-PAY-EJ2DK'))
+  const lane = parseKey(id)?.lane
+  if (!lane) return refuse('release', new Error(`"${id}" is not a task key`))
+  try {
+    return withLock(dir, () => {
+      const tasks = laneTasks(dir, lane)
+      const { task, tasks: next } = releaseTask(tasks, id, { updated: today(flags) })
+      writeLane(dir, lane, next)
+      console.log(`${task.id} ${task.status} unowned`)
+      return 0
+    })
+  } catch (error) {
+    return refuse('release', error)
   }
 }
 
@@ -258,20 +462,22 @@ function list(dir: string, flags: Record<string, string>): number {
   const store = readStore({ dir })
   const wanted = flags.status
   const lane = flags.lane?.toUpperCase()
+  const owner = flags.owner
   const rows = store.report.tasks.filter(
-    (task) => (!wanted || task.status === wanted) && (!lane || task.lane === lane),
+    (task) => (!wanted || task.status === wanted) && (!lane || task.lane === lane) && (!owner || task.owner === owner),
   )
   if (flags.json === 'true') {
     console.log(JSON.stringify(rows, null, 2))
-    return store.problems.length ? 1 : 0
+    return store.problems.filter(isError).length ? 1 : 0
   }
   for (const task of rows) {
     const refs = task.links.length ? ` ${task.links.join(' ')}` : ''
-    console.log(`${task.id}  ${task.status.padEnd(11)} ${task.title}${refs}`)
+    const who = task.owner ? ` ${task.owner}` : ''
+    console.log(`${task.id}  ${task.status.padEnd(11)}${who.padEnd(12)} ${task.title}${refs}`)
   }
   const open = rows.filter((task) => task.status !== 'done').length
   console.log(`tasks: ${rows.length} row(s), ${open} open`)
-  return store.problems.length ? 1 : 0
+  return store.problems.filter(isError).length ? 1 : 0
 }
 
 function log(dir: string, flags: Record<string, string>): number {
@@ -281,48 +487,70 @@ function log(dir: string, flags: Record<string, string>): number {
       ? readFileSync(flags.file, 'utf8')
       : flags.body ?? ''
   try {
-    const date = today(flags)
-    const path = join(dir, 'log', `${date}.md`)
-    const entry: LogEntry = { heading: flags.title, body }
-    const existing = existsSync(path) ? readFileSync(path, 'utf8') : null
-    mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, appendLog(existing, date, entry))
-    console.log(`tasks: appended to ${path}`)
-    return 0
+    return withLock(dir, () => {
+      const date = today(flags)
+      const path = join(dir, 'log', `${date}.md`)
+      const entry: LogEntry = { heading: flags.title, body }
+      const existing = existsSync(path) ? readFileSync(path, 'utf8') : null
+      mkdirSync(dirname(path), { recursive: true })
+      writeAtomic(path, appendLog(existing, date, entry))
+      console.log(`tasks: appended to ${path}`)
+      return 0
+    })
   } catch (error) {
     return refuse('log', error)
   }
 }
 
 function fmt(dir: string): number {
-  const store = readStore({ dir })
-  // Problems a rewrite repairs: order, and the index that summarises it.
-  const FIXABLE = new Set(['row-order', 'stale-index'])
-  const lanes = store.files.map((file) => file.lane).sort()
-  const readme = join(dir, 'README.md')
-  const index = validateIndex(store.report, lanes, existsSync(readme) ? readFileSync(readme, 'utf8') : null)
-  const unfixable = [...store.problems, ...index].filter((problem) => !FIXABLE.has(problem.code))
-  if (unfixable.length) {
-    for (const problem of unfixable) console.error(`tasks: ${problem.where}: ${problem.message} [${problem.code}]`)
-    console.error('tasks: fmt: refusing to rewrite a store with problems a rewrite cannot fix')
-    return 1
-  }
-  let changed = 0
-  for (const file of store.files) {
-    const text = formatLane(file.lane, store.report.tasks.filter((task) => task.lane === file.lane))
-    if (text !== file.text) {
-      writeFileSync(join(dir, `${file.lane}.md`), text)
+  return withLock(dir, () => {
+    const store = readStore({ dir })
+    // Problems a rewrite repairs: order, and the index that summarises it.
+    const FIXABLE = new Set(['row-order', 'stale-index'])
+    const lanes = store.files.map((file) => file.lane).sort()
+    const readme = join(dir, 'README.md')
+    const index = validateIndex(store.report, lanes, existsSync(readme) ? readFileSync(readme, 'utf8') : null)
+    const unfixable = [...store.problems, ...index].filter((problem) => isError(problem) && !FIXABLE.has(problem.code))
+    if (unfixable.length) {
+      for (const problem of unfixable) console.error(formatProblem(problem))
+      console.error('tasks: fmt: refusing to rewrite a store with problems a rewrite cannot fix')
+      return 1
+    }
+    let changed = 0
+    for (const file of store.files) {
+      const text = formatLane(file.lane, store.report.tasks.filter((task) => task.lane === file.lane))
+      if (text !== file.text) {
+        writeAtomic(join(dir, `${file.lane}.md`), text)
+        changed++
+      }
+    }
+    const indexText = renderIndex(store.report, lanes)
+    if (!existsSync(readme) || readFileSync(readme, 'utf8') !== indexText) {
+      writeAtomic(readme, indexText)
       changed++
     }
-  }
-  const indexText = renderIndex(store.report, lanes)
-  if (!existsSync(join(dir, 'README.md')) || readFileSync(join(dir, 'README.md'), 'utf8') !== indexText) {
-    writeFileSync(join(dir, 'README.md'), indexText)
-    changed++
-  }
-  console.log(`tasks: fmt wrote ${changed} file(s)`)
-  return 0
+    console.log(`tasks: fmt wrote ${changed} file(s)`)
+    return 0
+  })
 }
+
+const USAGE = `creadev-tasks - the task store from a shell
+
+  check   [dir] [--strict] [--reports <dir>] [--json]
+  list    [dir] [--status s] [--lane L] [--owner who] [--json]
+  show    <KEY|prefix>
+  add     --lane L --title "..." [--key KEY] [--status s] [--owner x] [--link ref]
+  claim   <KEY> --owner x [--force]
+  release <KEY>
+  set     <KEY> [--status s] [--owner x] [--title "..."] [--link ref]
+  close   <KEY> [--link ref]
+  log     [dir] --title "..." (--body "..." | --file <path> | --stdin)
+  mint    --lane L [-n count] [--owner x]
+  fmt     [dir]
+  index   [dir]
+  migrate <file> --out <dir> --date YYYY-MM-DD
+
+Every command takes --dir, and --date YYYY-MM-DD or --wall "<stamp>" to pin the day.`
 
 function main(argv: string[]): number {
   // `--version` answers before parsing: the release ladder probes an installed
@@ -332,8 +560,24 @@ function main(argv: string[]): number {
     process.stdout.write(`${VERSION}\n`)
     return 0
   }
+  if (argv[0] === 'help' || argv[0] === '--help' || argv[0] === '-h') {
+    process.stdout.write(`${USAGE}\n`)
+    return 0
+  }
 
   const { command, positional, flags } = parseArgs(argv)
+  const allowed = FLAGS[command]
+  if (!allowed) {
+    console.error(`tasks: unknown command "${command}" (check, list, show, add, claim, release, close, set, log, mint, fmt, index, migrate, --version)`)
+    return 2
+  }
+  const unknown = Object.keys(flags).filter((name) => !allowed.includes(name))
+  if (unknown.length) {
+    const list = allowed.length ? allowed.map((name) => `--${name}`).join(', ') : 'none'
+    console.error(`tasks: ${command} does not take ${unknown.map((name) => `--${name}`).join(', ')}; it takes ${list}`)
+    return 2
+  }
+
   // Where the store is: `--dir` always wins. Only the commands whose first
   // positional really is a directory fall back to it, so `close <KEY>` cannot
   // read the key as a path.
@@ -342,7 +586,7 @@ function main(argv: string[]): number {
 
   switch (command) {
     case 'check':
-      return check(dir, flags.json === 'true')
+      return check(dir, flags)
     case 'list':
       return list(dir, flags)
     case 'show':
@@ -351,6 +595,10 @@ function main(argv: string[]): number {
       // `add [dir]` - the only positional an add can carry is the store, since a
       // link is a flag. Anything after it is a link, not a second dir.
       return add(flags.dir ?? positional[0] ?? 'labs/tasks', flags, positional.slice(1))
+    case 'claim':
+      return claim(storeDir, positional[0], flags)
+    case 'release':
+      return release(storeDir, positional[0], flags)
     case 'close':
       return move(storeDir, positional[0], flags, positional.slice(1), true)
     case 'set':
@@ -377,10 +625,29 @@ function main(argv: string[]): number {
       }
       return migrate(source, flags.out ?? 'labs/tasks', day)
     }
+    case 'help':
+      process.stdout.write(`${USAGE}\n`)
+      return 0
     default:
-      console.error(`tasks: unknown command "${command}" (check, list, show, add, close, set, log, mint, fmt, index, migrate, --version)`)
       return 2
   }
 }
 
-process.exitCode = main(process.argv.slice(2))
+/**
+ * Run only when this file is the program.
+ *
+ * `import.meta.url` would be the honest test, and it does not compile for the
+ * CommonJS build, so the entry point is matched by name instead. A test runner
+ * sets `VITEST`, which is checked first, so importing `main`, `withLock` or
+ * `writeAtomic` never reads the test runner's own argv.
+ */
+const invokedDirectly = (): boolean => {
+  if (process.env.VITEST || process.env.CREADEV_TASKS_LIB) return false
+  return /(^|[/\\])cli\.(js|ts)$/.test(process.argv[1] ?? '')
+}
+
+if (invokedDirectly()) {
+  process.exitCode = main(process.argv.slice(2))
+}
+
+export { main }

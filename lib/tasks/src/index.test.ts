@@ -217,7 +217,11 @@ An intro that describes the old file and is not work.
 Dated work.
 `
     const migration = migrateLegacy(text, '2026-12-21')
-    const bodies = migration.logs.map((log) => `${log.date}\n${log.body}`).join('\n')
+    // The heading is kept as a heading, so the file the migration writes still
+    // says "Initial stamp" - a body-only check would miss what a reader sees.
+    const bodies = migrationFiles(migration)
+      .map((file) => file.text)
+      .join('\n')
     expect(bodies).toContain('## Initial stamp')
     expect(bodies).toContain('replace the landing')
     expect(bodies).toContain('2026-12-20')

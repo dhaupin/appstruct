@@ -21,8 +21,12 @@
  */
 
 export interface CorsOptions {
-  /** Allowed origins (comma-separated or array) */
-  allowedOrigins?: string;
+  /**
+   * Exact origins to echo, comma-separated or as an array. Omitted sends no
+   * `Access-Control-Allow-Origin` at all; `'*'`, alone or in the list, allows
+   * every origin and is the only way to get a wildcard.
+   */
+  allowedOrigins?: string | string[];
   /** Additional headers to allow */
   allowHeaders?: string;
   /** Methods to allow */
@@ -83,40 +87,45 @@ export function buildCorsHeaders(
 ): Record<string, string> {
   const { allowedOrigins, allowHeaders } = options;
   const allowMethods = methodsToString(options.allowMethods);
-  
+
   const origin = getOrigin(source);
-  
-  const defaultHeaders: Record<string, string> = {
-    'Access-Control-Allow-Origin': '*',
+
+  const baseHeaders: Record<string, string> = {
     'Access-Control-Allow-Headers': allowHeaders ?? DEFAULT_ALLOW_HEADERS,
     'Access-Control-Allow-Methods': allowMethods,
   };
-  
-  // No allowed origins set - return wide open (backwards compatible)
-  if (!allowedOrigins || allowedOrigins === '*') {
-    return defaultHeaders;
+
+  const allowedList = allowedOrigins
+    ? (Array.isArray(allowedOrigins) ? allowedOrigins : allowedOrigins.split(','))
+        .map(o => o.trim())
+        .filter(Boolean)
+    : [];
+
+  // No allowlist: send no origin at all. A wildcard is a decision a caller makes
+  // on purpose, not one a default makes for it - `*` lets any page read the
+  // response, and a caller who never configured CORS never decided that. The
+  // answer does not depend on Origin here, so there is nothing to Vary.
+  if (allowedList.length === 0) return baseHeaders;
+
+  // An explicit wildcard, alone or in a list, is the opt-in.
+  if (allowedList.includes('*')) {
+    return { ...baseHeaders, 'Access-Control-Allow-Origin': '*' };
   }
-  
-  // Parse allowed origins
-  const allowedList = Array.isArray(allowedOrigins) 
-    ? allowedOrigins 
-    : allowedOrigins.split(',').map(o => o.trim());
-  
-  // Check if origin is allowed
-  const isAllowed = origin && allowedList.includes(origin);
-  
-  if (isAllowed && origin) {
+
+  if (origin && allowedList.includes(origin)) {
     return {
-      ...defaultHeaders,
+      ...baseHeaders,
       'Access-Control-Allow-Origin': origin,
       Vary: 'Origin',
     };
   }
-  
+
   // Origin not allowed - omit the CORS origin header entirely.
   // Returning the literal 'null' would let sandboxed iframes (origin "null")
   // read the response; omitting the header makes the browser block the read.
-  const rest = { ...defaultHeaders };
-  delete rest['Access-Control-Allow-Origin'];
-  return rest;
+  //
+  // Vary is still required: the header set depends on Origin either way, and a
+  // shared cache that keys only on the URL will hand the allowlisted origin's
+  // response - ACAO and all - to the next caller.
+  return { ...baseHeaders, Vary: 'Origin' };
 }

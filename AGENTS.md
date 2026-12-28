@@ -107,7 +107,9 @@ exactly one file so a duplicate key cannot hide in a store the check never reads
 What shipped goes in `labs/tasks/log/<date>.md`, which is the only append point.
 
 Keys are `T<token>-<LANE>-<nonce>`. The token comes from one of two families,
-chosen once per repo in `labs/tasks/tasks.config.json`:
+chosen once per repo in `labs/tasks/tasks.config.json` (which also carries
+`numbers`: `global`, the default, or `lane` for a store that has always scoped a
+number per lane):
 
 | family | token | what orders two keys |
 | --- | --- | --- |
@@ -124,17 +126,29 @@ bodies, and other lanes' links. Serial keys stay as history when a repo switches
 family, both families are legal in one store forever, and `check` reports
 `number-collision` only among serial keys because only serial keys carry numbers.
 
-    npm run tasks -- add --lane CORE --title "..."  # mint a key and append the row
-    npm run tasks -- mint --lane CORE               # a key, no row yet
+    npm run tasks -- mint --lane CORE --owner me     # allocate, and record it in reserved.json
+    npm run tasks -- add --key T061-CORE-ER97T --title "..."   # adopt that allocation
+    npm run tasks -- add --lane CORE --title "..."  # or mint and append in one step
+    npm run tasks -- claim T061-CORE-ER97T --owner me  # take it; refuses another owner
     npm run tasks -- show T019                      # a row by key, or by prefix
     npm run tasks -- close T061-CORE-ER97T          # status done, links unioned
-    npm run tasks -- list --status todo             # what is open
-    npm run tasks -- check                          # duplicates, lane clashes, bad rows
+    npm run tasks -- list --status todo --owner me  # what is open, and whose
+    npm run tasks -- check [--strict]               # duplicates, lane clashes, bad rows
     npm run tasks -- fmt                            # canonical rows and index
 
 Add rows with the command, not by hand. A hand-written row is how the `QOS`
 adopter minted `T001` twice in one lane while `check` reported clean: the format
 cannot see a duplicate you type, and the command cannot mint one.
+
+`mint` writes the allocation to `labs/tasks/reserved.json` and `add --key` marks
+it released. A mint that only printed is how four agents took one number before
+their rows existed. Every writer takes `labs/tasks/.lock` and writes through a
+temp file and `rename`; `lib/tasks/scripts/concurrency-check.mjs` proves it in CI
+after `build:lib`, because the unit suite runs before the build.
+
+`check` distinguishes an **error** (fails) from a **warning** (passes unless
+`--strict`): a stale generated index, a nonce-less key, an allocation that never
+became a row. CI runs `--strict` where it wants the index exact.
 
 `labs/tasks/components.json` maps every component to its lane (`payments` → `PAY`,
 `tasks` → `CORE`) and names the lanes that are areas rather than components.

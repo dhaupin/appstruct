@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/network",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "type": "module",
   "description": "Network tooling, connection management, poor-internet handling, and other client network tooling",
   "keywords": [
@@ -46,7 +46,7 @@
     "vitest": "^1.6.1"
   },
   "dependencies": {
-    "@creadev.org/qos": "^0.7.0"
+    "@creadev.org/qos": "^0.8.0"
   },
   "files": [
     "dist",

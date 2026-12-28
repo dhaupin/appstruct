@@ -79,6 +79,13 @@ jobs:
       - name: Task store
         run: npm run tasks -- check labs/tasks
 
+      # Four agents in one checkout is the case the store exists for, and two
+      # writers that read the same rows both wrote the file: eight parallel adds
+      # left five rows. This runs the race against the built CLI - the unit suite
+      # cannot, because `npm test` runs before `build:lib`.
+      - name: Task store under concurrency
+        run: node lib/tasks/scripts/concurrency-check.mjs
+
       # Rehearse the cut on every PR: a dated receipt for each version, dist
       # present, and a tarball that carries dist without source or tests. The
       # publish lane is the last place to discover any of that, and by then the
