@@ -543,17 +543,92 @@ describe('a reservation is one allocation', () => {
     expect(() => reserve(once, ['T052-PAY-EJ2DK'], { at: '2026-12-20' })).toThrow(/already reserved/)
   })
 
-  it('reports two entries that share a seq, because the order is the point', () => {
+  it('warns when two entries share a seq, because that is a merge, not a failure', () => {
     const raw = {
       reservations: [
         { id: 'T052-PAY-EJ2DK', lane: 'PAY', owner: '', at: '2026-12-20', seq: 4, state: 'held' },
         { id: 'T053-PAY-2K9VD', lane: 'PAY', owner: '', at: '2026-12-20', seq: 4, state: 'held' },
       ],
     }
-    expect(parseReserved(raw).problems.join(' ')).toMatch(/seq 4 is already used by #0/)
+    const parsed = parseReserved(raw)
+    expect(parsed.problems).toEqual([])
+    expect(parsed.warnings.join(' ')).toMatch(/seq 4 is also used by #0/)
+  })
+
+  it('keeps a merged reserved.json passing the gate, since the file asks for both sides', () => {
+    // Two branches allocated at once and the merge kept both, which is what the
+    // file's own header tells a person to do. Failing that merge would fail the
+    // gate for a reason the merge did not cause.
+    const dir = scratch()
+    writeFileSync(join(dir, 'CORE.md'), lane(['| T001-CORE-8Y0TP | one | todo | - | - | - |']))
+    writeFileSync(
+      join(dir, 'reserved.json'),
+      JSON.stringify({
+        reservations: [
+          { id: 'T052-PAY-EJ2DK', lane: 'PAY', owner: '', at: '2026-12-20', seq: 5, state: 'held' },
+          { id: 'T053-PAY-2K9VD', lane: 'PAY', owner: '', at: '2026-12-20', seq: 5, state: 'held' },
+        ],
+      }),
+    )
+    const problems = readStore({ dir }).problems
+    expect(problems.map((problem) => problem.code)).toContain('duplicate-seq')
+    expect(problems.filter(isError)).toEqual([])
   })
 
   it('refuses an allocation dated with a day that does not exist', () => {
     expect(() => reserve([], ['T052-PAY-EJ2DK'], { at: '2026-02-30' })).toThrow(/not a real/)
+  })
+})
+
+describe('a link is an edge, so it has to land', () => {
+  it('warns about a row that links a key no lane file lists', () => {
+    const report = validateStore([
+      { lane: 'CORE', text: lane(['| T001-CORE-8Y0TP | one | blocked | - | - | T999-CORE-AAAAA |']) },
+    ])
+    const dangling = report.problems.filter((problem) => problem.code === 'dangling-link')
+    expect(dangling).toHaveLength(1)
+    expect(dangling[0]?.severity).toBe('warning')
+    expect(dangling[0]?.message).toMatch(/T999-CORE-AAAAA/)
+  })
+
+  it('accepts a link that lands, including one that drops the nonce', () => {
+    const report = validateStore([
+      {
+        lane: 'CORE',
+        text: lane([
+          '| T001-CORE-8Y0TP | one | blocked | - | - | T002-CORE-QWERT |',
+          '| T002-CORE-QWERT | two | todo | - | - | T001-CORE |',
+        ]),
+      },
+    ])
+    expect(report.problems.map((problem) => problem.code)).not.toContain('dangling-link')
+  })
+
+  it('leaves a sibling repo key alone, because it is a reference and not a claim', () => {
+    const report = validateStore([
+      { lane: 'CORE', text: lane(['| T001-CORE-8Y0TP | one | blocked | - | - | vant:T009-PAY-11111 |']) },
+    ])
+    expect(report.problems.map((problem) => problem.code)).not.toContain('dangling-link')
+  })
+})
+
+describe('what a cell cannot hold', () => {
+  it('reads a lane file a Windows editor stamped with a byte-order mark', () => {
+    const text = '\uFEFF' + lane(['| T001-CORE-8Y0TP | one | todo | - | - | - |'])
+    const parsed = parseLane('CORE', text)
+    expect(parsed.problems).toEqual([])
+    expect(parsed.tasks).toHaveLength(1)
+  })
+
+  it('refuses an owner of "-", which reads back as nobody', () => {
+    expect(() => addTask([], { lane: 'CORE', title: 'one', owner: '-', existing: [] })).toThrow(/cannot be "-"/)
+    const held = addTask([], { lane: 'CORE', title: 'one', existing: [] })
+    expect(() => claimTask(held.tasks, held.task.id, '-')).toThrow(/cannot be "-"/)
+    // An unowned row is still written the way it always was.
+    expect(addTask([], { lane: 'CORE', title: 'one', existing: [] }).task.owner).toBe('')
+  })
+
+  it('refuses a log heading that is two lines', () => {
+    expect(() => appendLog(null, '2026-12-20', { heading: 'one\ntwo', body: 'prose' })).toThrow(/one line/)
   })
 })

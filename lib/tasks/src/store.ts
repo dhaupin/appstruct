@@ -153,6 +153,10 @@ export function detectShape(text: string): LaneShape {
 export function parseLane(lane: string, text: string, where = `labs/tasks/${lane}.md`): ParsedLane {
   const problems: Problem[] = []
   const tasks: Task[] = []
+  // A byte-order mark is what a Windows editor writes at the start of the file,
+  // not a character anybody typed: left in place it fails the heading and hides
+  // the table header, so a correctly written lane reads as broken.
+  const source = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
 
   if (!LANE_PATH_RE.test(lane)) {
     problems.push({ code: 'bad-lane-name', where, message: `lane "${lane}" must match ${LANE_PATH_RE}` })
@@ -166,7 +170,7 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
     })
   }
 
-  const lines = text.split('\n')
+  const lines = source.split('\n')
   const heading = (lines.find((line) => /^#\s+/.test(line)) || '').replace(/^#\s+/, '').trim()
   if (!heading) problems.push({ code: 'bad-heading', where, message: `no "# ${lane}" heading` })
   else if (heading !== lane) {

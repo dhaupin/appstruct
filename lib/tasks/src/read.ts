@@ -131,6 +131,9 @@ export function readStore(options: ReadStoreOptions): ReadStore {
       const parsed = parseReserved(value, `${label}/${RESERVED_FILE}`)
       reservations = parsed.reservations
       for (const message of parsed.problems) problems.push({ code: 'bad-reserved', where: `${label}/${RESERVED_FILE}`, message })
+      for (const message of parsed.warnings) {
+        problems.push({ code: 'duplicate-seq', where: `${label}/${RESERVED_FILE}`, severity: 'warning', message })
+      }
     }
   }
 

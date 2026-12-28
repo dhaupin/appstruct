@@ -6,9 +6,26 @@
 
 - `isRealDate(value)` - the predicate the store applies everywhere a
   `YYYY-MM-DD` is accepted, next to the `DATE_RE` that only checks the shape.
+- `dangling-link` - a row that cites a key in one of this store's own lanes has
+  to land on a row. It is a warning, not an error, because a renumbered key
+  leaves a trail only a person can decide about; `check --strict` fails on it.
+  A sibling repo's key (`vant:T009-PAY-11111`) is a reference, not a claim, and
+  is not graded.
 
 ### Fixed
 
+- A lane file with a byte-order mark read as broken: the mark is what a Windows
+  editor writes at the start of the file, and left in place it failed the
+  heading and hid the table header. It is stripped before the file is read.
+- An owner of `-` was written into the row and read back as nobody, because `-`
+  is what the table uses for an empty cell: a claim that vanishes on the next
+  read. `add`, `set` and `claim` refuse it now.
+- A log heading with a newline in it wrote a second line into the file and split
+  one entry into two; a heading is one line.
+- Two entries sharing a `seq` in `reserved.json` failed `check` as an error. That
+  is a merge, not a broken store - the file's own header asks a person to keep
+  both sides - so it is a `duplicate-seq` warning now, and `nextSeq` reads past
+  both.
 - A date the calendar does not have is refused wherever one is written or read:
   a row's `updated`, `add --updated`, a `log/<date>.md` name, `migrate --date`
   and a `## <date>` section in the file it converts, and a reservation's `at`.

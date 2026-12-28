@@ -49,6 +49,8 @@ export function validateStore(files: LaneInput[], options: ValidateOptions = {})
   const seen = new Map<string, string>()
   const claimed = new Map<string, { id: string; lane: string }[]>()
   const legacy = new Set<string>()
+  const numbered = new Set<string>()
+  const edges: { link: string; where: string; id: string }[] = []
 
   for (const file of files) {
     const where = file.where ?? `labs/tasks/${file.lane}.md`
@@ -66,11 +68,13 @@ export function validateStore(files: LaneInput[], options: ValidateOptions = {})
       // Only a numbered key claims a number. A slot key carries a slot, and two
       // slot keys sharing one are peers, not a collision.
       if (key.family !== 'slot' && key.number) {
+        numbered.add(`${key.lane}\u0000${key.number}`)
         const claim =
           numbers === 'lane' ? `${rootLane(key.lane)}\u0000${key.number}` : numbers === 'path' ? `${key.lane}\u0000${key.number}` : key.number
         const claims = claimed.get(claim) ?? []
         claimed.set(claim, [...claims, { id: key.id, lane: key.lane }])
       }
+      for (const link of task.links) edges.push({ link, where, id: task.id })
     }
     for (const short of file.text.match(SHORT_KEY_RE) ?? []) {
       problems.push({ code: 'short-key', where, message: `${short} needs a three-digit number, e.g. T052-...` })
@@ -134,6 +138,26 @@ export function validateStore(files: LaneInput[], options: ValidateOptions = {})
   }
 
   if (options.relations) problems.push(...relationProblems(tasks))
+
+  // A link is an edge, not prose: a key in a lane this store owns has to land on
+  // a row. A sibling repo's key (`vant:T009-PAY-11111`) is a reference rather
+  // than a claim and is not graded, which is the same rule `validateReports`
+  // applies. A warning rather than an error, because a renumbered key leaves a
+  // trail that only a person can decide what to do with; `--strict` is how CI
+  // asks for it to be fatal.
+  const lanes = new Set(files.map((file) => file.lane))
+  for (const edge of edges) {
+    const key = parseKey(edge.link)
+    if (!key || !lanes.has(key.lane)) continue
+    if (seen.has(key.id)) continue
+    if (key.number && numbered.has(`${key.lane}\u0000${key.number}`)) continue
+    problems.push({
+      code: 'dangling-link',
+      where: edge.where,
+      severity: 'warning',
+      message: `${edge.id} links ${key.id}, which is not a row in any lane file; a link is an edge, so it has to land somewhere`,
+    })
+  }
 
   if (legacy.size) {
     const sample = [...legacy].sort().slice(0, 3).join(', ')

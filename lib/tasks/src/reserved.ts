@@ -34,13 +34,19 @@ export interface Reservation {
 const isState = (value: unknown): value is ReservationState => value === 'held' || value === 'released'
 
 /** Read the file's entries, keeping the ones that are shaped like a reservation. */
-export function parseReserved(raw: unknown, where = RESERVED_FILE): { reservations: Reservation[]; problems: string[] } {
+export function parseReserved(
+  raw: unknown,
+  where = RESERVED_FILE,
+): { reservations: Reservation[]; problems: string[]; warnings: string[] } {
   const reservations: Reservation[] = []
   const problems: string[] = []
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { reservations, problems: [`${where}: expected an object`] }
+  const warnings: string[] = []
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { reservations, problems: [`${where}: expected an object`], warnings }
+  }
   const list = (raw as { reservations?: unknown }).reservations
-  if (list === undefined) return { reservations, problems: [] }
-  if (!Array.isArray(list)) return { reservations, problems: [`${where}: "reservations" must be an array`] }
+  if (list === undefined) return { reservations, problems: [], warnings }
+  if (!Array.isArray(list)) return { reservations, problems: [`${where}: "reservations" must be an array`], warnings }
 
   const seqAt = new Map<number, number>()
   list.forEach((entry, index) => {
@@ -69,9 +75,12 @@ export function parseReserved(raw: unknown, where = RESERVED_FILE): { reservatio
     }
     const first = seqAt.get(seq as number)
     if (first !== undefined) {
-      // `seq` is the allocation order, so two entries sharing one is not a tie
-      // to break: it means the file was written by two branches at once.
-      problems.push(`${at}: seq ${String(seq)} is already used by #${first}; the allocation order would be ambiguous`)
+      // Two branches allocated at once and the merge kept both sides, which is
+      // what the file's own header asks for. That is a decision owed, not a
+      // broken store: `nextSeq` reads past both, so the next mint renumbers
+      // itself. A warning keeps the merge from failing the gate it was told to
+      // pass.
+      warnings.push(`${at}: seq ${String(seq)} is also used by #${first}; two allocations landed at once, so the order needs a decision`)
     } else {
       seqAt.set(seq as number, index)
     }
@@ -88,7 +97,7 @@ export function parseReserved(raw: unknown, where = RESERVED_FILE): { reservatio
       state,
     })
   })
-  return { reservations, problems }
+  return { reservations, problems, warnings }
 }
 
 export function formatReserved(reservations: Reservation[]): string {
