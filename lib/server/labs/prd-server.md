@@ -1,6 +1,6 @@
 # PRD — @creadev.org/server
 
-Status: 0.5.0 · 2026-12-21 · lane `SERVER`
+Status: 0.6.0 · 2026-12-21 · lane `SERVER`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [SERVER.md](../../labs/tasks/SERVER.md)
 
 ## What it is for
@@ -15,7 +15,7 @@ beyond what it declares.
 
 `CorsMiddlewareOptions`, `Handler`, `HandlerContext`, `HelmetOptions`, `Middleware`, `RateLimitMiddlewareOptions`, `Request`, `Response`, `RouteMatch`, `Router`, `ServerOptions`, `cors`, `createServer`, `helmet`, `json`, `matchPath`, `parseParams`, `parseQuery`, `rateLimit`
 
-32 test(s).
+33 test(s).
 
 ## Depends on
 
