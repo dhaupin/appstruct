@@ -31,7 +31,7 @@ import { renderIndex, validateIndex } from './validate.js'
 import { validateReports } from './validate.js'
 
 /** Kept beside the package version by a test, so the two cannot drift. */
-export const VERSION = '0.1.3'
+export const VERSION = '0.2.0'
 
 interface Args {
   command: string
