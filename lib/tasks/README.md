@@ -75,10 +75,12 @@ append, which is what keeps it conflict-free.
 ```sh
 creadev-tasks check [dir]                     # validate (default: labs/tasks)
 creadev-tasks list  [--status todo] [--json]  # what is open, by lane
-creadev-tasks add   --lane PAY --title "..." [--owner x] [--link #25] [--date YYYY-MM-DD]
+creadev-tasks add   --lane PAY --title "..." [--owner x] [--link #25]
+                                                 [--date YYYY-MM-DD | --wall "<stamp>"]
 creadev-tasks close <KEY> [--link #26]        # status done, links unioned
 creadev-tasks set   <KEY> [--status ...] [--owner ...] [--title ...] [--link ...]
 creadev-tasks log   --title "..." --body "..."   # append to log/<date>.md
+                                                 [--date ... | --wall "<stamp>"]
 creadev-tasks mint  --lane PAY --count 2      # print fresh keys
 creadev-tasks fmt   [dir]                     # rewrite rows and the README canonically
 creadev-tasks index [dir]                     # rewrite the store README only
@@ -93,6 +95,16 @@ also checks the generated index against the rows, so a summary cannot outlive th
 table it summarises. It catches what a
 careful read of one file cannot: the duplicate key, the serial number two lanes both
 claimed, the report citing a task that does not exist.
+
+The `updated` cell is a **day in the row's own zone**, not the UTC one. The CLI reads its
+clock as a [timestruct](https://timestruct.creadev.org) stamp and takes that stamp's `date`, so a
+row filed at 20:30 in New York is dated the 27th even though `new Date().toISOString()` says the
+28th. `--wall "<stamp>"` pins the reading (a stamp from a log line, another host, a test), and
+`--date YYYY-MM-DD` is the literal backfill for a migration. Anything that is not a stamp is
+refused: a bare ISO instant has no zone, so it cannot answer a zoned day.
+
+`timestruct` is a runtime dependency, so the package needs Node 20.19 or newer - the floor where
+CommonJS may `require()` an ES module - and both build lanes ship.
 
 `add` is the command to use instead of typing a row. It mints the key, refuses a
 title the table cannot represent (a pipe splits the cell, a newline ends the row),

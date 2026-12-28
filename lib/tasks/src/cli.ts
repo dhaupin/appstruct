@@ -5,10 +5,11 @@
  *   creadev-tasks check  [dir]           validate (default: labs/tasks)
  *   creadev-tasks list   [dir]           open rows, as text or --json
  *   creadev-tasks add    --lane PAY --title "..." [--status todo] [--owner x]
- *                        [--link #12 ...] [--date YYYY-MM-DD]
+ *                        [--link #12 ...] [--date YYYY-MM-DD | --wall "<stamp>"]
  *   creadev-tasks close  <KEY> [--link ...] [--date ...]
  *   creadev-tasks set    <KEY> [--status ...] [--owner ...] [--title ...] [--link ...]
  *   creadev-tasks log    [dir] --title "..." (--body "..." | --file <path> | --stdin)
+ *                        [--date YYYY-MM-DD | --wall "<stamp>"]
  *   creadev-tasks mint   --lane PAY -n 2 print new keys for a lane
  *   creadev-tasks show   T0Q7X           resolve a key or a unique prefix
  *   creadev-tasks fmt    [dir]           rewrite every lane file and the README
@@ -22,6 +23,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+import { dayOf } from './day.js'
 import { mintDiffKeys, mintKeys, parseIdConfig, parseKey, scanKeys, type IdFamily } from './key.js'
 import { migrateLegacy, migrationFiles } from './migrate.js'
 import { addTask, appendLog, type LogEntry, updateTask } from './mutate.js'
@@ -31,7 +33,7 @@ import { renderIndex, validateIndex } from './validate.js'
 import { validateReports } from './validate.js'
 
 /** Kept beside the package version by a test, so the two cannot drift. */
-export const VERSION = '0.2.0'
+export const VERSION = '0.2.1'
 
 interface Args {
   command: string
@@ -172,7 +174,8 @@ function migrate(source: string, out: string, date: string): number {
 }
 
 
-const today = (): string => new Date().toISOString().slice(0, 10)
+/** `--date` is a literal day (a backfill); otherwise the day comes from the stamp. */
+const today = (flags: Record<string, string>): string => flags.date ?? dayOf(flags.wall)
 
 /** Every key in the store under `dir`, so a mint cannot collide across lanes. */
 function storeKeys(dir: string): Set<string> {
@@ -212,7 +215,7 @@ function add(dir: string, flags: Record<string, string>, extra: string[]): numbe
       title: flags.title ?? '',
       status: flags.status as TaskStatus | undefined,
       owner: flags.owner,
-      updated: flags.date ?? today(),
+      updated: today(flags),
       links: [...(flags.link ? [flags.link] : []), ...extra],
       existing,
       id: { mode: readIdConfig(dir).mode, epoch: readIdConfig(dir).epoch },
@@ -240,7 +243,7 @@ function move(dir: string, id: string | undefined, flags: Record<string, string>
       title: flags.title,
       status: close ? 'done' : (flags.status as TaskStatus | undefined),
       owner: flags.owner,
-      updated: flags.date ?? today(),
+      updated: today(flags),
       links,
     })
     writeLane(dir, lane, next)
@@ -272,13 +275,13 @@ function list(dir: string, flags: Record<string, string>): number {
 }
 
 function log(dir: string, flags: Record<string, string>): number {
-  const date = flags.date ?? today()
   const body = flags.stdin === 'true'
     ? readFileSync(0, 'utf8')
     : flags.file
       ? readFileSync(flags.file, 'utf8')
       : flags.body ?? ''
   try {
+    const date = today(flags)
     const path = join(dir, 'log', `${date}.md`)
     const entry: LogEntry = { heading: flags.title, body }
     const existing = existsSync(path) ? readFileSync(path, 'utf8') : null
@@ -366,7 +369,13 @@ function main(argv: string[]): number {
         console.error('tasks: migrate needs a source file, e.g. labs/TASKS.md')
         return 2
       }
-      return migrate(source, flags.out ?? 'labs/tasks', flags.date ?? new Date().toISOString().slice(0, 10))
+      let day: string
+      try {
+        day = today(flags)
+      } catch (error) {
+        return refuse('migrate', error)
+      }
+      return migrate(source, flags.out ?? 'labs/tasks', day)
     }
     default:
       console.error(`tasks: unknown command "${command}" (check, list, show, add, close, set, log, mint, fmt, index, migrate, --version)`)

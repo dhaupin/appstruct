@@ -213,6 +213,14 @@ The decision, so it is not relitigated per package:
   `monotonicSource` says so out loud.
 - **A wall stamp is for display and for another host to compare.** It is never
   the thing a local freshness decision reads.
+- **`tasks` depends on `timestruct`, through `parseStamp(wall).date`.** A task
+  row's `updated` cell is a day, and the only day a bare clock can offer is the
+  UTC one: at 01:30Z a row filed in New York is dated tomorrow. `timestruct` owns
+  the stamp - the instant, the zone it was read in, and the day that zone makes
+  of it - so `tasks` reads the day from there instead of re-deriving `Intl` per
+  caller. The dependency is why `tasks` declares `engines.node >= 20.19`: its CJS
+  lane `require()`s an ES module, which Node allows from that version on.
+
 - **`auth` depends on `qos`, through `@creadev.org/qos/clock`.** The dependency
   edge is deliberate: `qos` owns the monotonic source (`createClock` clamps a
   source that steps back) and the freshness guard (`createClockGuard`), and a

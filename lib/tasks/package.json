@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/tasks",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Tasks - lane files, keys, and the store validator",
   "keywords": [
@@ -54,5 +54,11 @@
     "README.md",
     "CHANGELOG.md"
   ],
-  "homepage": "https://docs.creadev.org/appstruct/tasks/"
+  "homepage": "https://docs.creadev.org/appstruct/tasks/",
+  "dependencies": {
+    "timestruct": "^1.0.6"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
 }
