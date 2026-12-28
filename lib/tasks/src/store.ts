@@ -7,7 +7,7 @@
  * file exists to get right.
  */
 
-import { LANE_RE, parseKey } from './key.js'
+import { LANE_RE, keyOrder, parseKey } from './key.js'
 
 export const STATUSES = ['todo', 'in progress', 'blocked', 'done'] as const
 export type TaskStatus = (typeof STATUSES)[number]
@@ -100,7 +100,7 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
     problems.push({ code: 'bad-separator', where: `${where}#L${headerIndex + 2}`, message: 'no separator row under the header' })
   }
 
-  let previous = 0
+  let previousKey = ''
   for (let i = headerIndex + 2; i < lines.length; i++) {
     const line = lines[i]
     if (!line.trim().startsWith('|')) continue
@@ -134,11 +134,11 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
       if (!LINK_RE.test(link)) problems.push({ code: 'bad-link', where: at, message: `"${link}" is not a ref like #25, vant#809 or dhaupin/appstruct#26` })
     }
 
-    const number = Number(key?.number ?? 0)
-    if (number && number < previous) {
+    const order = keyOrder(id, previousKey)
+    if (previousKey && order < 0) {
       problems.push({ code: 'row-order', where: at, message: `${id} is out of order; run creadev-tasks fmt` })
     }
-    if (number) previous = Math.max(previous, number)
+    previousKey = id
     tasks.push({
       id,
       lane,
@@ -154,7 +154,7 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
 }
 
 export function formatLane(lane: string, tasks: Task[]): string {
-  const ordered = [...tasks].sort((a, b) => Number(parseKey(a.id)?.number ?? 0) - Number(parseKey(b.id)?.number ?? 0))
+  const ordered = [...tasks].sort((a, b) => keyOrder(a.id, b.id))
   const rows = ordered.map((task) => {
     const values = [task.id, task.title, task.status, task.owner || '-', task.updated || '-', task.links.length ? task.links.join(' ') : '-']
     // A pipe or a newline in a cell cannot round-trip: the parser splits on the

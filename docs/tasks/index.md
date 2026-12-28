@@ -51,7 +51,7 @@ rather than resolved.
 
 | Field | Rule |
 | --- | --- |
-| `id` | `T<number>-<LANE>-<nonce>`; the number orders work globally, the lane namespaces it, the nonce is minted at allocation so two people cannot pick the same key in parallel |
+| `id` | `T<token>-<LANE>-<nonce>`; the token is a serial **number** or a diff **slot**, the lane namespaces it, the nonce is minted at allocation so two people cannot pick the same key in parallel |
 | `status` | `todo`, `in progress`, `blocked`, `done` - nothing else, and `blocked` is a state rather than a note |
 | `owner`, `updated`, `links` | optional; `-` when absent; links are refs like `#25`, `vant#809`, `dhaupin/appstruct#26` |
 
@@ -60,12 +60,56 @@ silently wrong status, and a wrong status is the one thing this file exists to g
 right. Rows are sorted by task number, so a diff shows an addition where it
 happened rather than a rewrite.
 
+## Two id families
+
+The store mints one of two key shapes. `labs/tasks/tasks.config.json` says which;
+absence means `serial`, so a repo that never writes the file behaves exactly as
+it did before diff mode existed.
+
+```json
+{ "id": { "mode": "diff", "epoch": "2026-01-01" } }
+```
+
+**Serial** - `T052-PAY-EJ2DK`. The number is a global counter, minted as
+`highest + 1`. It orders every task in one sequence, and it costs coordination:
+two agents in different clones compute the same `highest + 1`, the collision
+surfaces at merge, and the only cure is renumbering - which breaks every report
+that cited the old key, because a report naming a key no lane file lists is a
+broken trail. One agent, one clone: nothing better. Many agents: unusable.
+
+**Diff** - `T0FW24-PAY-K7Q3R`. The slot is five base32 characters of minutes
+since the epoch, so two agents minting in the same minute get different keys
+without talking to each other. Nothing is read from the store except to refuse a
+repeat, so there is nothing to renumber after a merge. 32^5 minutes is about 64
+years past the epoch; the mint refuses a clock before the epoch, one past the
+horizon, and a slot that would encode as digits only (the first ten minutes,
+which would read as a serial number).
+
+The slot is an **allocation bucket, not a timeline**. Two agents' clocks disagree
+- that is the normal case, not the failure case - so a slot says "these keys were
+minted around the same time", and nothing about when work happened. Ordering is
+logical: serial keys first, then diff keys by slot, then by nonce. Within one
+slot the order is arbitrary on purpose; two keys minted in the same minute are
+peers, and a tiebreak would be inventing a fact. Time belongs in the record, not
+in the id.
+
+Both families are legal forever, in one lane file or one row apart. A store that
+switches to diff keeps its serial rows: they read as history, and renumbering
+would trade a cosmetic uniformity for a broken trail.
+
+```bash
+creadev-tasks mint --lane PAY -n 2     # mints in the configured family
+creadev-tasks mint --lane PAY --mode serial
+creadev-tasks show T0FW2               # one answer, or an error naming the matches
+```
+
 ## What the validator catches
 
 `creadev-tasks check` names every problem with a file and a line, and it catches
-what a careful read of one file cannot: a duplicate key, one task number claimed
-by two lanes, a report citing a task nobody allocated, a key filed under the wrong
-lane, a status outside the four.
+what a careful read of one file cannot: a duplicate key, one serial number claimed
+twice (across one lane or two - a slot is not a claim, so two diff keys may share
+one), a report citing a task nobody allocated, a key filed under the wrong lane, a
+status outside the four.
 
 It also holds the generated index against the rows, so a summary cannot outlive
 the table it summarises. `fmt` repairs what a rewrite can fix - row order, the

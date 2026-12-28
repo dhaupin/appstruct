@@ -8,7 +8,7 @@
  * shows it.
  */
 
-import { mintKeys, parseKey } from './key.js'
+import { mintDiffKeys, mintKeys, parseKey, type IdFamily } from './key.js'
 import { DATE_RE, LINK_RE, STATUSES, type Task, type TaskStatus } from './store.js'
 
 export interface AddInput {
@@ -20,6 +20,8 @@ export interface AddInput {
   links?: string[]
   /** Every key already in the store, so the mint cannot collide with another lane. */
   existing: Iterable<string>
+  /** Which id family to mint. Omitted means serial, the pre-existing behaviour. */
+  id?: { mode: IdFamily; epoch?: string; now?: Date; nonce?: () => string }
 }
 
 export interface Update {
@@ -72,7 +74,11 @@ const cleanLinks = (links: string[] | undefined): string[] => {
 export function addTask(tasks: Task[], input: AddInput): { task: Task; tasks: Task[] } {
   const title = cleanTitle(input.title)
   const status = cleanStatus(input.status, 'todo')
-  const [id] = mintKeys(input.lane, new Set(input.existing), { count: 1 })
+  const existing = new Set(input.existing)
+  const [id] =
+    input.id?.mode === 'diff'
+      ? mintDiffKeys(input.lane, existing, { epoch: input.id.epoch, now: input.id.now, nonce: input.id.nonce })
+      : mintKeys(input.lane, existing, { count: 1, nonce: input.id?.nonce })
   const task: Task = {
     id,
     lane: input.lane,

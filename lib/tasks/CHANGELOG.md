@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Diff ids** (`T<slot>-<LANE>-<nonce>`), selected by
+  `labs/tasks/tasks.config.json` (`{ "id": { "mode": "diff", "epoch": "2026-01-01" } }`).
+  The slot is five base32 characters of minutes since the epoch, so two agents
+  minting from disjoint clones cannot pick the same key and nothing needs
+  renumbering after a merge. Serial stays the default and both families are
+  legal forever, including mixed in one lane file.
+- `mintDiffKeys`, `slotFor`, `formatDiffKey`, `keyOrder`, `parseIdConfig`,
+  `SLOT_LEN`, `SLOT_MINUTES`, `DEFAULT_EPOCH`, and the `IdFamily` type.
+- `creadev-tasks show <prefix>` resolves a key or a unique prefix (git-style),
+  because diff keys are longer than serial ones.
+
+### Changed
+
+- `parseKey` returns `family` (`'serial' | 'diff'`) and `number`/`slot` are now
+  optional and family-specific. A consumer reading `.number` off every key is a
+  compile error, which is the point: a slot is not a number.
+- `number-collision` is a serial-family rule. Two diff keys in one slot are
+  peers, not a collision, and the validator no longer calls them one.
+- `add` and `mint` mint in the family the store's config names, defaulting to
+  serial.
+
 ## [0.1.3] - 2026-12-21
 
 ### Fixed

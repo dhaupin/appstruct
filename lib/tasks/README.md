@@ -46,7 +46,12 @@ import { validateStore, parseLane, formatLane, mintKeys } from '@creadev.org/tas
 | T052-PAY-EJ2DK | a provider-agnostic payment rail | in progress | openhands | 2026-12-21 | appstruct#25 |
 ```
 
-- **id** - `T<number>-<LANE>-<nonce>`. The number orders work globally; the lane
+- **id** - `T<token>-<LANE>-<nonce>`. In serial mode the token is a number that
+  orders work globally and costs coordination (two agents in different clones
+  mint the same one); in diff mode it is a five-character minute slot, so two
+  agents cannot collide and nothing needs renumbering. `labs/tasks/tasks.config.json`
+  selects the mode (`{"id":{"mode":"diff","epoch":"2026-01-01"}}`); absent means
+  serial. The lane
   namespaces it. The nonce is minted at allocation so two people cannot pick the
   same key in parallel.
 - **status** - one of `todo`, `in progress`, `blocked`, `done`. Nothing else, and
@@ -57,7 +62,7 @@ import { validateStore, parseLane, formatLane, mintKeys } from '@creadev.org/tas
   into a silently wrong status, and a wrong status is the one thing this file
   exists to get right.
 
-Rows are sorted by task number, so a diff shows an addition where it happened.
+Rows are sorted by family then token, so a diff shows an addition where it happened.
 
 ## The log
 
@@ -81,12 +86,12 @@ creadev-tasks migrate <file> --out <dir>      # TASKS.md -> lane files
 ```
 
 `check` exits 1 and names every problem with a file and line. Row order is one
-of them: a file the command wrote is sorted by number, so an unsorted file is a
+of them: a file the command wrote is sorted by key, so an unsorted file is a
 hand edit. `fmt` repairs that and the generated index, and refuses anything a
 rewrite cannot fix (a duplicate key, a bad status, a key in the wrong lane). It
 also checks the generated index against the rows, so a summary cannot outlive the
 table it summarises. It catches what a
-careful read of one file cannot: the duplicate key, the number two lanes both
+careful read of one file cannot: the duplicate key, the serial number two lanes both
 claimed, the report citing a task that does not exist.
 
 `add` is the command to use instead of typing a row. It mints the key, refuses a
