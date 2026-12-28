@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 ### Added
 
 - **Diff ids** (`T<slot>-<LANE>-<nonce>`), selected by
