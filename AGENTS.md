@@ -106,10 +106,27 @@ the area (`CORE`, `SITE`) or the component (`CACHE`), and one lane lives in
 exactly one file so a duplicate key cannot hide in a store the check never reads.
 What shipped goes in `labs/tasks/log/<date>.md`, which is the only append point.
 
-Keys are `T<number>-<LANE>-<nonce>`; the number is a global counter (never shared
-by two lanes) and the nonce is minted at allocation:
+Keys are `T<token>-<LANE>-<nonce>`. The token comes from one of two families,
+chosen once per repo in `labs/tasks/tasks.config.json`:
+
+| family | token | what orders two keys |
+| --- | --- | --- |
+| `serial` (no config, or `"mode": "serial"`) | a number: a global counter | allocation order |
+| `diff` (`"mode": "diff"`, an `epoch`) | 5 Crockford-base32 chars: the minute since `epoch`, 64 years of them | the allocation *slot*, then the nonce |
+
+The diff family exists because two agents minting in the same second is the
+normal case now, and a counter that two hosts share is a counter that collides.
+Two keys minted in the same minute are peers: the nonce separates them and
+nothing in the key claims one came first.
+
+**Never renumber.** A key is a citation - it lives in commit messages, PR
+bodies, and other lanes' links. Serial keys stay as history when a repo switches
+family, both families are legal in one store forever, and `check` reports
+`number-collision` only among serial keys because only serial keys carry numbers.
 
     npm run tasks -- add --lane CORE --title "..."  # mint a key and append the row
+    npm run tasks -- mint --lane CORE               # a key, no row yet
+    npm run tasks -- show T019                      # a row by key, or by prefix
     npm run tasks -- close T061-CORE-ER97T          # status done, links unioned
     npm run tasks -- list --status todo             # what is open
     npm run tasks -- check                          # duplicates, lane clashes, bad rows
