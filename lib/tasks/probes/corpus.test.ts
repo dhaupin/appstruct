@@ -9,7 +9,7 @@
  * Run with `npm run probes`. Every case names what it is trying to break, so a
  * failure reads as a sentence.
  */
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -22,6 +22,7 @@ import { validateStore } from '../src/validate.js'
 import { parseReserved, reserve } from '../src/reserved.js'
 import { slotFor } from '../src/key.js'
 import { migrateLegacy } from '../src/migrate.js'
+import { main } from '../src/cli.js'
 
 const lane = (rows: string[], name = 'CORE'): string =>
   [`# ${name}`, '', '| id | title | status | owner | updated | links |', '| --- | --- | --- | --- | --- | --- |', ...rows, ''].join('\n')
@@ -144,6 +145,15 @@ describe('an allocation that cannot be true', () => {
     })
     expect(parsed.problems).toEqual([])
     expect(parsed.warnings).toHaveLength(1)
+  })
+})
+
+describe('a command that asked for two things and got one', () => {
+  it('the same flag twice, which used to keep the last value and exit 0', () => {
+    const dir = scratch()
+    writeFileSync(join(dir, 'CORE.md'), lane(['| T001-CORE-8Y0TP | one | todo | - | - | - |']))
+    expect(main(['set', 'T001-CORE-8Y0TP', '--link', '#1', '--link', '#2', '--dir', dir])).toBe(2)
+    expect(readFileSync(join(dir, 'CORE.md'), 'utf8')).not.toContain('#1')
   })
 })
 

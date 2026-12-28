@@ -11,8 +11,15 @@
   leaves a trail only a person can decide about; `check --strict` fails on it.
   A sibling repo's key (`vant:T009-PAY-11111`) is a reference, not a claim, and
   is not graded.
+- `probes/` - the hostile inputs this package has been hardened against, one
+  case each, committed. `npm run probes` runs the corpus alone and the unit
+  suite includes it.
 
 ### Fixed
+
+- `--link` given twice (`--link a --link b`) kept only `b` and exited 0, so a
+  caller who asked for two references got one with no word about it. A repeated
+  flag is refused now; `set` already merges links across calls.
 
 - A lane file with a byte-order mark read as broken: the mark is what a Windows
   editor writes at the start of the file, and left in place it failed the

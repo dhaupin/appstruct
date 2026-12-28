@@ -84,15 +84,25 @@ function parseArgs(argv: string[]): Args {
   const [command = 'check', ...rest] = argv
   const positional: string[] = []
   const flags: Record<string, string> = {}
+  const seen = new Set<string>()
+  // A flag takes one value, and `--link a --link b` used to keep only `b` while
+  // exiting 0: the caller asked for two rows and got one, with no word about
+  // it. Links accumulate across calls instead (`set` merges them), so a repeat
+  // is refused rather than resolved.
+  const put = (name: string, value: string): void => {
+    if (seen.has(name)) throw new Error(`--${name} was given twice; it takes one value`)
+    seen.add(name)
+    flags[name] = value
+  }
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i]
     if (arg.startsWith('--')) {
       const [name, inline] = arg.slice(2).split('=')
-      if (inline !== undefined) flags[name] = inline
-      else if (rest[i + 1] && !rest[i + 1].startsWith('-')) flags[name] = rest[++i]
-      else flags[name] = 'true'
+      if (inline !== undefined) put(name, inline)
+      else if (rest[i + 1] && !rest[i + 1].startsWith('-')) put(name, rest[++i])
+      else put(name, 'true')
     } else if (arg.startsWith('-') && arg.length === 2) {
-      flags[arg.slice(1)] = rest[++i] ?? 'true'
+      put(arg.slice(1), rest[++i] ?? 'true')
     } else {
       positional.push(arg)
     }
@@ -713,7 +723,13 @@ function main(argv: string[]): number {
     return 0
   }
 
-  const { command, positional, flags } = parseArgs(argv)
+  let parsed: Args
+  try {
+    parsed = parseArgs(argv)
+  } catch (error) {
+    return refuse('tasks', error)
+  }
+  const { command, positional, flags } = parsed
   const allowed = FLAGS[command]
   if (!allowed) {
     console.error(`tasks: unknown command "${command}" (check, list, show, add, claim, release, close, set, log, mint, fmt, index, migrate, --version)`)
