@@ -5,8 +5,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { formatHumanKey, isKey, isLink, keyOrder, mintSlotKeys, mintKeys, parseIdConfig, parseKey, slotFor } from './key.js'
-import { formatLane, isError, parseLane, type Task } from './store.js'
-import { addTask, claimTask, releaseTask } from './mutate.js'
+import { cellIsClean, formatLane, isError, isRealDate, parseLane, type Task } from './store.js'
+import { addTask, appendLog, claimTask, releaseTask } from './mutate.js'
 import { readStore } from './read.js'
 import { formatReserved, parseReserved, releaseReservation, reserve, reservedKeys } from './reserved.js'
 import { migrateLegacy, migrationFiles } from './migrate.js'
@@ -479,5 +479,81 @@ describe('a key in the wrong directory', () => {
     store(dir)
     expect(main(['close', 'T001-CORE-8Y0TP', '--dir', dir])).toBe(0)
     expect(readFileSync(join(dir, 'CORE.md'), 'utf8')).toContain('| T001-CORE-8Y0TP | a task | done |')
+  })
+})
+
+describe('a date the calendar does not have is not a date', () => {
+  it('refuses an impossible day in a row that every other gate would pass', () => {
+    const problems = parseLane('PAY', lane(['| T052-PAY-EJ2DK | a title | todo | - | 2026-02-30 | - |'], 'PAY')).problems
+    expect(problems.map((problem) => problem.code)).toContain('bad-date')
+    expect(problems.find((problem) => problem.code === 'bad-date')?.message).toMatch(/not a real YYYY-MM-DD/)
+  })
+
+  it('keeps a leap day that exists and refuses one that does not', () => {
+    expect(isRealDate('2024-02-29')).toBe(true)
+    expect(isRealDate('2026-02-29')).toBe(false)
+    expect(isRealDate('2026-13-01')).toBe(false)
+    expect(isRealDate('2026-12-31')).toBe(true)
+  })
+
+  it('refuses to write a row, a log entry or a migration dated with one', () => {
+    expect(() => addTask([], { lane: 'PAY', title: 'x', updated: '2026-13-45', existing: [] })).toThrow(/not a real/)
+    expect(() => appendLog(null, '2026-02-30', { body: 'prose' })).toThrow(/not a real/)
+    expect(() => migrateLegacy('# x', '2026-02-30')).toThrow(/must be a real/)
+  })
+
+  it('refuses a log file named for a day that never happened', () => {
+    const dir = scratch()
+    writeFileSync(join(dir, 'CORE.md'), lane(['| T001-CORE-8Y0TP | one | todo | - | - | - |']))
+    mkdirSync(join(dir, 'log'))
+    writeFileSync(join(dir, 'log', '2026-02-30.md'), '# 2026-02-30\n')
+    expect(readStore({ dir }).problems.map((problem) => problem.code)).toContain('bad-log-name')
+  })
+
+  it('files a section dated with one under the run date instead of writing an unreadable log', () => {
+    const migration = migrateLegacy('## 2026-02-30\n\nsome prose\n', '2026-12-20')
+    expect(migration.logs.map((log) => log.date)).toEqual(['2026-12-20'])
+    expect(migration.problems.join(' ')).toMatch(/2026-02-30 is not a real date/)
+  })
+})
+
+describe('a slot comes from a clock that exists', () => {
+  it('refuses an invalid clock by name, not as an encoding accident', () => {
+    expect(() => slotFor(new Date('nope'))).toThrow(/needs a real instant/)
+    expect(() => mintSlotKeys('CORE', [], { now: new Date('nope') })).toThrow(/needs a real instant/)
+  })
+
+  it('refuses an epoch the calendar does not have', () => {
+    expect(() => slotFor(new Date('2026-06-01T00:00:00Z'), '2026-02-30')).toThrow(/not a real date/)
+  })
+})
+
+describe('a cell renders as what it holds', () => {
+  it('refuses the format characters that reorder or hide, not only the C ranges', () => {
+    for (const char of ['\u061C', '\u00AD', '\u180E', '\u2028', '\u2029']) {
+      expect(cellIsClean(char), JSON.stringify(char)).toBe(false)
+    }
+    expect(cellIsClean('a title a person wrote')).toBe(true)
+  })
+})
+
+describe('a reservation is one allocation', () => {
+  it('refuses to reserve the same key twice', () => {
+    const once = reserve([], ['T052-PAY-EJ2DK'], { at: '2026-12-20' })
+    expect(() => reserve(once, ['T052-PAY-EJ2DK'], { at: '2026-12-20' })).toThrow(/already reserved/)
+  })
+
+  it('reports two entries that share a seq, because the order is the point', () => {
+    const raw = {
+      reservations: [
+        { id: 'T052-PAY-EJ2DK', lane: 'PAY', owner: '', at: '2026-12-20', seq: 4, state: 'held' },
+        { id: 'T053-PAY-2K9VD', lane: 'PAY', owner: '', at: '2026-12-20', seq: 4, state: 'held' },
+      ],
+    }
+    expect(parseReserved(raw).problems.join(' ')).toMatch(/seq 4 is already used by #0/)
+  })
+
+  it('refuses an allocation dated with a day that does not exist', () => {
+    expect(() => reserve([], ['T052-PAY-EJ2DK'], { at: '2026-02-30' })).toThrow(/not a real/)
   })
 })

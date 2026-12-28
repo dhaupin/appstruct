@@ -90,14 +90,34 @@ export interface ParsedLane {
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 /**
+ * A `YYYY-MM-DD` that is also a day somebody had.
+ *
+ * The shape alone accepts `2026-02-30` and `2026-13-45`, and `Date` rolls the
+ * first over to March 2 rather than refusing it, so a row could carry a date no
+ * calendar has and every gate would pass it. A real day survives the round trip.
+ */
+export const isRealDate = (value: string): boolean => {
+  if (!DATE_RE.test(value)) return false
+  const parsed = new Date(`${value}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value
+}
+
+/**
  * Characters that must never reach a cell: C0 and C1 controls, and the Unicode
  * format characters that reorder or hide text. A title is printed to a terminal
  * by `list`/`show` and rendered by every docs site that shows the store, so an
  * escape sequence here is a terminal hijack, and a bidi override is a filename
  * that reads as one thing and is another. Tab is refused too: the cell is
  * already whitespace-normalised by the writer, so a tab is a sign of a paste.
+ *
+ * The list is the format characters, not only the ones in the C ranges: U+061C
+ * is the Arabic letter mark and reorders like the overrides do, U+2028 and
+ * U+2029 end a line in a renderer without ending one in the file, and U+00AD
+ * and U+180E are invisible in a terminal. A cell that renders as something
+ * other than what it holds is the same failure however it is spelled.
  */
-const FORBIDDEN_CELL_RE = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/
+const FORBIDDEN_CELL_RE =
+  /[\u0000-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B-\u200F\u2028-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/
 
 export const cellIsClean = (value: string): boolean => !FORBIDDEN_CELL_RE.test(value)
 
@@ -218,11 +238,11 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
     const when = dash(updated)
     const who = dash(owner)
     const since = dash(created)
-    if (when && !DATE_RE.test(when)) {
-      problems.push({ code: 'bad-date', where: at, message: `"${when}" is not YYYY-MM-DD` })
+    if (when && !isRealDate(when)) {
+      problems.push({ code: 'bad-date', where: at, message: `"${when}" is not a real YYYY-MM-DD date` })
     }
-    if (since && !DATE_RE.test(since)) {
-      problems.push({ code: 'bad-date', where: at, message: `created "${since}" is not YYYY-MM-DD` })
+    if (since && !isRealDate(since)) {
+      problems.push({ code: 'bad-date', where: at, message: `created "${since}" is not a real YYYY-MM-DD date` })
     }
     if (since && when && since > when) {
       problems.push({ code: 'bad-date', where: at, message: `created ${since} is after updated ${when}` })

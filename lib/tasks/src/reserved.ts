@@ -13,7 +13,7 @@
  * clock is not a fact, and a lease that orders by one inherits the dilation.
  */
 
-import { DATE_RE } from './store.js'
+import { isRealDate } from './store.js'
 import { parseKey } from './key.js'
 
 export const RESERVED_FILE = 'reserved.json'
@@ -42,6 +42,7 @@ export function parseReserved(raw: unknown, where = RESERVED_FILE): { reservatio
   if (list === undefined) return { reservations, problems: [] }
   if (!Array.isArray(list)) return { reservations, problems: [`${where}: "reservations" must be an array`] }
 
+  const seqAt = new Map<number, number>()
   list.forEach((entry, index) => {
     const at = `${where}#${index}`
     if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
@@ -58,13 +59,21 @@ export function parseReserved(raw: unknown, where = RESERVED_FILE): { reservatio
       problems.push(`${at}: lane "${String(lane)}" does not match the key's ${key.lane}`)
       return
     }
-    if (typeof day !== 'string' || !DATE_RE.test(day)) {
-      problems.push(`${at}: at "${String(day)}" is not YYYY-MM-DD`)
+    if (typeof day !== 'string' || !isRealDate(day)) {
+      problems.push(`${at}: at "${String(day)}" is not a real YYYY-MM-DD date`)
       return
     }
     if (!Number.isInteger(seq) || (seq as number) < 1) {
       problems.push(`${at}: seq "${String(seq)}" is not a positive integer`)
       return
+    }
+    const first = seqAt.get(seq as number)
+    if (first !== undefined) {
+      // `seq` is the allocation order, so two entries sharing one is not a tie
+      // to break: it means the file was written by two branches at once.
+      problems.push(`${at}: seq ${String(seq)} is already used by #${first}; the allocation order would be ambiguous`)
+    } else {
+      seqAt.set(seq as number, index)
     }
     if (!isState(state)) {
       problems.push(`${at}: state "${String(state)}" is not held or released`)
@@ -103,12 +112,18 @@ export function reserve(
   keys: Iterable<string>,
   options: { owner?: string; at: string },
 ): Reservation[] {
-  if (!DATE_RE.test(options.at)) throw new Error(`"${options.at}" is not YYYY-MM-DD`)
+  if (!isRealDate(options.at)) throw new Error(`"${options.at}" is not a real YYYY-MM-DD date`)
   const next = [...reservations]
+  const held = new Set(next.map((entry) => entry.id))
   let seq = nextSeq(next)
   for (const value of keys) {
     const key = parseKey(value)
     if (!key) throw new Error(`"${value}" is not a task key`)
+    // A key is allocated once. Reserving it again would put two `held` entries
+    // for one key in the file, and the second release would find the first
+    // already released - so the allocation is refused instead.
+    if (held.has(key.id)) throw new Error(`${key.id} is already reserved; release it before reserving it again`)
+    held.add(key.id)
     next.push({ id: key.id, lane: key.lane, owner: options.owner ?? '', at: options.at, seq: seq++, state: 'held' })
   }
   return next

@@ -2,6 +2,31 @@
 
 ## [Unreleased]
 
+### Added
+
+- `isRealDate(value)` - the predicate the store applies everywhere a
+  `YYYY-MM-DD` is accepted, next to the `DATE_RE` that only checks the shape.
+
+### Fixed
+
+- A date the calendar does not have is refused wherever one is written or read:
+  a row's `updated`, `add --updated`, a `log/<date>.md` name, `migrate --date`
+  and a `## <date>` section in the file it converts, and a reservation's `at`.
+  `Date` rolls `2026-02-30` over to March 2, so a shape check accepted a day
+  nobody had; the value is now checked by round trip.
+- `slotFor` names an invalid clock instead of encoding `NaN` into a slot - the
+  error used to arrive as `slot undefinedundefined... is all digits` - and
+  refuses an epoch the calendar does not have, which `parseIdConfig` already did.
+- `mintSlotKeys` refuses a key that does not parse back, the check `mintKeys`
+  already made.
+- `reserve` refuses a key that is already reserved. Two `held` entries for one
+  key meant the second `release` found the first already released.
+- `parseReserved` reports two entries that share a `seq`: `seq` is the allocation
+  order, so a tie is two branches writing the same file at once.
+- `cellIsClean` refuses the format characters that reorder or hide but sit
+  outside the C ranges: U+061C (Arabic letter mark), U+2028/U+2029 (line and
+  paragraph separators), U+00AD and U+180E (invisible in a terminal).
+
 ## [0.4.0] - 2026-12-20
 
 The board stops being a markdown table that happens to parse. Ids are minted,

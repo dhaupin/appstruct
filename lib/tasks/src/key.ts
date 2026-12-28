@@ -156,7 +156,14 @@ const encode = (value: number, length: number): string => {
 export function slotFor(now: Date, epoch: string = DEFAULT_EPOCH): string {
   if (!EPOCH_RE.test(epoch)) throw new Error(`tasks: epoch must be YYYY-MM-DD, got "${epoch}"`)
   const start = Date.parse(`${epoch}T00:00:00Z`)
-  if (Number.isNaN(start)) throw new Error(`tasks: epoch "${epoch}" is not a date`)
+  // `Date.parse` rolls `2026-02-30` over to March 2, so a real epoch is the one
+  // that survives the round trip - the same rule `parseIdConfig` applies.
+  if (Number.isNaN(start) || new Date(start).toISOString().slice(0, 10) !== epoch) {
+    throw new Error(`tasks: epoch "${epoch}" is not a real date`)
+  }
+  // An invalid clock reached `encode` as NaN and produced `undefined` five
+  // times, so the failure arrived as "slot undefinedundefined… is all digits".
+  if (Number.isNaN(now.getTime())) throw new Error('tasks: slotFor needs a real instant, got an invalid Date')
   const minutes = Math.floor((now.getTime() - start) / 60_000)
   if (minutes < 0) throw new Error(`tasks: ${now.toISOString()} is before the epoch ${epoch}; the slot would not decode`)
   if (minutes >= SLOT_MINUTES) {
@@ -446,6 +453,11 @@ export function mintSlotKeys(
     if (!key) throw new Error(`tasks: no free nonce for ${lane} in slot ${slot} after 64 attempts`)
     taken.add(key)
     out.push(key)
+  }
+  // `mintKeys` refuses a key it cannot read back; this one has to as well, or a
+  // slot the epoch check missed would become a row the store cannot parse.
+  for (const key of out) {
+    if (!parseKey(key)) throw new Error(`tasks: minted "${key}", which does not parse back`)
   }
   return out
 }

@@ -9,7 +9,7 @@
  */
 
 import { isLink, mintKeys, mintSlotKeys, parseKey, type IdFamily, type NumbersPolicy } from './key.js'
-import { DATE_RE, STATUSES, cellIsClean, type Task, type TaskStatus } from './store.js'
+import { STATUSES, cellIsClean, isRealDate, type Task, type TaskStatus } from './store.js'
 
 export interface AddInput {
   lane: string
@@ -72,7 +72,9 @@ const cleanCell = (value: string, field: string): string => {
   // sequence is a terminal hijack and a bidi override is a filename that reads
   // as something else. Refusing by name is the only honest answer.
   if (!cellIsClean(trimmed)) {
-    throw new Error(`a ${field} holds a control or bidi character (U+0000-U+001F, U+007F-U+009F, U+200B-U+200F, U+202A-U+202E, U+2066-U+2069, U+FEFF)`)
+    throw new Error(
+      `a ${field} holds a control or bidi character, or one that renders invisibly (U+0000-U+001F, U+007F-U+009F, U+00AD, U+061C, U+180E, U+200B-U+200F, U+2028-U+202E, U+2060-U+2069, U+FEFF)`,
+    )
   }
   return trimmed
 }
@@ -93,7 +95,7 @@ const cleanStatus = (status: string | undefined, fallback: TaskStatus): TaskStat
 
 const cleanDate = (date: string | undefined): string => {
   if (date === undefined || date === '') return ''
-  if (!DATE_RE.test(date)) throw new Error(`"${date}" is not YYYY-MM-DD`)
+  if (!isRealDate(date)) throw new Error(`"${date}" is not a real YYYY-MM-DD date`)
   return date
 }
 
@@ -238,7 +240,7 @@ export interface LogEntry {
  * the other wrote.
  */
 export function appendLog(existing: string | null, date: string, entry: LogEntry): string {
-  if (!DATE_RE.test(date)) throw new Error(`"${date}" is not YYYY-MM-DD`)
+  if (!isRealDate(date)) throw new Error(`"${date}" is not a real YYYY-MM-DD date`)
   const body = entry.body.trim()
   if (!body) throw new Error('a log entry needs a body')
   if (body.startsWith('#')) throw new Error('the body is prose; use --title for the heading')
