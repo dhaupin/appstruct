@@ -18,5 +18,5 @@ const alias = readdirSync(resolve(ROOT, 'lib')).flatMap((name) => [
 
 export default defineConfig({
   resolve: { alias },
-  test: { root: ROOT, include: ['lib/*/src/**/*.test.ts', 'services/**/*.test.js', 'test/**/*.test.js'] },
+  test: { root: ROOT, include: ['lib/*/src/**/*.test.ts', 'lib/*/probes/**/*.test.ts', 'services/**/*.test.js', 'test/**/*.test.js'] },
 })

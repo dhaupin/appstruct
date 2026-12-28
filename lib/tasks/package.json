@@ -41,7 +41,8 @@
     "build:esm": "tsc",
     "build:cjs": "tsc -p tsconfig.cjs.json && node scripts/write-cjs-package.mjs",
     "prepublishOnly": "npm --prefix ../.. run build:lib && npx vitest run",
-    "test": "vitest --run"
+    "test": "vitest --run",
+    "probes": "vitest --run probes"
   },
   "devDependencies": {
     "@types/node": "^20.11.0",
