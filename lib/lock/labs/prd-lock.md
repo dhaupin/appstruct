@@ -1,6 +1,6 @@
 # PRD — @creadev.org/lock
 
-Status: 0.5.0 · 2026-12-21 · lane `LOCK`
+Status: 0.5.1 · 2026-12-21 · lane `LOCK`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [LOCK.md](../../labs/tasks/LOCK.md)
 
 ## What it is for

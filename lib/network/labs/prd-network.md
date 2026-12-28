@@ -1,6 +1,6 @@
 # PRD — @creadev.org/network
 
-Status: 0.3.3 · 2026-12-21 · lane `NETWORK`
+Status: 0.3.4 · 2026-12-21 · lane `NETWORK`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [NETWORK.md](../../labs/tasks/NETWORK.md)
 
 ## What it is for

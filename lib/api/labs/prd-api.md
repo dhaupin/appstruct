@@ -1,6 +1,6 @@
 # PRD — @creadev.org/api
 
-Status: 0.4.0 · 2026-12-21 · lane `API`
+Status: 0.4.1 · 2026-12-21 · lane `API`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [API.md](../../labs/tasks/API.md)
 
 ## What it is for
