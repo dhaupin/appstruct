@@ -10,6 +10,6 @@ refs. What shipped belongs in `log/<date>.md`, not in a row.
 | T010-LIB-Y99Z8 | cut the framework/runtime cycle | done | - | - | - |
 | T011-LIB-ZJN6H | replace sandbox's placeholder test | done | - | - | - |
 | T012-LIB-N27GP | READMEs describe the code, fix escrow's Node crash | done | - | - | - |
-| T0FX1J-LIB-YE9DW | write the task-relation PRD: direction, cycles, blocked | todo | - | 2026-12-20 | - |
-| T0FX1J-LIB-YFB1G | commit the hostile-input probes as a corpus per package | todo | - | 2026-12-20 | - |
-| T0FX1J-LIB-ZMZJX | give every compat shim a death date with backstruct | todo | - | 2026-12-20 | - |
+| T0FX1J-LIB-YE9DW | write the task-relation PRD: direction, cycles, blocked | in progress | - | 2026-12-20 | dhaupin/appstruct#120 |
+| T0FX1J-LIB-YFB1G | commit the hostile-input probes as a corpus per package | in progress | - | 2026-12-20 | dhaupin/timestruct#18 dhaupin/appstruct#119 |
+| T0FX1J-LIB-ZMZJX | give every compat shim a death date with backstruct | in progress | - | 2026-12-20 | dhaupin/appstruct#120 |
