@@ -8,8 +8,8 @@
  * shows it.
  */
 
-import { mintDiffKeys, mintKeys, parseKey, type IdFamily } from './key.js'
-import { DATE_RE, LINK_RE, STATUSES, type Task, type TaskStatus } from './store.js'
+import { isLink, mintDiffKeys, mintKeys, parseKey, type IdFamily, type NumbersPolicy } from './key.js'
+import { DATE_RE, STATUSES, cellIsClean, type Task, type TaskStatus } from './store.js'
 
 export interface AddInput {
   lane: string
@@ -18,10 +18,19 @@ export interface AddInput {
   owner?: string
   updated?: string
   links?: string[]
-  /** Every key already in the store, so the mint cannot collide with another lane. */
+  /** Every key already taken - rows, allocations - so a mint cannot reuse a number. */
   existing: Iterable<string>
+  /** The keys that already have a row; defaults to `existing`. A reserved key is taken but not a row. */
+  taken?: Iterable<string>
   /** Which id family to mint. Omitted means serial, the pre-existing behaviour. */
-  id?: { mode: IdFamily; epoch?: string; now?: Date; nonce?: () => string }
+  id?: { mode: IdFamily; epoch?: string; now?: Date; nonce?: () => string; numbers?: NumbersPolicy }
+  /**
+   * A key allocated earlier (`creadev-tasks mint`), adopted instead of minting.
+   * This is the only way to honour "the key goes in the branch name before the
+   * work starts" without the counter racing: `mint` writes the reservation, and
+   * the row arrives later under the same key.
+   */
+  key?: string
 }
 
 export interface Update {
@@ -40,6 +49,13 @@ const cleanCell = (value: string, field: string): string => {
   const trimmed = value.trim()
   if (trimmed.includes('|')) throw new Error(`a ${field} cannot contain "|": the table has no escape for it`)
   if (trimmed.includes('\n')) throw new Error(`a ${field} is one line`)
+  // A control or bidi character is not a typo to be quietly stripped: the same
+  // string is printed by `list` and rendered by the docs site, so an escape
+  // sequence is a terminal hijack and a bidi override is a filename that reads
+  // as something else. Refusing by name is the only honest answer.
+  if (!cellIsClean(trimmed)) {
+    throw new Error(`a ${field} holds a control or bidi character (U+0000-U+001F, U+007F-U+009F, U+200B-U+200F, U+202A-U+202E, U+2066-U+2069, U+FEFF)`)
+  }
   return trimmed
 }
 
@@ -66,19 +82,53 @@ const cleanDate = (date: string | undefined): string => {
 const cleanLinks = (links: string[] | undefined): string[] => {
   const list = (links ?? []).map((link) => link.trim()).filter(Boolean)
   for (const link of list) {
-    if (!LINK_RE.test(link)) throw new Error(`"${link}" is not a ref like #25, vant#809 or dhaupin/appstruct#26`)
+    if (!isLink(link)) {
+      throw new Error(`"${link}" is not a ref like #25, vant#809, dhaupin/appstruct#26, T052-PAY-EJ2DK or vant:T052-PAY-EJ2DK`)
+    }
   }
   return [...new Set(list)]
+}
+
+/**
+ * The mode a store is actually in, checked against the keys it holds.
+ *
+ * A store with diff keys and no config would mint `T001` next to `T0FW24`, and a
+ * store whose config says serial while its rows are diff keys would mint from a
+ * counter nobody is watching. Both are the same mistake - the config drifted
+ * from the rows - so it is refused by name with the fix, rather than answered
+ * with a key that looks fine until `check` refuses the file.
+ */
+const assertModeMatches = (mode: IdFamily, existing: Iterable<string>): void => {
+  if (mode === 'diff') return
+  const diff = [...existing].find((value) => parseKey(value)?.family === 'diff')
+  if (diff) {
+    throw new Error(
+      `this store holds diff keys (${diff}); minting serial would restart a counter beside them. Set {"id":{"mode":"diff"}} in tasks.config.json`,
+    )
+  }
 }
 
 export function addTask(tasks: Task[], input: AddInput): { task: Task; tasks: Task[] } {
   const title = cleanTitle(input.title)
   const status = cleanStatus(input.status, 'todo')
   const existing = new Set(input.existing)
-  const [id] =
-    input.id?.mode === 'diff'
-      ? mintDiffKeys(input.lane, existing, { epoch: input.id.epoch, now: input.id.now, nonce: input.id.nonce })
-      : mintKeys(input.lane, existing, { count: 1, nonce: input.id?.nonce })
+  const taken = new Set(input.taken ?? input.existing)
+  const mode = input.id?.mode ?? 'serial'
+  let id: string
+  if (input.key !== undefined) {
+    const key = parseKey(input.key)
+    if (!key) throw new Error(`"${input.key}" is not a task key`)
+    if (key.lane !== input.lane) throw new Error(`${key.id} is a ${key.lane} key; this row is in ${input.lane}`)
+    if (taken.has(key.id)) throw new Error(`${key.id} is already in the store`)
+    id = key.id
+  } else {
+    assertModeMatches(mode, existing)
+    const [minted] =
+      mode === 'diff'
+        ? mintDiffKeys(input.lane, existing, { epoch: input.id?.epoch, now: input.id?.now, nonce: input.id?.nonce })
+        : mintKeys(input.lane, existing, { count: 1, nonce: input.id?.nonce, numbers: input.id?.numbers })
+    id = minted
+  }
   const task: Task = {
     id,
     lane: input.lane,
@@ -110,6 +160,48 @@ export function updateTask(tasks: Task[], id: string, patch: Update): { task: Ta
 
 /** The number half of a key, so a caller can sort or compare without re-parsing. */
 export const taskNumber = (task: Task): number => Number(parseKey(task.id)?.number ?? 0)
+
+/**
+ * Take a task, or say who has it.
+ *
+ * Four agents reading one `todo` row is the failure this prevents: both start,
+ * both write a row, and the second merge is the one that discovers it. `claim`
+ * is a refusal, not a lock - a process cannot hold a file across a branch - so
+ * it is honest about what it is: the row says who is on it, and a second claim
+ * of the same row by someone else is refused unless `--force`, which is the
+ * "I am taking this over" gesture and leaves the previous owner in the log.
+ */
+export function claimTask(
+  tasks: Task[],
+  id: string,
+  owner: string,
+  options: { force?: boolean; updated?: string } = {},
+): { task: Task; tasks: Task[]; previousOwner: string } {
+  const index = tasks.findIndex((task) => task.id === id)
+  if (index < 0) throw new Error(`no task ${id} in this lane`)
+  const before = tasks[index]
+  const who = cleanCell(owner, 'owner')
+  if (!who) throw new Error('a claim needs an owner')
+  if (before.status === 'done') throw new Error(`${id} is done; reopen it with "set --status todo" before claiming`)
+  if (before.owner && before.owner !== who && !options.force) {
+    throw new Error(`${id} is held by ${before.owner}; pass --force to take it over`)
+  }
+  const task: Task = { ...before, owner: who, status: 'in progress', updated: cleanDate(options.updated) || before.updated }
+  const next = [...tasks]
+  next[index] = task
+  return { task, tasks: next, previousOwner: before.owner }
+}
+
+/** Drop the owner and leave the status alone: releasing is not finishing. */
+export function releaseTask(tasks: Task[], id: string, options: { updated?: string } = {}): { task: Task; tasks: Task[] } {
+  const index = tasks.findIndex((task) => task.id === id)
+  if (index < 0) throw new Error(`no task ${id} in this lane`)
+  const before = tasks[index]
+  const task: Task = { ...before, owner: '', updated: cleanDate(options.updated) || before.updated }
+  const next = [...tasks]
+  next[index] = task
+  return { task, tasks: next }
+}
 
 export interface LogEntry {
   /** `## <heading>` above the entry; omitted for a bare paragraph. */

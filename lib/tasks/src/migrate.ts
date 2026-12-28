@@ -9,9 +9,12 @@
  */
 
 import { type Task, type TaskStatus, STATUSES, formatLane } from './store.js'
+import { parseKey, scanKeys } from './key.js'
 
 export interface MigratedLog {
   date: string
+  /** The heading the section carried, when it had one beyond its date. */
+  heading?: string
   body: string
 }
 
@@ -20,13 +23,31 @@ export interface Migration {
   logs: MigratedLog[]
   /** Problems worth a human's attention: rows whose lane cannot be inferred, odd statuses. */
   problems: string[]
+  /**
+   * Set when the file cannot become a store. A ledger that cites keys but has no
+   * table is the common case: synmergia's 11k-line session log migrates to zero
+   * lanes, and a migration that reports success there hands back a store that
+   * passes every check because it holds nothing.
+   */
+  refusal: string | null
 }
 
-const SECTION_RE = /^##\s+(?:Session\s+)?(\d{4}-\d{2}-\d{2})\s*$/
+/**
+ * `## 2026-12-14`, `## Session 2026-12-14`, and the suffixed form every adopter
+ * writes - `## 2026-12-14b -- round 117: the school ink is a PIXEL`. The suffix
+ * is a session id inside the day, not a different day: the log file is named for
+ * the date, and the heading keeps the suffix so nothing is lost.
+ */
+const SECTION_RE = /^##\s+(?:Session\s+)?(\d{4}-\d{2}-\d{2})([a-z]?)\s*(.*)$/
 const ANY_SECTION_RE = /^##\s+(.+?)\s*$/
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
-/** `In progress`, `IN-PROGRESS`, `wip` and `done ✅` all mean one of four things. */
+/**
+ * `In progress`, `IN-PROGRESS`, `wip`, `done ✅` and `landed` all mean one of four
+ * things. The extra spellings are the ones the three adopters actually wrote:
+ * vant says `landed`, mycelium says `done: merged through PR #272` and
+ * `prd-written`.
+ */
 export function normaliseStatus(raw: string): TaskStatus | null {
   const value = raw
     .toLowerCase()
@@ -37,13 +58,27 @@ export function normaliseStatus(raw: string): TaskStatus | null {
     '': 'todo',
     todo: 'todo',
     open: 'todo',
+    'prd written': 'todo',
+    prdwritten: 'todo',
     'in progress': 'in progress',
     inprogress: 'in progress',
     wip: 'in progress',
     doing: 'in progress',
+    active: 'in progress',
+    started: 'in progress',
+    claimed: 'in progress',
     blocked: 'blocked',
     waiting: 'blocked',
+    'on hold': 'blocked',
+    paused: 'blocked',
+    stalled: 'blocked',
     done: 'done',
+    landed: 'done',
+    merged: 'done',
+    closed: 'done',
+    resolved: 'done',
+    fixed: 'done',
+    verified: 'done',
     complete: 'done',
     completed: 'done',
     shipped: 'done',
@@ -81,18 +116,18 @@ export function migrateLegacy(text: string, runDate: string): Migration {
   const problems: string[] = []
   const carried: string[] = []
 
-  let section: MigratedLog | null = null
+  let section: { date: string; heading: string } | null = null
   let heading: string | null = null
   let buffer: string[] = []
 
   const flush = () => {
     if (section) {
       const body = buffer.join('\n').trim()
-      if (body) logs.push({ date: section.date, body })
+      if (body || section.heading) logs.push({ date: section.date, heading: section.heading || undefined, body })
     } else if (heading) {
       // Undated section: keep it, under the day the migration ran.
       const body = buffer.join('\n').trim()
-      if (body) logs.push({ date: runDate, body: `## ${heading}\n\n${body}` })
+      if (body) logs.push({ date: runDate, heading, body })
     }
     section = null
     heading = null
@@ -103,7 +138,11 @@ export function migrateLegacy(text: string, runDate: string): Migration {
     const dated = SECTION_RE.exec(line)
     if (dated) {
       flush()
-      section = { date: dated[1], body: '' }
+      // The heading is kept whole, suffix and title included: `2026-12-14b -- round
+      // 117` is a session id, and a migration that rewrites it breaks the link
+      // from the ledger to the report that cites it.
+      const title = line.replace(/^##\s+/, '').trim()
+      section = { date: dated[1], heading: title === dated[1] ? '' : title }
       continue
     }
     const undated = ANY_SECTION_RE.exec(line)
@@ -120,13 +159,14 @@ export function migrateLegacy(text: string, runDate: string): Migration {
 
     const row = cells(line)
     const key = row[0] ?? ''
-    if (!/^T\d{3,}-[A-Z][A-Z0-9]{1,11}-[0-9A-HJKMNP-TV-Z]{5}$/.test(key)) {
+    const parsed = parseKey(key)
+    if (!parsed) {
       // Header, separator and prose tables fall through here.
       if (section || heading) buffer.push(line)
       continue
     }
 
-    const lane = key.split('-')[1]
+    const lane = parsed.lane
     const title = row[1] ?? ''
     const status = normaliseStatus(row[2] ?? '')
     if (!status) {
@@ -136,12 +176,12 @@ export function migrateLegacy(text: string, runDate: string): Migration {
     if (notes && notes !== '-') carried.push(`- **${key}** ${notes}`)
 
     lanes[lane] = lanes[lane] ?? []
-    if (lanes[lane].some((task) => task.id === key)) {
+    if (lanes[lane].some((task) => task.id === parsed.id)) {
       problems.push(`${key}: listed twice; the second row was dropped`)
       continue
     }
     lanes[lane].push({
-      id: key,
+      id: parsed.id,
       lane,
       title: title.replace(/\s+/g, ' ').trim(),
       status: status ?? 'todo',
@@ -159,7 +199,21 @@ export function migrateLegacy(text: string, runDate: string): Migration {
     })
   }
 
-  return { lanes, logs, problems }
+  // A ledger whose keys live in prose - a session log with a `Task key:` line per
+  // section, which is what vant and synmergia keep - has no table to convert. The
+  // keys are still real, so a store built from it would be empty while the gate
+  // said PASS. Refuse and say which shape is missing.
+  const cited = new Set(scanKeys(text))
+  let refusal: string | null = null
+  if (Object.keys(lanes).length === 0 && cited.size > 0) {
+    refusal =
+      `no table rows, but ${cited.size} task key(s) are cited in the prose. ` +
+      'This file is a session log, not a task table: keep it as log/<date>.md and open a lane file for the work that is still open.'
+  } else if (Object.keys(lanes).length === 0) {
+    refusal = 'no table rows and no task keys: nothing here is a task'
+  }
+
+  return { lanes, logs, problems, refusal }
 }
 
 /** The files a migration writes, ready to commit. */
@@ -171,7 +225,8 @@ export function migrationFiles(migration: Migration): { path: string; text: stri
 
   const byDate = new Map<string, string[]>()
   for (const log of migration.logs) {
-    byDate.set(log.date, [...(byDate.get(log.date) ?? []), log.body])
+    const block = log.heading ? `## ${log.heading}\n\n${log.body}`.trim() : log.body
+    byDate.set(log.date, [...(byDate.get(log.date) ?? []), block])
   }
   for (const [date, bodies] of [...byDate].sort(([a], [b]) => a.localeCompare(b))) {
     files.push({

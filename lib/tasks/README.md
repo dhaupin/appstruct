@@ -15,6 +15,8 @@ labs/tasks/
   README.md            generated index; do not edit
   CORE.md              one file per lane, one table per file
   PAY.md
+  reserved.json        keys allocated but not yet rows; written by mint
+  tasks.config.json    optional: which id family to mint
   log/2026-12-21.md    dated session notes; append-only
 ```
 
@@ -57,7 +59,13 @@ import { validateStore, parseLane, formatLane, mintKeys } from '@creadev.org/tas
 - **status** - one of `todo`, `in progress`, `blocked`, `done`. Nothing else, and
   `blocked` is a real state rather than a note.
 - **owner, updated, links** - optional; `-` when absent. `links` are refs like
-  `#25`, `vant#809`, `dhaupin/appstruct#26`.
+  `#25`, `vant#809`, `dhaupin/appstruct#26`, a task key (`T052-PAY-EJ2DK`) or a
+  sibling repo's key (`vant:T009-PAY-11111`), so one task can name what it
+  blocks on.
+- A cell holds no control or bidi character. `list` prints titles to a terminal
+  and a docs site renders them, so an escape sequence is a terminal hijack and a
+  right-to-left override is a filename that reads backwards. `add` refuses both,
+  `fmt` refuses to emit them, and `check` reports `control-char`.
 - The **column order is checked**. A parser that guesses turns a misplaced pipe
   into a silently wrong status, and a wrong status is the one thing this file
   exists to get right.
@@ -73,28 +81,35 @@ append, which is what keeps it conflict-free.
 ## Commands
 
 ```sh
-creadev-tasks check [dir]                     # validate (default: labs/tasks)
-creadev-tasks list  [--status todo] [--json]  # what is open, by lane
-creadev-tasks add   --lane PAY --title "..." [--owner x] [--link #25]
-                                                 [--date YYYY-MM-DD | --wall "<stamp>"]
-creadev-tasks close <KEY> [--link #26]        # status done, links unioned
+creadev-tasks check [dir] [--strict] [--reports <dir>] [--json]
+creadev-tasks list  [--status todo] [--lane PAY] [--owner x] [--json]
+creadev-tasks add   --lane PAY --title "..." [--key T052-PAY-EJ2DK] [--owner x]
+                    [--link #25] [--date YYYY-MM-DD | --wall "<stamp>"]
+creadev-tasks claim <KEY> --owner x [--force]  # take a row, or say who has it
+creadev-tasks release <KEY>                    # drop the owner, keep the status
+creadev-tasks close <KEY> [--link #26]         # status done, links unioned
 creadev-tasks set   <KEY> [--status ...] [--owner ...] [--title ...] [--link ...]
 creadev-tasks log   --title "..." --body "..."   # append to log/<date>.md
                                                  [--date ... | --wall "<stamp>"]
-creadev-tasks mint  --lane PAY --count 2      # print fresh keys
+creadev-tasks mint  --lane PAY --count 2 [--owner x]  # allocate and record keys
 creadev-tasks fmt   [dir]                     # rewrite rows and the README canonically
 creadev-tasks index [dir]                     # rewrite the store README only
 creadev-tasks migrate <file> --out <dir>      # TASKS.md -> lane files
 ```
 
-`check` exits 1 and names every problem with a file and line. Row order is one
-of them: a file the command wrote is sorted by key, so an unsorted file is a
-hand edit. `fmt` repairs that and the generated index, and refuses anything a
-rewrite cannot fix (a duplicate key, a bad status, a key in the wrong lane). It
-also checks the generated index against the rows, so a summary cannot outlive the
-table it summarises. It catches what a
-careful read of one file cannot: the duplicate key, the serial number two lanes both
-claimed, the report citing a task that does not exist.
+Every command takes `--dir`, and a flag the command does not take is an error:
+`add --ownr openhands` used to write a row with no owner and say nothing.
+
+`check` exits 1 and names every problem with a file and line. Row order is one of
+them: a file the command wrote is sorted by key, so an unsorted file is a hand
+edit. `fmt` repairs that and the generated index, and refuses anything a rewrite
+cannot fix (a duplicate key, a bad status, a key in the wrong lane). It catches
+what a careful read of one file cannot: the duplicate key, the serial number two
+lanes both claimed, the report citing a task that does not exist.
+
+A **warning** is a store that is correct but owes a decision - a stale generated
+index, a key that predates nonces, an allocation that never became a row - and
+passes unless `--strict`, which is what CI asks for.
 
 The `updated` cell is a **day in the row's own zone**, not the UTC one. The CLI reads its
 clock as a [timestruct](https://timestruct.creadev.org) stamp and takes that stamp's `date`, so a
@@ -107,9 +122,10 @@ refused: a bare ISO instant has no zone, so it cannot answer a zoned day.
 CommonJS may `require()` an ES module - and both build lanes ship.
 
 `add` is the command to use instead of typing a row. It mints the key, refuses a
-title the table cannot represent (a pipe splits the cell, a newline ends the row),
-checks the status, the date and every link, and prints the key so the shell can
-keep it:
+title the table cannot represent (a pipe splits the cell, a newline ends the row,
+a control character is a hijack), checks the status, the date and every link,
+parses the lane it just formatted and refuses to write a row `check` would
+reject, and prints the key so the shell can keep it:
 
 ```sh
 K=$(creadev-tasks add --lane PAY --title "write the producer" --link #26)
@@ -118,6 +134,51 @@ creadev-tasks close "$K" --link dhaupin/appstruct#34
 
 Both adopters hand-wrote their first rows, and one of them minted `T001` twice in
 a single lane. The format cannot stop that; the command can.
+
+## Allocating a key before the branch
+
+The protocol is "allocate the key first, put it in the branch name, the PR title
+and the report filename". `mint` writes the allocation to `reserved.json`, so the
+next mint in the same checkout knows the number is gone:
+
+```sh
+K=$(creadev-tasks mint --lane PAY --owner openhands)   # T052-PAY-EJ2DK, recorded
+git switch -c "fix/$K"
+creadev-tasks add --key "$K" --title "write the producer"   # consumes it
+```
+
+`add --key` marks the reservation `released` and keeps the entry, so the number is
+never handed out again. Two entries with the same number after a merge are the
+signal that two branches allocated at once - re-mint one *before* it lands, which
+is the only moment renumbering is allowed.
+
+`reserved.json` is shared, so two branches that both mint conflict on it. That
+conflict is the point: it is small, mechanical, and it is the duplicate arriving
+before the merge instead of after.
+
+## Taking a row so two agents do not start it twice
+
+```sh
+creadev-tasks claim T052-PAY-EJ2DK --owner openhands   # refuses if held by someone else
+creadev-tasks claim T052-PAY-EJ2DK --owner openhands --force  # take it over, reports the old owner
+creadev-tasks release T052-PAY-EJ2DK                   # drop the owner, keep the status
+```
+
+A claim is a refusal, not a lock: a process cannot hold a file across a branch,
+so the row says who is on it and a second claim of the same row is refused. A
+`done` row has to be reopened before it can be claimed.
+
+## Two writers at once
+
+Every command that writes takes `<store>/.lock` first - a directory, because
+`mkdir` is atomic - and writes through a temp file and `rename`. Without it, eight
+parallel `add`s read the same rows and left five of them. `mint` reads, mints and
+reserves under one lock, which is what makes the allocation durable.
+`scripts/concurrency-check.mjs` runs the race in CI:
+
+```sh
+npm run build && node lib/tasks/scripts/concurrency-check.mjs
+```
 
 ## Which component owns which lane
 
@@ -151,8 +212,15 @@ so they are carried rather than dropped. Rows become id, title, status. A sectio
 whose heading is not a date (`## Initial stamp`) is carried too, under the run
 date, rather than lost: only the retired file's own intro prose is dropped.
 
-A repo that used the file as a notebook and never had a table migrates to a log
-and no lanes; add a lane file when the first task exists.
+A repo that used the file as a notebook and never had a table cannot migrate:
+synmergia's 11k-line ledger cites 43 keys in prose and has no table, so the
+migration would hand back a store that holds nothing and passes every check. It
+refuses, says the file is a session log, and exits 1 - keep it as `log/<date>.md`
+and open a lane file for the work that is still open.
+
+A dated section keeps its day and its heading: `## 2026-12-14b -- round 117`
+becomes `log/2026-12-14.md` under `## 2026-12-14b -- round 117`, because the
+suffix is a session id inside the day, not a different day.
 
 If a repo keeps per-package tables, migrate them into the same root store and
 delete the package copies: one lane must live in exactly one file, or a
@@ -160,11 +228,21 @@ duplicate key can hide in a store the check never reads.
 
 ## Status
 
-0.1.0. The format, the rules, and the migration. One repo uses it: appstruct, 25
-lanes, the source of the package. The two standalone repos that adopted it -
-creadev-security and creadev-qos - were folded into appstruct and deleted, so
-their lanes live here now. No GitHub integration yet, which means a key in an
-open pull request is not visible to `check` until the branch lands.
+0.3.0. The format, the rules, the reservations and the migration. Four stores use
+it: appstruct (25 lanes, the source of the package), mycelium (17 lanes, 366
+numbered rows, the largest), vant and synmergia. Two standalone repos that
+adopted it - creadev-security and creadev-qos - were folded into appstruct and
+deleted, so their lanes live here now.
+
+Known limits:
+
+- No GitHub integration, so a key in an open pull request is not visible to
+  `check` until the branch lands. `mint`'s reservation file is the substitute.
+- A number is global unless `tasks.config.json` says `{"id":{"numbers":"lane"}}`.
+  mycelium holds 29 numbers in two lanes each and has always been lane-scoped;
+  a store that mixed both would need a per-key answer, which this does not have.
+- Report checking grades keys in the store's own lanes. A key in a lane the store
+  does not have is a reference to a sibling repo, and is not graded.
 
 ## Links
 

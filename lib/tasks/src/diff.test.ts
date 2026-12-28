@@ -150,11 +150,11 @@ describe('addTask mints the configured family', () => {
 
 describe('tasks.config.json', () => {
   it('reads an absent config as serial, the pre-existing behaviour', () => {
-    expect(parseIdConfig({})).toEqual({ mode: 'serial', epoch: DEFAULT_EPOCH })
+    expect(parseIdConfig({})).toEqual({ mode: 'serial', epoch: DEFAULT_EPOCH, numbers: 'global' })
   })
 
   it('reads a diff config', () => {
-    expect(parseIdConfig({ id: { mode: 'diff', epoch: '2026-02-01' } })).toEqual({ mode: 'diff', epoch: '2026-02-01' })
+    expect(parseIdConfig({ id: { mode: 'diff', epoch: '2026-02-01' } })).toEqual({ mode: 'diff', epoch: '2026-02-01', numbers: 'global' })
   })
 
   it('refuses a misspelled mode rather than silently minting serial keys', () => {

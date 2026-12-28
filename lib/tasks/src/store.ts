@@ -7,7 +7,9 @@
  * file exists to get right.
  */
 
-import { LANE_RE, keyOrder, parseKey } from './key.js'
+import { LANE_RE, LINK_RE, isLink, keyOrder, parseKey } from './key.js'
+
+export { LINK_RE }
 
 export const STATUSES = ['todo', 'in progress', 'blocked', 'done'] as const
 export type TaskStatus = (typeof STATUSES)[number]
@@ -33,7 +35,17 @@ export interface Problem {
   /** Where it is, e.g. `labs/tasks/PAY.md` or `labs/tasks/PAY.md#L14`. */
   where: string
   message: string
+  /**
+   * `error` fails `check`; `warning` is reported and passes unless `--strict`.
+   * A warning is for a store that is *correct but owes a decision*: a stale
+   * generated index that any `fmt` repairs, or a legacy key that cannot be
+   * renumbered because a branch already cites it.
+   */
+  severity?: 'error' | 'warning'
 }
+
+/** True unless the problem is explicitly a warning. */
+export const isError = (problem: Problem): boolean => problem.severity !== 'warning'
 
 export interface ParsedLane {
   lane: string
@@ -43,7 +55,18 @@ export interface ParsedLane {
 }
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
-export const LINK_RE = /^[A-Za-z0-9_./-]*#\d+$/
+
+/**
+ * Characters that must never reach a cell: C0 and C1 controls, and the Unicode
+ * format characters that reorder or hide text. A title is printed to a terminal
+ * by `list`/`show` and rendered by every docs site that shows the store, so an
+ * escape sequence here is a terminal hijack, and a bidi override is a filename
+ * that reads as one thing and is another. Tab is refused too: the cell is
+ * already whitespace-normalised by the writer, so a tab is a sign of a paste.
+ */
+const FORBIDDEN_CELL_RE = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/
+
+export const cellIsClean = (value: string): boolean => !FORBIDDEN_CELL_RE.test(value)
 
 export const laneFileHeader = (lane: string): string =>
   [
@@ -114,6 +137,16 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
 
     const [id, title, status, owner = '', updated = '', links = ''] = row
     const dash = (value: string): string => (value.trim() === '-' ? '' : value.trim())
+    for (const value of row) {
+      if (!cellIsClean(value)) {
+        problems.push({
+          code: 'control-char',
+          where: at,
+          message: 'a cell holds a control or bidi character; strip it (it renders as an escape or a reordering)',
+        })
+        break
+      }
+    }
     const key = parseKey(id)
     if (!key) {
       problems.push({ code: 'bad-id', where: at, message: `"${id}" is not a task key (T052-PAY-EJ2DK)` })
@@ -131,7 +164,13 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
     }
     const linkList = dash(links) ? dash(links).split(/\s+/).filter(Boolean) : []
     for (const link of linkList) {
-      if (!LINK_RE.test(link)) problems.push({ code: 'bad-link', where: at, message: `"${link}" is not a ref like #25, vant#809 or dhaupin/appstruct#26` })
+      if (!isLink(link)) {
+        problems.push({
+          code: 'bad-link',
+          where: at,
+          message: `"${link}" is not a ref like #25, vant#809, dhaupin/appstruct#26, T052-PAY-EJ2DK or vant:T052-PAY-EJ2DK`,
+        })
+      }
     }
 
     const order = keyOrder(id, previousKey)
@@ -162,6 +201,7 @@ export function formatLane(lane: string, tasks: Task[]): string {
     // will fail to read back.
     for (const cell of values) {
       if (cell.includes('|') || cell.includes('\n')) throw new Error(`cannot format "${cell}": a cell holds no "|" and no newline`)
+      if (!cellIsClean(cell)) throw new Error(`cannot format "${cell}": a cell holds a control or bidi character`)
     }
     return values.join(' | ')
   })
