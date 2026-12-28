@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+`buildCorsHeaders` no longer sends a wildcard nobody asked for.
+
+- With no `allowedOrigins`, the response carries no `Access-Control-Allow-Origin`
+  at all. It used to send `*`, which lets any page a user visits read the
+  response to a request it can make. `allowedOrigins: '*'`, or a list containing
+  `*`, is the explicit opt-in and behaves exactly as before.
+- An empty allowlist (`''`, whitespace, `[]`) is treated as no allowlist rather
+  than as an allowlist that matches nothing; both send no origin, and only the
+  second sent `Vary`.
+- The header set no longer depends on `Origin` when there is no allowlist, so
+  those responses do not send `Vary: Origin`.
+
+This is a behaviour change, which is why the minor version moves: a caller that
+omitted `allowedOrigins` and relied on the wildcard has to say `'*'`. Nothing in
+the family did - the only caller is `@creadev.org/server`'s `cors()`, which is
+closed by default in its own 0.6.0.
+
 ## [0.5.2] - 2026-12-28
 
 Five answers that were right for the string and wrong for what a browser or a

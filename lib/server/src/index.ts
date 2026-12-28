@@ -118,8 +118,9 @@ export function json(options?: { limit?: string }) {
 
 export interface CorsMiddlewareOptions {
   /**
-   * An allowlist. Omitted means `*`, which is what this middleware did before it
-   * had an allowlist at all; a caller that sends credentials needs to set it.
+   * An allowlist. Omitted sends no `Access-Control-Allow-Origin`, so a browser
+   * on another origin cannot read the response; `'*'` opens it to every origin
+   * and has to be asked for.
    */
   origin?: string | string[];
   allowHeaders?: string;
@@ -129,11 +130,13 @@ export interface CorsMiddlewareOptions {
 /**
  * CORS middleware, on `security`'s allowlist rather than a literal echo.
  *
- * `Access-Control-Allow-Origin: *` stays the default because that is what this
- * function returned before it had an allowlist, and changing a default is a
- * release note, not a fix. What changed is the rest: an allowlisted origin is
- * matched exactly and gets `Vary: Origin`, and a disallowed one omits the header
- * instead of echoing whatever the request asked for.
+ * The default is closed: with no `origin` configured the response carries no
+ * `Access-Control-Allow-Origin`, so a browser on another origin cannot read it.
+ * That reverses what this middleware did before 0.6.0, which was `*` - a
+ * wildcard nobody chose, on every route that mounted it. `origin: '*'` is how a
+ * caller asks for that. An allowlisted origin is matched exactly and gets
+ * `Vary: Origin`; a disallowed one omits the header instead of echoing whatever
+ * the request asked for.
  */
 export function cors(options: CorsMiddlewareOptions = {}) {
   return function corsMiddleware(req: Request): Response {

@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/server",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "description": "HTTP server with security, qos, network handlers",
   "keywords": [
@@ -62,6 +62,6 @@
   ],
   "homepage": "https://docs.creadev.org/appstruct/server/",
   "dependencies": {
-    "@creadev.org/security": "^0.5.0"
+    "@creadev.org/security": "^0.6.0"
   }
 }

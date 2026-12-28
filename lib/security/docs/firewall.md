@@ -34,5 +34,11 @@ and can add more with `addPattern()`.
 ## URLs and filenames
 
 `sanitizeUrl` returns `null` for dangerous or unknown schemes and for
-protocol-relative URLs. `sanitizeFilename` returns a basename-only ASCII name;
-it is not a path sanitizer. Use `sanitizePath` for paths.
+protocol-relative URLs, including the forms a browser reads as one: `//host`,
+`/\host`, `\/host`, and `&sol;&sol;host` inside an attribute. A relative value
+comes back with its slashes normalised, so what the caller emits is what the
+browser parses.
+
+`sanitizeFilename` returns a basename-only ASCII name of at most 255 characters
+that does not end in a dot or a hyphen; it is not a path sanitizer. Use
+`sanitizePath` for paths.

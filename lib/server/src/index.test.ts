@@ -28,9 +28,15 @@ describe('json', () => {
 });
 
 describe('cors', () => {
-  it('stays wide open when it has no allowlist', () => {
+  it('sends no origin when it has no allowlist', () => {
     const res = cors()(request());
+    expect(res.headers['Access-Control-Allow-Origin']).toBeUndefined();
+  });
+
+  it('opens to every origin only when asked with a wildcard', () => {
+    const res = cors({ origin: '*' })(request({ headers: { origin: 'https://any.example' } }));
     expect(res.headers['Access-Control-Allow-Origin']).toBe('*');
+    expect(res.headers.Vary).toBeUndefined();
   });
 
   it('echoes an allowlisted origin and marks the response varied', () => {

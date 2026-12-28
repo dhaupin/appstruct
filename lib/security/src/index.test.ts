@@ -697,6 +697,27 @@ describe('a filename cut at the length cap', () => {
   });
 });
 
+describe('a CORS default nobody chose', () => {
+  it('sends no origin at all when no allowlist is configured', () => {
+    const headers = buildCorsHeaders({ origin: 'https://any.example' });
+    expect(headers['Access-Control-Allow-Origin']).toBeUndefined();
+    expect(headers.Vary).toBeUndefined();
+    expect(headers['Access-Control-Allow-Methods']).toBeTruthy();
+  });
+
+  it('sends a wildcard only when it is asked for', () => {
+    expect(buildCorsHeaders({}, { allowedOrigins: '*' })['Access-Control-Allow-Origin']).toBe('*');
+    expect(buildCorsHeaders({}, { allowedOrigins: 'https://a.example,*' })['Access-Control-Allow-Origin']).toBe('*');
+  });
+
+  it('treats an empty allowlist as no allowlist', () => {
+    for (const empty of ['', '   ', [] as string[]]) {
+      expect(buildCorsHeaders({ origin: 'https://a.example' }, { allowedOrigins: empty })['Access-Control-Allow-Origin'])
+        .toBeUndefined();
+    }
+  });
+});
+
 describe('a CORS answer that depends on the origin', () => {
   it('sends Vary on the refusal, so a cache cannot hand the allowed answer over', () => {
     const headers = buildCorsHeaders({ origin: 'https://evil.example' }, { allowedOrigins: 'https://good.example' });
