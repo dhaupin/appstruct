@@ -51,19 +51,19 @@ Each component ships on its own tag, and appstruct ships on its own:
 ```bash
 npx appstruct list
 # .             1.0.0     v1.0.0
-# lib/api       0.4.0     @creadev.org/api@0.4.0
-# lib/auth      0.5.0     @creadev.org/auth@0.5.0
+# lib/api       0.4.1     @creadev.org/api@0.4.1
+# lib/auth      0.5.1     @creadev.org/auth@0.5.1
 # lib/cache     0.4.1     @creadev.org/cache@0.4.1
 # lib/config    0.3.3     @creadev.org/config@0.3.3
 # lib/db        0.4.0     @creadev.org/db@0.4.0
 # lib/encrypt   0.4.2     @creadev.org/encrypt@0.4.2
-# lib/escrow    0.3.3     @creadev.org/escrow@0.3.3
+# lib/escrow    0.3.4     @creadev.org/escrow@0.3.4
 # lib/event     0.4.1     @creadev.org/event@0.4.1
-# lib/lock      0.5.0     @creadev.org/lock@0.5.0
+# lib/lock      0.5.1     @creadev.org/lock@0.5.1
 # lib/log       0.1.1     @creadev.org/log@0.1.1
-# lib/network   0.3.3     @creadev.org/network@0.3.3
+# lib/network   0.3.4     @creadev.org/network@0.3.4
 # lib/payments  0.5.1     @creadev.org/payments@0.5.1
-# lib/sandbox   0.3.3     @creadev.org/sandbox@0.3.3
+# lib/sandbox   0.3.4     @creadev.org/sandbox@0.3.4
 # lib/server    0.6.0     @creadev.org/server@0.6.0
 # lib/storage   0.3.3     @creadev.org/storage@0.3.3
 # lib/security  0.6.0     @creadev.org/security@0.6.0

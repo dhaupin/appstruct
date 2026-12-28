@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/api",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "type": "module",
   "description": "API client - fetch, wrapper",
   "keywords": [

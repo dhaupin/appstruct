@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-28
+
+- Depends on `@creadev.org/qos` `^0.8.0`, which caps a `Retry-After` at one
+  hour by default. A patch release, because the range is the whole change and
+  the previous one could not resolve the fixed version.
+
 ## [0.3.3] - 2026-12-21
 
 The package ships its own docs page, in the tarball and on the site.
