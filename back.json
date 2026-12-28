@@ -1,0 +1,23 @@
+{
+  "spec": 1,
+  "project": "appstruct",
+  "untilScheme": "date",
+  "scan": [
+    { "glob": "lib/**/src/**/*.ts", "comment": "//" }
+  ],
+  "entries": [
+    {
+      "id": "legacy-task-keys",
+      "kind": "shim",
+      "what": "a task key with no nonce (T052-PAY) is read as a key and never minted",
+      "replace": null,
+      "since": "2026-12-19",
+      "until": "2027-06-01",
+      "why": "every adopter minted keys before the nonce existed, and those keys are in branch names and commit messages that cannot be rewritten",
+      "proof": "lib/tasks/proofs/legacy-keys.mjs",
+      "code": ["lib/tasks/src/key.ts"],
+      "owner": "@dhaupin"
+    }
+  ],
+  "tombstones": []
+}
