@@ -22,7 +22,7 @@ const task = (over: Partial<Task> = {}): Task => ({
 describe('keys', () => {
   it('round-trips a canonical key', () => {
     const key = parseKey('T052-PAY-EJ2DK')
-    expect(key).toEqual({ number: '052', lane: 'PAY', nonce: 'EJ2DK', id: 'T052-PAY-EJ2DK' })
+    expect(key).toEqual({ family: 'serial', number: '052', lane: 'PAY', nonce: 'EJ2DK', id: 'T052-PAY-EJ2DK' })
   })
 
   it('refuses a short number, a lowercase lane and a non-Crockford nonce', () => {

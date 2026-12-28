@@ -10,6 +10,7 @@
  *   creadev-tasks set    <KEY> [--status ...] [--owner ...] [--title ...] [--link ...]
  *   creadev-tasks log    [dir] --title "..." (--body "..." | --file <path> | --stdin)
  *   creadev-tasks mint   --lane PAY -n 2 print new keys for a lane
+ *   creadev-tasks show   T0Q7X           resolve a key or a unique prefix
  *   creadev-tasks fmt    [dir]           rewrite every lane file and the README
  *   creadev-tasks index  [dir]           rewrite the store's README only
  *   creadev-tasks migrate <file> --out <dir> --date YYYY-MM-DD
@@ -21,7 +22,7 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { mintKeys, parseKey, scanKeys } from './key.js'
+import { mintDiffKeys, mintKeys, parseIdConfig, parseKey, scanKeys, type IdFamily } from './key.js'
 import { migrateLegacy, migrationFiles } from './migrate.js'
 import { addTask, appendLog, type LogEntry, updateTask } from './mutate.js'
 import { readStore } from './read.js'
@@ -58,6 +59,17 @@ function parseArgs(argv: string[]): Args {
   return { command, positional, flags }
 }
 
+/**
+ * `labs/tasks/tasks.config.json` - one optional file, read by every command that
+ * mints. Absent means serial, which is what every store that predates diff mode
+ * is, so no repo has to add the file to keep working.
+ */
+export function readIdConfig(dir: string): { mode: IdFamily; epoch: string } {
+  const path = join(dir, 'tasks.config.json')
+  if (!existsSync(path)) return { mode: 'serial', epoch: '2026-01-01' }
+  return parseIdConfig(JSON.parse(readFileSync(path, 'utf8')), path)
+}
+
 function check(dir: string, json: boolean): number {
   const store = readStore({ dir })
   const reports = existsSync('labs/reports')
@@ -81,7 +93,7 @@ function check(dir: string, json: boolean): number {
   return problems.length ? 1 : 0
 }
 
-function mint(lane: string | undefined, count: number, dir: string, extra: string[]): number {
+function mint(lane: string | undefined, count: number, dir: string, extra: string[], flags: Record<string, string>): number {
   if (!lane) {
     console.error('tasks: --lane is required')
     return 2
@@ -92,11 +104,45 @@ function mint(lane: string | undefined, count: number, dir: string, extra: strin
     for (const key of scanKeys(readFileSync(path, 'utf8'))) existing.add(key)
   }
   try {
-    for (const key of mintKeys(lane, existing, { count })) console.log(key)
+    const config = readIdConfig(dir)
+    const mode = (flags.mode as IdFamily | undefined) ?? config.mode
+    if (mode !== 'serial' && mode !== 'diff') throw new Error(`--mode must be "serial" or "diff", got "${mode}"`)
+    const keys =
+      mode === 'diff'
+        ? mintDiffKeys(lane, existing, { count, epoch: config.epoch })
+        : mintKeys(lane, existing, { count })
+    for (const key of keys) console.log(key)
   } catch (error) {
     console.error(`tasks: ${(error as Error).message}`)
     return 2
   }
+  return 0
+}
+
+/**
+ * Resolve a key or a unique prefix to one row. Diff keys are long, so the
+ * shortcut that matters is the one git already taught everyone: type a prefix,
+ * get one answer or an error that names the candidates.
+ */
+function show(dir: string, prefix: string | undefined): number {
+  if (!prefix) {
+    console.error('tasks: show needs a key or a prefix, e.g. T0Q7X')
+    return 2
+  }
+  const wanted = prefix.trim().toUpperCase()
+  const store = readStore({ dir })
+  const matches = store.report.tasks.filter((task) => task.id.toUpperCase().startsWith(wanted))
+  if (matches.length === 0) {
+    console.error(`tasks: no task starts with "${prefix}"`)
+    return 1
+  }
+  if (matches.length > 1) {
+    console.error(`tasks: "${prefix}" matches ${matches.length} tasks: ${matches.map((task) => task.id).join(', ')}`)
+    return 1
+  }
+  const task = matches[0]
+  const refs = task.links.length ? ` ${task.links.join(' ')}` : ''
+  console.log(`${task.id}  ${task.status}${task.owner ? ` (${task.owner})` : ''}  ${task.title}${refs}`)
   return 0
 }
 
@@ -169,6 +215,7 @@ function add(dir: string, flags: Record<string, string>, extra: string[]): numbe
       updated: flags.date ?? today(),
       links: [...(flags.link ? [flags.link] : []), ...extra],
       existing,
+      id: { mode: readIdConfig(dir).mode, epoch: readIdConfig(dir).epoch },
     })
     writeLane(dir, lane, next)
     console.log(task.id)
@@ -295,6 +342,8 @@ function main(argv: string[]): number {
       return check(dir, flags.json === 'true')
     case 'list':
       return list(dir, flags)
+    case 'show':
+      return show(storeDir, positional[0])
     case 'add':
       // `add [dir]` - the only positional an add can carry is the store, since a
       // link is a flag. Anything after it is a link, not a second dir.
@@ -308,7 +357,7 @@ function main(argv: string[]): number {
     case 'fmt':
       return fmt(dir)
     case 'mint':
-      return mint(flags.lane, Number(flags.n ?? flags.count ?? 1), storeDir, flags.scan ? [flags.scan] : [])
+      return mint(flags.lane, Number(flags.n ?? flags.count ?? 1), storeDir, flags.scan ? [flags.scan] : [], flags)
     case 'index':
       return index(dir)
     case 'migrate': {
@@ -320,7 +369,7 @@ function main(argv: string[]): number {
       return migrate(source, flags.out ?? 'labs/tasks', flags.date ?? new Date().toISOString().slice(0, 10))
     }
     default:
-      console.error(`tasks: unknown command "${command}" (check, list, add, close, set, log, mint, fmt, index, migrate, --version)`)
+      console.error(`tasks: unknown command "${command}" (check, list, show, add, close, set, log, mint, fmt, index, migrate, --version)`)
       return 2
   }
 }

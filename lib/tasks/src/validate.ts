@@ -37,8 +37,12 @@ export function validateStore(files: LaneInput[]): StoreReport {
       } else {
         seen.set(key.id, where)
       }
-      const claims = claimed.get(key.number) ?? []
-      claimed.set(key.number, [...claims, { id: key.id, lane: key.lane }])
+      // Only a serial key claims a number. A diff key carries a slot, and two
+      // diff keys sharing one are peers, not a collision.
+      if (key.family === 'serial' && key.number) {
+        const claims = claimed.get(key.number) ?? []
+        claimed.set(key.number, [...claims, { id: key.id, lane: key.lane }])
+      }
     }
   }
 

@@ -10,18 +10,27 @@
 
 export {
   ALPHABET,
+  DEFAULT_EPOCH,
   KEY_RE,
   KEY_SCAN_RE,
   LANE_RE,
   NONCE_LEN,
   SHORT_KEY_RE,
+  SLOT_LEN,
+  SLOT_MINUTES,
+  formatDiffKey,
   formatKey,
   isKey,
   isLane,
+  keyOrder,
+  mintDiffKeys,
   mintKeys,
+  parseIdConfig,
   parseKey,
   randomNonce,
   scanKeys,
+  slotFor,
+  type IdFamily,
   type TaskKey,
 } from './key.js'
 
