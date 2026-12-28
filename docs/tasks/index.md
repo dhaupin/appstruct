@@ -54,6 +54,7 @@ rather than resolved.
 | `id` | `T<token>-<LANE>-<nonce>`; the token is a serial **number** or a diff **slot**, the lane namespaces it, the nonce is minted at allocation so two people cannot pick the same key in parallel |
 | `status` | `todo`, `in progress`, `blocked`, `done` - nothing else, and `blocked` is a state rather than a note |
 | `owner`, `updated`, `links` | optional; `-` when absent; links are refs like `#25`, `vant#809`, `dhaupin/appstruct#26` |
+| `updated` in particular | a day in the row's own zone, taken from a timestruct stamp (`parseStamp(wall).date`), never the UTC day a `toISOString()` slice would give |
 
 The column order is checked. A parser that guesses turns a misplaced pipe into a
 silently wrong status, and a wrong status is the one thing this file exists to get

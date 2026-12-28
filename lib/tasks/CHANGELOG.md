@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-28
+
+### Changed
+
+- **`updated` is the day in the row's own zone.** The CLI read the clock as
+  `new Date().toISOString().slice(0, 10)`, which answers the UTC day: a row filed
+  at 20:30 in New York was dated the 28th while the person filing it was having
+  dinner on the 27th. It now reads the clock as a
+  [timestruct](https://timestruct.creadev.org) stamp and takes `parseStamp(wall).date`,
+  the calendar day in the zone the stamp names.
+- `--wall "<stamp>"` pins the reading on `add`, `set`, `close`, `log` and
+  `migrate`; `--date YYYY-MM-DD` stays the literal day for a backfill. A wall
+  that is not a stamp is refused with the stamp's own reason - a bare ISO instant
+  is not the two-half format, so it cannot answer a zoned day.
+
+### Added
+
+- **`timestruct` is a runtime dependency**, and the package declares
+  `engines.node >= 20.19`: the CJS lane `require()`s an ES module, which Node
+  allows from 20.19 on. Both lanes are built and shipped.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added
