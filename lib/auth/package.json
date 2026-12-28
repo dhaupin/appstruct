@@ -52,6 +52,6 @@
   ],
   "homepage": "https://docs.creadev.org/appstruct/auth/",
   "dependencies": {
-    "@creadev.org/qos": "^0.7.0"
+    "@creadev.org/qos": "^0.8.0"
   }
 }

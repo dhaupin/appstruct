@@ -250,13 +250,32 @@ export function sanitizeText(input: string): string {
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
 }
 
-const NUMERIC_ENTITY = /&#(x?)([0-9a-f]+);?/gi;
+/** Named references a browser resolves inside an attribute value, limited to the
+ *  ones that can assemble a scheme or an authority: `href="javascript&colon;…"`
+ *  is `javascript:` to the parser, and `&sol;&sol;host` is `//host`. */
+const NAMED_ENTITY: Record<string, string> = {
+  colon: ':',
+  tab: '\t',
+  newline: '\n',
+  sol: '/',
+  bsol: '\\',
+  period: '.',
+  amp: '&',
+};
 
-/** Decode numeric character references, the way a browser does before it
- *  reads a URL scheme: `&#106;avascript:` is `javascript:`. */
-function decodeNumericEntities(value: string): string {
-  return value.replace(NUMERIC_ENTITY, (_match, hex: string, digits: string) => {
-    const code = parseInt(digits, hex ? 16 : 10);
+const ENTITY_RE = /&#(x?)([0-9a-f]+);?|&([a-z]+);/gi;
+
+/**
+ * Decode character references, the way a browser does before it reads a URL
+ * scheme: `&#106;avascript:` and `javascript&colon;` are both `javascript:`.
+ *
+ * One pass over one pattern, so `&#38;colon;` decodes to the literal `&colon;`
+ * and stays inert - a browser does not decode twice either.
+ */
+function decodeEntities(value: string): string {
+  return value.replace(ENTITY_RE, (match, hex: string | undefined, digits: string | undefined, name: string | undefined) => {
+    if (name) return NAMED_ENTITY[name.toLowerCase()] ?? match;
+    const code = parseInt(digits ?? '', hex ? 16 : 10);
     return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
   });
 }
@@ -264,7 +283,7 @@ function decodeNumericEntities(value: string): string {
 /** The value a browser would act on: entities decoded, whitespace and control
  *  characters dropped, lowercased. `java\nscript:` collapses to `javascript:`. */
 function collapseAttributeValue(value: string): string {
-  return decodeNumericEntities(value).replace(/[\x00-\x20\x7f]/g, '').toLowerCase();
+  return decodeEntities(value).replace(/[\x00-\x20\x7f]/g, '').toLowerCase();
 }
 
 const DANGEROUS_URL_SCHEME = /^(?:javascript|data|vbscript|file|blob):/;
@@ -293,7 +312,11 @@ export function sanitizeHtml(input: string, dompurify?: { sanitize: (html: strin
     .replace(/[\s/]on\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(URL_ATTRIBUTE, (match, name: string, raw: string) => {
       const value = isQuoted(raw) ? raw.slice(1, -1) : raw;
-      return DANGEROUS_URL_SCHEME.test(collapseAttributeValue(value)) ? ` ${name}="#"` : match;
+      const collapsed = collapseAttributeValue(value);
+      // `&sol;&sol;host` and `\\host` are `//host` to the parser: a URL on a
+      // host the page never chose.
+      const hostless = collapsed.replace(/\\/g, '/').startsWith('//');
+      return DANGEROUS_URL_SCHEME.test(collapsed) || hostless ? ` ${name}="#"` : match;
     })
     .replace(STYLE_ATTRIBUTE, (match, raw: string) => {
       const value = isQuoted(raw) ? raw.slice(1, -1) : raw;
@@ -313,12 +336,18 @@ const SAFE_URL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:', 'tel:']);
 export function sanitizeUrl(input: string): string | null {
   if (typeof input !== 'string') return null;
   const value = input.trim();
-  if (!value || value.startsWith('//')) return null;
+  if (!value) return null;
+
+  // A browser reads `\` as `/` in an http(s) URL, so `/\evil.com`, `\/evil.com`
+  // and `\\evil.com` all resolve to `//evil.com` - another host. The check that
+  // rejects `//` has to run on the string the browser will actually parse.
+  const slashes = value.replace(/\\/g, '/');
+  if (slashes.startsWith('//')) return null;
 
   // Strip ASCII whitespace/control before the scheme check: browsers treat
   // "java\nscript:" as javascript:, so a padded scheme must not fall through
   // as a relative URL.
-  const compact = value.replace(/[\x00-\x20\x7f]/g, '');
+  const compact = slashes.replace(/[\x00-\x20\x7f]/g, '');
   if (!compact || compact.startsWith('//')) return null;
 
   if (/^[a-z][a-z0-9+.-]*:/i.test(compact)) {
@@ -333,7 +362,8 @@ export function sanitizeUrl(input: string): string | null {
     }
   }
 
-  return value;
+  // Return the normalised form: what the caller emits is what the browser reads.
+  return slashes;
 }
 
 /**
@@ -351,7 +381,10 @@ export function sanitizeFilename(input: string): string {
     .replace(/\s+/g, '-')
     .replace(/[^A-Za-z0-9._-]/g, '')
     .replace(/^[-.]+|[-.]+$/g, '')
-    .slice(0, 255);
+    .slice(0, 255)
+    // The length cap can land on a dot or a hyphen the trim above removed;
+    // Windows drops a trailing dot, so `a.` and `a` would be one file.
+    .replace(/[-.]+$/, '');
   if (cleaned === '.' || cleaned === '..') return '';
   // Windows refuses these stems even when an extension is present.
   if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(cleaned)) return `_${cleaned}`;

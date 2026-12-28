@@ -31,7 +31,7 @@ export interface QoSFetchOptions extends TimeoutOptions {
   /**
    * Max delay cap in ms for the computed backoff (default: 30000). A
    * `Retry-After` wait is the server's request, not a backoff guess, so it is
-   * not capped.
+   * not capped by this; see `maxRetryAfterMs`.
    */
   maxDelayMs?: number;
   /** Retryable HTTP status codes */
@@ -51,25 +51,35 @@ export interface QoSFetchOptions extends TimeoutOptions {
   idempotencyKey?: string;
   /** Header the key travels in (default: `Idempotency-Key`). */
   idempotencyHeader?: string;
+  /**
+   * Longest wait a `Retry-After` may ask for (default: one hour). The header is
+   * upstream-controlled: `Retry-After: 999999999` is thirty years, which Node
+   * silently clamps to 24.8 days and the caller waits for. `Infinity` takes the
+   * server at its word.
+   */
+  maxRetryAfterMs?: number;
 }
 
 /** Default retryable status codes */
 const DEFAULT_RETRY_STATUSES = [408, 429, 500, 502, 503, 504];
 const IDEMPOTENT_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']);
 const DEFAULT_IDEMPOTENCY_HEADER = 'Idempotency-Key';
+const DEFAULT_MAX_RETRY_AFTER_MS = 3_600_000;
 // Printable ASCII without the control characters that would split a header.
 const IDEMPOTENCY_KEY_SHAPE = /^[\x20-\x7e]{1,255}$/;
 
 /** Parse `Retry-After` as delay-seconds or an HTTP date; `null` when unusable. */
-function parseRetryAfter(value: string | null, now = Date.now()): number | null {
+function parseRetryAfter(value: string | null, capMs: number, now = Date.now()): number | null {
   if (!value) return null;
 
   const trimmed = value.trim();
-  if (/^\d+$/.test(trimmed)) return Number(trimmed) * 1000;
-
-  const at = Date.parse(trimmed);
-  if (Number.isNaN(at)) return null;
-  return Math.max(0, at - now);
+  const seconds = /^\d+$/.test(trimmed) ? Number(trimmed) * 1000 : null;
+  const wait = seconds ?? (() => {
+    const at = Date.parse(trimmed);
+    return Number.isNaN(at) ? null : Math.max(0, at - now);
+  })();
+  if (wait === null) return null;
+  return Number.isFinite(wait) ? Math.min(wait, capMs) : capMs;
 }
 
 function idempotencyHeaders(
@@ -92,10 +102,10 @@ function idempotencyHeaders(
 class RetryableResponseError extends Error {
   readonly retryAfterMs: number | null;
 
-  constructor(readonly response: Response) {
+  constructor(readonly response: Response, capMs: number) {
     super(`Retryable HTTP ${response.status}`);
     this.name = 'RetryableResponseError';
-    this.retryAfterMs = parseRetryAfter(response.headers.get('retry-after'));
+    this.retryAfterMs = parseRetryAfter(response.headers.get('retry-after'), capMs);
   }
 }
 
@@ -120,8 +130,13 @@ export async function qosFetch(
     retryUnsafeMethods = false,
     idempotencyKey,
     idempotencyHeader = DEFAULT_IDEMPOTENCY_HEADER,
+    maxRetryAfterMs = DEFAULT_MAX_RETRY_AFTER_MS,
     ...fetchInit
   } = options;
+
+  if (Number.isNaN(maxRetryAfterMs) || maxRetryAfterMs < 0) {
+    throw new RangeError('maxRetryAfterMs must be >= 0');
+  }
 
   const timeoutMs = timeout ?? ms ?? 15000;
   const method = (fetchInit.method ?? 'GET').toUpperCase();
@@ -145,7 +160,7 @@ export async function qosFetch(
   const fetchOnce = async () => {
     const response = await doFetch();
     if (retryStatuses.includes(response.status)) {
-      throw new RetryableResponseError(response);
+      throw new RetryableResponseError(response, maxRetryAfterMs);
     }
     return response;
   };

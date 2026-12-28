@@ -628,6 +628,94 @@ describe('regex-safety', () => {
   });
 });
 
+
+describe('a WAF that read a parameter name as an event handler', () => {
+  it('allows the parameters a form actually calls "on…"', () => {
+    const { checkRequest } = createWaf();
+    for (const url of ['/?online=1', '/?only=x', '/?once=true', '/?q=only=1']) {
+      expect(checkRequest({ headers: {}, url })).toMatchObject({ allowed: true });
+    }
+  });
+
+  it('still blocks a handler in a value, where one can be live', () => {
+    const { checkRequest } = createWaf();
+    expect(checkRequest({ headers: {}, url: '/?q=<img onerror=1>' }).allowed).toBe(false);
+    expect(checkRequest({ headers: {}, url: '/?q=x onmouseover=1' }).allowed).toBe(false);
+  });
+});
+
+describe('a URL the browser reads differently from the string', () => {
+  it('rejects a backslash authority, which resolves to another host', () => {
+    // new URL('/\\evil.com', 'https://good.example') is https://evil.com/
+    for (const hostile of ['/\\evil.com', '\\/evil.com', '\\\\evil.com', '/\\/evil.com']) {
+      expect(sanitizeUrl(hostile)).toBeNull();
+    }
+  });
+
+  it('returns the normalised path, so what it emits is what the browser parses', () => {
+    expect(sanitizeUrl('docs\\guide.md')).toBe('docs/guide.md');
+    expect(sanitizeUrl('/docs/guide.md')).toBe('/docs/guide.md');
+  });
+
+  it('still allows an absolute URL whose path holds a backslash', () => {
+    expect(sanitizeUrl('https://good.example/a\\b')).toBe('https://good.example/a/b');
+  });
+});
+
+describe('an entity that assembles a scheme', () => {
+  it('removes a named-colon javascript: href, which the parser resolves', () => {
+    const clean = sanitizeHtml('<a href="javascript&colon;alert(1)">x</a>');
+    expect(clean).not.toContain('javascript');
+    expect(clean).toContain('href="#"');
+  });
+
+  it('removes a scheme split by &Tab; or &NewLine;', () => {
+    expect(sanitizeHtml('<a href="java&Tab;script&colon;alert(1)">x</a>')).not.toContain('script');
+    expect(sanitizeHtml('<a href="java&NewLine;script&colon;alert(1)">x</a>')).not.toContain('script');
+  });
+
+  it('decodes once, so a double-encoded colon stays inert', () => {
+    // &#38;colon; is the literal text "&colon;" to a parser, not a colon.
+    const clean = sanitizeHtml('<a href="javascript&#38;colon;alert(1)">x</a>');
+    expect(clean).toContain('href="javascript&#38;colon;alert(1)"');
+  });
+
+  it('removes a protocol-relative href built from &sol;', () => {
+    expect(sanitizeHtml('<a href="&sol;&sol;evil.example">x</a>')).toContain('href="#"');
+  });
+});
+
+describe('a filename cut at the length cap', () => {
+  it('does not end in a dot, which Windows would drop', () => {
+    const name = sanitizeFilename('a'.repeat(254) + '.');
+    expect(name.endsWith('.')).toBe(false);
+    expect(name.length).toBeLessThanOrEqual(255);
+  });
+
+  it('does not end in a hyphen either', () => {
+    expect(sanitizeFilename('a'.repeat(254) + '-')).toBe('a'.repeat(254));
+  });
+});
+
+describe('a CORS answer that depends on the origin', () => {
+  it('sends Vary on the refusal, so a cache cannot hand the allowed answer over', () => {
+    const headers = buildCorsHeaders({ origin: 'https://evil.example' }, { allowedOrigins: 'https://good.example' });
+    expect(headers['Access-Control-Allow-Origin']).toBeUndefined();
+    expect(headers.Vary).toBe('Origin');
+  });
+
+  it('sends Vary on the allow as well', () => {
+    const headers = buildCorsHeaders({ origin: 'https://good.example' }, { allowedOrigins: 'https://good.example' });
+    expect(headers['Access-Control-Allow-Origin']).toBe('https://good.example');
+    expect(headers.Vary).toBe('Origin');
+  });
+
+  it('takes an array of origins, which the option has always documented', () => {
+    const headers = buildCorsHeaders({ origin: 'https://b.example' }, { allowedOrigins: ['https://a.example', 'https://b.example'] });
+    expect(headers['Access-Control-Allow-Origin']).toBe('https://b.example');
+  });
+});
+
 describe('edge runtime entry', () => {
   const here = dirname(fileURLToPath(import.meta.url));
 

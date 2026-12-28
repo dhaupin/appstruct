@@ -24,6 +24,8 @@ const headers = buildCorsHeaders(request, {
 
 ## Caching
 
-Responses that echo an allowlisted origin include `Vary: Origin`, so shared
-caches do not serve one origin's CORS headers to another.
+Every response built from an allowlist carries `Vary: Origin`, the refusal as
+well as the echo. The header set depends on `Origin` on both branches, so a cache
+that keys only on the URL would hand the allowlisted origin's answer, ACAO
+included, to the next caller.
 

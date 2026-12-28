@@ -22,7 +22,7 @@
 
 export interface CorsOptions {
   /** Allowed origins (comma-separated or array) */
-  allowedOrigins?: string;
+  allowedOrigins?: string | string[];
   /** Additional headers to allow */
   allowHeaders?: string;
   /** Methods to allow */
@@ -116,7 +116,11 @@ export function buildCorsHeaders(
   // Origin not allowed - omit the CORS origin header entirely.
   // Returning the literal 'null' would let sandboxed iframes (origin "null")
   // read the response; omitting the header makes the browser block the read.
-  const rest = { ...defaultHeaders };
+  //
+  // Vary is still required: the header set depends on Origin either way, and a
+  // shared cache that keys only on the URL will hand the allowlisted origin's
+  // response - ACAO and all - to the next caller.
+  const rest = { ...defaultHeaders, Vary: 'Origin' };
   delete rest['Access-Control-Allow-Origin'];
   return rest;
 }

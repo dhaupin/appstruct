@@ -51,6 +51,6 @@
   ],
   "homepage": "https://docs.creadev.org/appstruct/api/",
   "dependencies": {
-    "@creadev.org/qos": "^0.7.1"
+    "@creadev.org/qos": "^0.8.0"
   }
 }
