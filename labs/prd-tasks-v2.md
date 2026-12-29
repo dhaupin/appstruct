@@ -54,13 +54,67 @@ What that means in practice, per family:
 
 - `family`: `slot` | `serial` | `human`. `mode` is accepted as an alias for one
   release (`serial`/`diff` -> `serial`/`slot`) and registered in `back.json`.
-- `numbers`: `global` (one succession for the store) | `lane` (one per lane).
-  `human` reads better per lane (`T001-PAY`, `T001-CORE`) and that is the
-  recommendation for ticket-shaped lanes; `global` is what a single sequence of
-  work wants. The cost is stated, not hidden: `lane` numbers repeat across lanes,
-  so a bare `T001` is ambiguous outside its lane.
+- `numbers`: `global` (one succession for the store) | `lane` (one per root
+  lane) | `path` (one per leaf). `human` reads better per lane (`T001-PAY`,
+  `T001-CORE`) and that is the recommendation for ticket-shaped lanes; `global`
+  is what a single sequence of work wants. The cost is stated, not hidden:
+  `lane` numbers repeat across lanes, so a bare `T001` is ambiguous outside its
+  lane.
 - `epoch`: only meaningful for `slot`; refused for the other two rather than
   silently ignored.
+
+### Lane paths: two or more segments
+
+A lane is a path, not a name: `T052-PAY-STRIPE-CHARGE` is a task in the charge
+work of the stripe team of pay. Someone will want it, and retrofitting a
+hierarchy onto a flat namespace is the change nobody schedules.
+
+```
+key     = "T" number "-" segment ( "-" segment )* [ nonce ]
+segment = [A-Z]{2,8}
+nonce   = [0-9A-Z]{5}
+```
+
+**The ambiguity, stated plainly.** `T052-PAY-ZMZJX` is both "lane `PAY-ZMZJX`"
+and "lane `PAY`, nonce `ZMZJX`", and no shape rule can separate them: a segment
+and a nonce draw from the same alphabet, and `ZMZJX` is a legal segment. Three
+ways out, and the third is the one this design takes:
+
+1. A separator before the nonce (`PAY-STRIPE~ZMZJX`). Unambiguous, and it changes
+   what every key looks like in every branch name and commit message. Refused.
+2. A declared depth (`id.depth: 2`). Syntactic, but a store that grows a third
+   level needs a config change and every mixed-depth store is wrong.
+3. **Resolve by declaration, longest match first** - the same posture as every
+   other edge in this family:
+
+   - a lane path is declared by its lane file (`PAY.md`, `PAY-STRIPE.md`);
+   - the longest declared path that prefixes the key's segments wins;
+   - what remains is a nonce only if it is exactly one 5-char base32 segment
+     *and* the store's family mints nonces; in `human` it is refused, because a
+     human key has none;
+   - anything else is refused, naming the path it did not find.
+
+   So `PAY-STRIPE` declared makes `T052-PAY-STRIPE-ZMZJX` a nonce key, and with
+   `PAY` alone the same string is refused as an undeclared path rather than
+   silently read as `PAY` plus a nonce. A store that mints nonces and declares a
+   5-char base32 leaf is refused by a new check (`ambiguous-lane`), because that
+   is the one case the rule cannot resolve.
+
+**What that costs.** A key's parse depends on the store that holds it. That is
+already true of every sibling reference (`vant:T009-PAY-11111` is opaque), and a
+bare `parseKey` refuses what it cannot resolve instead of guessing.
+
+**Files stay flat.** Lane `PAY-STRIPE` is `PAY-STRIPE.md`, not `PAY/STRIPE.md`.
+Flat keeps every existing rule - `lane-case`, `lane-symlink`, the index, the
+merge story - and a directory tree buys nothing until a lane has hundreds of
+children. `list --lane PAY` matches `PAY` and `PAY-*`, so a parent is still a
+usable view.
+
+**Numbers with a hierarchy.** `numbers: lane` counts per **root** lane, so
+`PAY` and all of `PAY-*` share one succession - a team's queue, subdivided. A
+store that wants per-leaf counters says `numbers: path`. Root is the default
+because two leaves that both mint `T001` is the ambiguity this section exists to
+remove.
 
 ### Tickets and jobs
 
@@ -138,6 +192,7 @@ migration after that because it rewrites what the first two defined, interop las
 because it should describe a system that already works.
 
 1. **ids** - `family`, `human` minting, `number-collision` refused for `human`,
+   lane paths with longest-match resolution, `ambiguous-lane`, `numbers: path`,
    `id.mode` alias registered. No format change.
 2. **relations** - `blocked_by` column, cycle refusal, `blocked` needs a blocker,
    `links` declared through tresridge's reader.
@@ -150,7 +205,7 @@ because it should describe a system that already works.
 
 No dependency graph queries, no transitive closure, no cross-repo resolution, no
 renumbering tool (a collision is a person's decision), no second numbering scheme
-for external ids, no web UI.
+for external ids, no nested lane directories, no web UI.
 
 ## 9. Decisions taken as defaults, for veto
 
@@ -158,5 +213,9 @@ for external ids, no web UI.
 - `human` is refused for `numbers: lane` only if a bare number is cited outside
   its lane - i.e. not refused, warned.
 - `blocked_by` is one column, not three; `links` keeps PRs and issue refs.
+- Lane files stay flat (`PAY-STRIPE.md`); a nested directory is a later option,
+  not a v2 feature.
+- A lane path is resolved by longest declared match, and `numbers: lane` counts
+  per root lane, so `PAY` and `PAY-*` share one succession.
 - The migration window closes 2027-06-01 for all three entries at once.
 - v1 files keep reading through the window; v1 *writers* stop at v2.

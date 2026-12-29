@@ -16,4 +16,4 @@ refs. What shipped belongs in `log/<date>.md`, not in a row.
 | T0FX2W-LIB-AKAF5 | relations: blocked_by, cycles refused, blocked needs a blocker | todo | - | 2026-12-20 | dhaupin/appstruct#120 |
 | T0FX2W-LIB-DJ6TR | migration: migrate --to v2 and the three back.json entries | todo | - | 2026-12-20 | dhaupin/appstruct#120 |
 | T0FX2W-LIB-TBEXA | interop: tresridge reads lane files, backstruct names a store | todo | - | 2026-12-20 | dhaupin/appstruct#120 |
-| T0FX2W-LIB-VHTYA | ids: a human family that mints T001 with no nonce | todo | - | 2026-12-20 | dhaupin/appstruct#120 |
+| T0FX2W-LIB-VHTYA | ids: a human family that mints T001, and lane paths two levels deep | todo | - | 2026-12-20 | dhaupin/appstruct#120 |
