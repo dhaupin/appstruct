@@ -235,6 +235,58 @@ argue about. A store that has not migrated by then is told exactly what to run.
 - Neither is a dependency of `@creadev.org/tasks`. Both are CI-time gates, so a
   consumer that installs this package gets none of it.
 
+## 6b. Records: `.this` holds the memory, the rows hold the state
+
+`dhaupin/.this` is a project-context container and record store: four states
+(`public/`, `private/`, `local/`, `staging/`), content-addressed records with
+required provenance, immutable snapshots, and a doctor that reports refusals
+instead of opinions. Its rule 3 is the reason it fits here rather than replacing
+anything: **"Never the payload. A record names an artifact and proves it with a
+hash; the bytes stay where they were made."**
+
+So the seam is already drawn by the spec:
+
+- **rows stay markdown**, in place, diff-friendly - the current state, fast to
+  read, mergeable;
+- **records say what happened**, content-addressed, append-only, offline
+  verifiable - the history this store has never had beyond `git log`.
+
+A record is `{ id: "sha256:<hash>:<kind>", kind, subject, producer, at, payload }`
+with `subject` the task key. That is a git-native database of facts, which is
+what "store meta like a DB, from the repo" means without a service.
+
+Four gaps it closes, each one a rule `.this` already states:
+
+| gap today | `.this` rule | record |
+| --- | --- | --- |
+| `reserved.json` says a key is held by a free-text name, with nothing behind it | 4, provenance is required | `task-claim`, `producer` + `at` |
+| a deleted row leaves no trace; `check` cannot tell it from a row that never existed | 6, deletion is recorded | `tombstone` |
+| the board at a release is only reconstructable by replaying diffs | 5, a capture is immutable | `snapshot` |
+| nothing stops a second tool writing task facts | 8, one writer per fact | `writers.task` in the manifest |
+
+**Kinds, reused or declared.** `receipt` (a state change), `tombstone` (a
+deletion) and `snapshot` (a capture) mean what this store means by them and are
+reused. `task` (a row's facts at a moment) and `task-claim` (work taken by a
+producer) are declared as dialect kinds with schemas, because `.this`'s `claim`
+is *a name claimed for an identity* - a handle, not a job. Reusing that name
+would be exactly the drift this document keeps refusing.
+
+**Optional, and required by one profile.** No `.this/` means the features are
+off and `check` reports `records: none` - a hobbyist never sees this. `fleet`
+requires it, because a fleet's whole problem is that nobody reads the diff.
+
+**Costs, named.** It is `3.0.0-rc1` with no compatibility shims, so it is a
+dev-only, pinned, CI-gated tool like backstruct - absent means off, never a hard
+dependency. It is a large spec (states, namespaces, taxonomy, sharding) of which
+this uses a slice: `private/board/`, records, snapshots, tombstones. And two
+manifests exist, so they must point at each other - `tasks.config.json` gains
+`this: ".this"` and the `.this` manifest declares `writers.task`, which makes
+rule 8 a check rather than a promise.
+
+**The one thing not to do:** content-address the row state. A status flip has to
+stay an in-place edit or `git diff` stops being readable, and a record per flip
+is a log, not a board. Rows are state; records are history.
+
 ## 7. Rollout
 
 Four phases, each shippable, each with a proof. Order matters: ids first because
@@ -254,6 +306,8 @@ because it should describe a system that already works.
    entries with proofs.
 4. **interop** - the reader in tresridge, the `store` kind in backstruct, both
    gated from here.
+5. **records** - `.this` optional, `task`/`task-claim` kinds, tombstones on
+   cancel, snapshots on tag, `writers.task` declared, `fleet` requires it.
 
 ## 8. Non-goals
 
@@ -277,5 +331,7 @@ is cited in `links`), no web UI.
   override, and `check` names the profile and the deviations.
 - Enforcement is declared per repo (`advisory | structural | strict`) with a
   per-code override map; `--strict`/`--no-strict` preview without changing it.
+- Records live in `.this/` inside the store (`labs/tasks/.this/`), state
+  `private/`, namespace `board`; absent means off, and `fleet` requires it.
 - The migration window closes 2027-06-01 for all three entries at once.
 - v1 files keep reading through the window; v1 *writers* stop at v2.

@@ -64,6 +64,14 @@
       "at": "2026-12-20",
       "seq": 8,
       "state": "released"
+    },
+    {
+      "id": "T0FX37-LIB-6WS0Z",
+      "lane": "LIB",
+      "owner": "openhands",
+      "at": "2026-12-20",
+      "seq": 9,
+      "state": "held"
     }
   ]
 }
