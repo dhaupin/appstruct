@@ -116,6 +116,49 @@ store that wants per-leaf counters says `numbers: path`. Root is the default
 because two leaves that both mint `T001` is the ambiguity this section exists to
 remove.
 
+### Profiles: solo, team, fleet
+
+The same tool has to be one line for a hobbyist and a rulebook for a fleet, and
+the difference has to be **declared, not implied** - a repo that is strict
+without saying so is a repo whose CI nobody can explain.
+
+```jsonc
+{ "profile": "team" }
+```
+
+A profile is a named bundle of the knobs in this document; any knob can be set
+after it and wins. `check` prints the profile in effect and every knob that
+deviates from it, so the answer to "why did this fail" is one line of output.
+
+| | `solo` | `team` | `fleet` |
+| --- | --- | --- | --- |
+| `id.family` | `human` | `serial` | `slot` |
+| `id.numbers` | `global` | `global` | `global` |
+| `enforcement` | advisory | structural | strict |
+| `reserved.json` | not used | used | required |
+| `blocked_by` | optional | optional | required for `in progress` |
+| `dangling-link` | warn | error for `blocked_by` | error |
+| lane paths | allowed | allowed | allowed |
+
+`solo` is the shape that reads well to one person: `T001`, no nonce, one
+succession. It is also the only profile where the allocation promise (section 2)
+is trivially true, because there is one writer. `fleet` is the shape that reads
+well to a machine: an opaque slot in the key, and strictness everywhere, because
+nobody is reading the diff.
+
+**Enforcement is per repo, and per code.** `enforcement: advisory | structural |
+strict` sets the default; `enforcement.codes: { "dangling-link": "warn" }`
+overrides one code, which is the escape hatch that stops a repo from having to
+choose between a rule it cannot satisfy and a rulebook it cannot explain.
+`check --strict` and `--no-strict` preview either side of the declared default
+without changing it, and CI always runs the declared one.
+
+**The principle that keeps it from being intimidating:** a rule is on by default
+only if its absence would let the store say something false. A missing
+`blocked_by` is not a lie, so it is optional in every profile but `fleet`; a row
+that claims `blocked` with no blocker *is* a lie, so that one is always an error.
+Everything else is a knob.
+
 ### Tickets and jobs
 
 A ticket is a lane (`TICKET`), a job is a lane (`JOB`), and the external id lives
@@ -193,7 +236,10 @@ because it should describe a system that already works.
 
 1. **ids** - `family`, `human` minting, `number-collision` refused for `human`,
    lane paths with longest-match resolution, `ambiguous-lane`, `numbers: path`,
-   `id.mode` alias registered. No format change.
+   `id.mode` alias registered. The profile parser lands here with the knobs that
+   exist (ids and enforcement); the relation and migration knobs join the bundles
+   in phases 2 and 3, because a profile cannot demand a column that is not there
+   yet. No format change.
 2. **relations** - `blocked_by` column, cycle refusal, `blocked` needs a blocker,
    `links` declared through tresridge's reader.
 3. **migration** - `migrate --to v2`, both-format reading, the three `back.json`
@@ -205,7 +251,9 @@ because it should describe a system that already works.
 
 No dependency graph queries, no transitive closure, no cross-repo resolution, no
 renumbering tool (a collision is a person's decision), no second numbering scheme
-for external ids, no nested lane directories, no web UI.
+for external ids, no nested lane directories, no per-environment state (a key is
+the same key in every environment; deployment state belongs to the deployer and
+is cited in `links`), no web UI.
 
 ## 9. Decisions taken as defaults, for veto
 
@@ -217,5 +265,9 @@ for external ids, no nested lane directories, no web UI.
   not a v2 feature.
 - A lane path is resolved by longest declared match, and `numbers: lane` counts
   per root lane, so `PAY` and `PAY-*` share one succession.
+- Three profiles (`solo`, `team`, `fleet`), each a bundle that any knob can
+  override, and `check` names the profile and the deviations.
+- Enforcement is declared per repo (`advisory | structural | strict`) with a
+  per-code override map; `--strict`/`--no-strict` preview without changing it.
 - The migration window closes 2027-06-01 for all three entries at once.
 - v1 files keep reading through the window; v1 *writers* stop at v2.
