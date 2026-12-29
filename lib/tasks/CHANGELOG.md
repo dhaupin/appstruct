@@ -69,6 +69,14 @@
 - `tresridge@1.3.0` joins the devDependencies for the integration test, which
   proves both gates agree: clean store exit 0, dangling blocker exit 1 from each.
 
+- **memstruct reads the board.** `creadev-tasks export --records <file>` writes
+  the rows as a memstruct store: `cancelled` becomes `deletedAt`, `blocked_by`
+  becomes `links` (a sibling's key goes to `meta.externalBlockedBy`), and the body
+  is the row itself. `createdAt` borrows `updatedAt` for rows older than the
+  column and declares it (`meta.createdAtApproximate`). `memstruct lint` passes on
+  the export; `--check` exits 1 when the store has drifted from the board.
+  `memstruct@1.0.0` joins the devDependencies for that test.
+
 ### Known consequence
 
 - A truncated nonce (`T052-PAY-EJ2D`) is now a *shape-valid* human key in lane

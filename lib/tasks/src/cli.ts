@@ -44,6 +44,7 @@ import { readStore } from './read.js'
 import { RESERVED_FILE, formatReserved, releaseReservation, reserve, reservedKeys } from './reserved.js'
 import { detectShape, formatLane, isError, parseLane, toV2, type LaneShape, type Problem, type Task, type TaskStatus } from './store.js'
 import { renderTres, staleTres } from './export.js'
+import { renderRecords } from './records.js'
 import { renderIndex, validateIndex, validateReports, validateReservations } from './validate.js'
 
 /** Kept beside the package version by a test, so the two cannot drift. */
@@ -74,7 +75,7 @@ const FLAGS: Record<string, string[]> = {
   mint: ['dir', 'lane', 'n', 'count', 'family', 'mode', 'scan', 'owner', 'date', 'wall'],
   index: ['dir'],
   upgrade: ['dir', 'to', 'date', 'wall'],
-  export: ['dir', 'tres', 'check'],
+  export: ['dir', 'tres', 'records', 'scope', 'check'],
   migrate: ['out', 'date', 'wall'],
   help: [],
 }
@@ -534,8 +535,9 @@ function log(dir: string, flags: Record<string, string>): number {
  * copy nobody regenerates, which is the drift the reader seam exists to avoid.
  */
 function exportTree(dir: string, flags: Record<string, string>): number {
+  if (flags.records) return exportRecords(dir, flags)
   const out = flags.tres
-  if (!out) return refuse('export', new Error('--tres <dir> is required'))
+  if (!out) return refuse('export', new Error('--tres <dir> or --records <file> is required'))
   if (resolve(out) === resolve(dir)) return refuse('export', new Error('--tres must not be the store itself'))
   const store = readStore({ dir })
   const errors = store.problems.filter(isError)
@@ -564,6 +566,37 @@ function exportTree(dir: string, flags: Record<string, string>): number {
     if (!existsSync(path) || readFileSync(path, 'utf8') !== text) writeAtomic(path, text)
   }
   console.log(`tasks: export wrote ${tree.size - 1} record(s) and the declaration to ${out}`)
+  return 0
+}
+
+/**
+ * Write the board as a memstruct store: one record per row, envelope in shared
+ * facts, the row itself in the body.
+ */
+function exportRecords(dir: string, flags: Record<string, string>): number {
+  const path = flags.records!
+  if (resolve(path) === resolve(join(dir, 'records.json'))) {
+    return refuse('export', new Error('--records must not be written into the store'))
+  }
+  const store = readStore({ dir })
+  const errors = store.problems.filter(isError)
+  if (errors.length) {
+    for (const problem of errors) console.error(formatProblem(problem))
+    console.error('tasks: export: refusing to export a store that does not pass check')
+    return 1
+  }
+  const text = `${JSON.stringify(renderRecords(store.report.tasks, { scope: flags.scope }), null, 2)}\n`
+  if (flags.check === 'true') {
+    if (!existsSync(path) || readFileSync(path, 'utf8') !== text) {
+      console.error(`tasks: export: ${path} is stale or missing; run creadev-tasks export --records ${path}`)
+      return 1
+    }
+    console.log(`tasks: export: ${path} matches the board`)
+    return 0
+  }
+  mkdirSync(dirname(resolve(path)), { recursive: true })
+  writeAtomic(path, text)
+  console.log(`tasks: export wrote ${store.report.tasks.length} record(s) to ${path}`)
   return 0
 }
 
@@ -650,6 +683,7 @@ const USAGE = `creadev-tasks - the task store from a shell
   index   [dir]
   upgrade [dir] --to v2          rewrite every lane into the v2 columns
   export  [dir] --tres <dir> [--check]   write the tresridge view, or check it
+  export  [dir] --records <file> [--check]   write the board as a memstruct store
   migrate <file> --out <dir> --date YYYY-MM-DD
 
 Every command takes --dir, and --date YYYY-MM-DD or --wall "<stamp>" to pin the day.`
