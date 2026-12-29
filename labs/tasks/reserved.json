@@ -96,6 +96,30 @@
       "at": "2026-12-20",
       "seq": 12,
       "state": "released"
+    },
+    {
+      "id": "T0FX6X-LIB-2JAKM",
+      "lane": "LIB",
+      "owner": "openhands",
+      "at": "2026-12-20",
+      "seq": 13,
+      "state": "released"
+    },
+    {
+      "id": "T0FX6X-LIB-PV1WV",
+      "lane": "LIB",
+      "owner": "openhands",
+      "at": "2026-12-20",
+      "seq": 14,
+      "state": "released"
+    },
+    {
+      "id": "T0FX6Z-LIB-NXWXC",
+      "lane": "LIB",
+      "owner": "openhands",
+      "at": "2026-12-20",
+      "seq": 15,
+      "state": "released"
     }
   ]
 }

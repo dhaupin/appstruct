@@ -199,7 +199,7 @@ section exists to remove.
 ## 3. Relations: direction, and a `blocked` that can be checked
 
 `links` stays the bag it is (task keys, `#119`, `vant#809`, `vant:T009-PAY-11111`).
-A seventh column, `blocked_by`, carries the one relation the store acts on:
+An eighth column, `blocked_by`, carries the one relation the store acts on:
 
 - every declared edge resolves or is refused (today's `dangling-link`, promoted
   from warning to error for `blocked_by`); a sibling repo's key
@@ -218,11 +218,17 @@ to prevent.
 
 ## 4. Format v2
 
-One row, seven columns:
+One row, eight columns:
 
 ```
-| id | title | status | owner | updated | links | blocked_by |
+| id | title | status | owner | created | updated | links | blocked_by |
 ```
+
+`created` is new, and it is not there for the interchange - it is there because a
+board that cannot say when work was created cannot answer "how long has this been
+open", which is most of what a board is for. Rows written before v2 may leave it
+blank, and a blank is declared, never guessed: it exports as `createdAt =
+updatedAt` with `provenance.createdApproximate: true`.
 
 Appended, so a diff reads as an addition. The header check, the separator check
 and `row-order` are unchanged; `blocked_by` gets the same cell rules as `links`
@@ -235,7 +241,7 @@ that never existed. A cancelled row stays, consumes its number, and is not
 counted as open. `done` keeps meaning what it says; `cancelled` is what `done`
 used to be used for.
 
-**v1 files keep reading.** A six-column file is v1; a seven-column file is v2; a
+**v1 files keep reading.** A six-column file is v1; an eight-column file is v2; a
 file with any other count is refused with the count, not with a guess. A store may
 hold **both** during the window - `upgrade --to v2` converts one file at a time
 and `check` reports `formats: v1 3, v2 1` - because an all-or-nothing migration
@@ -379,6 +385,105 @@ something people route around.
 an empty `packs/` and with none at all, or the hobbyist tier dies. Packs arm the
 board's claims; they never gate its rows.
 
+## 6d. memstruct: the board is a memory store with a different body
+
+`memstruct` is the family's interchange for memory: one JSON document
+(`{ memstruct: 1, records: [...] }`), a four-field envelope (`id`, `createdAt`,
+`updatedAt`, `deletedAt`), a host-owned body, and a normative merge - last write
+wins over a total order of `(clock, contentHash)` where `clock =
+max(updatedAt, deletedAt)`, with four observable properties: convergence,
+determinism, tombstone semantics, monotonicity.
+
+A task row is a memory record with a body that happens to be a table row. That is
+the bridge to vant, which holds memstruct and not `.this`, and it costs no
+dependency: memstruct's interop surface is a command (`lint`, `merge`,
+`audit-merge`), not an import - the same "formats are data" rule as section 7d.
+
+| memstruct | task row |
+| --- | --- |
+| `id` | the key (`T052-PAY-EJ2DK`) - any non-empty string, so a key fits |
+| `createdAt` | `created` |
+| `updatedAt` | `updated`, at day resolution |
+| `deletedAt` | set when `status` is `cancelled`, null otherwise |
+| `kind` | `task` |
+| `scope` | the lane path (`PAY-STRIPE`) |
+| `body` | the title |
+| `links` | the row's `links` |
+| `meta` | `{ status, owner, blockedBy }` |
+| `provenance` | `{ producer: "@creadev.org/tasks", store, lane }` |
+
+**The fit that is better than a mapping.** `cancelled` is a tombstone: a
+cancelled row hides in the memstruct view, and reopening it clears `deletedAt`,
+which is exactly memstruct's rule - "a delete hides a record unless it was updated
+after the deletion, in which case the update resurrects it". We did not design
+that; we designed `cancelled` because deletion leaves no trace, and it landed on
+their semantics.
+
+**Two honest costs.** The board's clock is a day and memstruct's is a
+millisecond, so two edits on one day tie, and the content hash breaks the tie -
+deterministic, arbitrary, and stated rather than hidden. And `createdAt` is
+required by their schema while a pre-v2 row has no creation date, so a blank
+exports as `createdAt = updatedAt` with `provenance.createdApproximate: true`:
+declared lossy, never silent.
+
+**One writer, still.** The markdown row is canonical; `tasks export --memstruct`
+is a projection, and `tasks import --memstruct` is an ordinary write under the
+lock that refuses a record whose clock is not newer than the row's (`stale-import`)
+and two records that disagree at the same clock (`clock-collision`). A merge
+happens in memstruct-land; the result enters the board through one gate.
+
+**Reviving a stale spec with a demanding adopter.** memstruct's `audit-merge`
+cases are where its contract is tested, and this store brings five they do not
+have: a cancellation that hides, a reopen that resurrects, a same-day pair
+resolved by content hash, an `id` carrying a lane path with hyphens, and a blank
+`createdAt` that must refuse rather than guess. Those cases are the requirements,
+and a spec that has them is no longer stale.
+
+## 6e. The square: tasks, memstruct, `.this`, packstruct
+
+Four specs, one composition, and each pair has exactly one job. Drawn, because
+the arrows are the design:
+
+```
+tasks ──rows as records──> memstruct ──a store ships as a pack──> packstruct
+  \                          |                                     /
+   \                         v                                    /
+    +─────────────────── .this ──────────────────────────────────+
+        facts, provenance, snapshots          (names, never holds)
+```
+
+- **tasks to memstruct**: the row is the record (section 6d). Interchange, not
+  storage.
+- **memstruct to packstruct**: a memory store travels as a `memory` pack - a
+  `pack.json` whose entry exports `{ records }`. packstruct already declares that
+  profile and links here for the grammar; what is missing is the other
+  direction - memstruct naming the pack, and shipping its own conformance as a
+  pack any host can run.
+- **memstruct to `.this`**: a store is an artifact, so `.this` names it with a
+  hash and a producer. memstruct's `provenance` is a free-form object; `.this`
+  has a normative rule for what provenance must contain. So a memstruct record's
+  provenance carries a `.this` record id rather than reinventing fields:
+  `provenance: { "this": "sha256:<hash>:memory-store" }`.
+- **`.this` to packstruct**: a pack's receipts are facts, so they can be `.this`
+  records, and `.this`'s own doctor can run as a `check` pack.
+
+**Two collisions, both resolved by keeping the words apart.**
+
+- *Tombstone.* memstruct's `deletedAt` is a **state**: deletion that an update
+  can resurrect. `.this`'s tombstone is a **fact**: a record retracted, which no
+  later write can un-retract. They are not the same operation and must not share
+  a name. Rule: memstruct never models retraction (re-snapshot the store and
+  tombstone the snapshot); `.this` never models resurrection.
+- *Scope.* memstruct's `scope` is host-owned vocabulary inside a store; `.this`'s
+  states (`public`, `private`, `local`, `staging`) are disclosure, and belong to
+  the directory a store lives in. A host MUST NOT read `.this` state semantics
+  into `scope`, or the same word will mean two things in two specs.
+
+**What this buys, concretely.** vant holds memstruct and not `.this`: it can
+exchange board memory today, and gains provenance the day it adds `.this`, with
+no schema change - the `provenance` field is already there and already the right
+shape. That is the difference between a standard and a rewrite.
+
 ## 7. Rollout
 
 Four phases, each shippable, each with a proof. Order matters: ids first because
@@ -403,7 +508,9 @@ because it should describe a system that already works.
    cancel, snapshots on tag, `writers.task` declared, `fleet` requires it.
 6. **packs** - `armedByKey` resolved against the board, `armed-pack-missing`,
    `packstruct lint --against`, `tasks init --packs` with a coverage row.
-7. **ports** - `Store`/`Clock`/`Lock`/`Refs`/`Records`/`Packs` extracted, the
+7. **memstruct** - `export --memstruct`, `import --memstruct`, the stale and
+   clock-collision refusals, and five `audit-merge` cases contributed upstream.
+8. **ports** - `Store`/`Clock`/`Lock`/`Refs`/`Records`/`Packs` extracted, the
    filesystem adapter as the default, an in-memory adapter for tests, and the
    layer law enforced on this package the way `appstruct check` enforces it on
    the rest.
@@ -508,6 +615,10 @@ is cited in `links`), no web UI.
 - `human` is refused for `numbers: lane` only if a bare number is cited outside
   its lane - i.e. not refused, warned.
 - `blocked_by` is one column, not three; `links` keeps PRs and issue refs.
+- v2 is **eight** columns: `created` is added, because a board that cannot say
+  when work was created cannot answer how long it has been open, and memstruct's
+  envelope requires it. Blank on rows that predate it, exported as approximate
+  with `provenance.createdApproximate: true`.
 - Lane files stay flat (`PAY-STRIPE.md`); a nested directory is a later option,
   not a v2 feature.
 - A lane path is resolved by longest declared match, and `numbers: lane` counts
