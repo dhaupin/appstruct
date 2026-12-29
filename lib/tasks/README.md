@@ -62,12 +62,16 @@ import { validateStore, parseLane, formatLane, mintKeys } from '@creadev.org/tas
   (`T052-PAY-STRIPE-CHARGE`), and because a five-character base32 tail is always a
   nonce, a lane whose last segment looks like one is refused rather than
   misread.
-- **status** - one of `todo`, `in progress`, `blocked`, `done`. Nothing else, and
-  `blocked` is a real state rather than a note.
+- **status** - one of `todo`, `in progress`, `blocked`, `cancelled`, `done`.
+  Nothing else, and `blocked` is a real state rather than a note. `cancelled` is a
+  tombstone: the row keeps its key (the key is in branch names and logs) and is
+  counted apart from `done`, because nothing was built.
 - **owner, updated, links** - optional; `-` when absent. `links` are refs like
   `#25`, `vant#809`, `dhaupin/appstruct#26`, a task key (`T052-PAY-EJ2DK`) or a
   sibling repo's key (`vant:T009-PAY-11111`), so one task can name what it
-  blocks on.
+  blocks on. Because a key is a real edge, `check` walks them: a loop is
+  `cycle`, and a `blocked` row that names no key at all is `external-blocker` -
+  allowed, and said once, so nobody reads `blocked` as "someone is on it".
 - A cell holds no control or bidi character. `list` prints titles to a terminal
   and a docs site renders them, so an escape sequence is a terminal hijack and a
   right-to-left override is a filename that reads backwards. `add` refuses both,
@@ -245,6 +249,11 @@ Known limits:
 - No GitHub integration, so a key in an open pull request is not visible to
   `check` until the branch lands. `mint`'s reservation file is the substitute.
 - A number is global unless `tasks.config.json` says `{"id":{"numbers":"lane"}}`.
+  A store can also name a profile instead of its knobs - `solo` (human keys,
+  counted per lane), `team` (serial, global) or `fleet` (slot) - and a knob set
+  beside it wins. `id.accepts` says which families the store *reads*: a store
+  promoted from serial to slot keeps reading its own history by naming both, and
+  one that does not gets `undeclared-family` until 2027-06-01.
   mycelium holds 29 numbers in two lanes each and has always been lane-scoped;
   a store that mixed both would need a per-key answer, which this does not have.
 - Report checking grades keys in the store's own lanes. A key in a lane the store

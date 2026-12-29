@@ -11,7 +11,13 @@ import { LANE_PATH_RE, LINK_RE, isAmbiguousLane, isLink, keyOrder, parseKey } fr
 
 export { LINK_RE }
 
-export const STATUSES = ['todo', 'in progress', 'blocked', 'done'] as const
+/**
+ * `cancelled` is a tombstone, not a deletion: the row keeps its key because the
+ * key is cited in branch names and logs, and a store that forgets a cancelled
+ * task hands its number out again. It is not `done` either - nothing was built -
+ * so counts and reports can tell abandonment from completion.
+ */
+export const STATUSES = ['todo', 'in progress', 'blocked', 'cancelled', 'done'] as const
 export type TaskStatus = (typeof STATUSES)[number]
 
 export const COLUMNS = ['id', 'title', 'status', 'owner', 'updated', 'links'] as const

@@ -55,6 +55,18 @@ export const NONCE_RE = /^[0-9A-HJKMNP-TV-Z]{5}$/
  */
 export const LINK_RE = /^[A-Za-z0-9_./-]*#\d+$/
 export type NumbersPolicy = 'global' | 'lane' | 'path'
+/**
+ * A bundle of id knobs, so a store can say how it works instead of which knobs
+ * it sets. `solo` is one person and readable keys; `team` is several people and
+ * a counter with a nonce; `fleet` is agents that must not coordinate. A knob set
+ * beside the profile wins - the profile is a default, not a lock.
+ */
+export type IdProfile = 'solo' | 'team' | 'fleet'
+const PROFILES: Record<IdProfile, { family: IdFamily; numbers: NumbersPolicy }> = {
+  solo: { family: 'human', numbers: 'lane' },
+  team: { family: 'serial', numbers: 'global' },
+  fleet: { family: 'slot', numbers: 'global' },
+}
 export interface IdConfig {
   /** What this store mints. */
   family: IdFamily
@@ -212,14 +224,15 @@ export function parseIdConfig(raw: unknown, where = 'tasks.config.json'): IdConf
   const id = (raw as { id?: unknown }).id
   if (id === undefined) return config
   if (id === null || typeof id !== 'object' || Array.isArray(id)) throw new Error(`tasks: ${where}: "id" must be an object`)
-  const { family, mode, accepts, epoch, numbers } = id as {
+  const { profile, family, mode, accepts, epoch, numbers } = id as {
+    profile?: unknown
     family?: unknown
     mode?: unknown
     accepts?: unknown
     epoch?: unknown
     numbers?: unknown
   }
-  const known = ['family', 'mode', 'accepts', 'epoch', 'numbers']
+  const known = ['profile', 'family', 'mode', 'accepts', 'epoch', 'numbers']
   const unknown = Object.keys(id).filter((key) => !known.includes(key))
   if (unknown.length) {
     throw new Error(`tasks: ${where}: unknown id key(s) ${unknown.join(', ')}; expected ${known.join(', ')}`)
@@ -229,12 +242,18 @@ export function parseIdConfig(raw: unknown, where = 'tasks.config.json'): IdConf
       `tasks: ${where}: id.family and id.mode are both set; mode is the old name for family, and two answers is one too many`,
     )
   }
+  if (profile !== undefined) {
+    if (profile !== 'solo' && profile !== 'team' && profile !== 'fleet') {
+      throw new Error(`tasks: ${where}: id.profile must be "solo", "team" or "fleet", got ${JSON.stringify(profile)}`)
+    }
+    config.family = PROFILES[profile].family
+    config.numbers = PROFILES[profile].numbers
+  }
   if (family !== undefined) {
     if (family !== 'slot' && family !== 'serial' && family !== 'human') {
       throw new Error(`tasks: ${where}: id.family must be "slot", "serial" or "human", got ${JSON.stringify(family)}`)
     }
     config.family = family
-    config.accepts = [family]
   }
   // BACKSTRUCT: id-mode-alias
   if (mode !== undefined) {
@@ -242,7 +261,6 @@ export function parseIdConfig(raw: unknown, where = 'tasks.config.json'): IdConf
       throw new Error(`tasks: ${where}: id.mode must be "serial" or "diff", got ${JSON.stringify(mode)}`)
     }
     config.family = mode === 'diff' ? 'slot' : 'serial'
-    config.accepts = [config.family]
   }
   if (accepts !== undefined) {
     if (!Array.isArray(accepts) || accepts.length === 0) {
@@ -255,6 +273,7 @@ export function parseIdConfig(raw: unknown, where = 'tasks.config.json'): IdConf
     }
     config.accepts = [...new Set(accepts as IdFamily[])]
   }
+  if (accepts === undefined) config.accepts = [config.family]
   if (numbers !== undefined) {
     if (numbers !== 'global' && numbers !== 'lane' && numbers !== 'path') {
       throw new Error(`tasks: ${where}: id.numbers must be "global", "lane" or "path", got ${JSON.stringify(numbers)}`)

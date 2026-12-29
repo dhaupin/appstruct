@@ -157,3 +157,34 @@ describe('tasks.config.json, v2', () => {
     expect(parseIdConfig({ id: { accepts: ['human', 'human'] } }).accepts).toEqual(['human'])
   })
 })
+
+describe('profiles', () => {
+  it('resolves a name into the knobs it stands for', () => {
+    expect(parseIdConfig({ id: { profile: 'solo' } })).toEqual({
+      family: 'human',
+      accepts: ['human'],
+      epoch: '2026-01-01',
+      numbers: 'lane',
+    })
+    expect(parseIdConfig({ id: { profile: 'team' } }).family).toBe('serial')
+    expect(parseIdConfig({ id: { profile: 'fleet' } }).family).toBe('slot')
+  })
+
+  it('lets a knob beside the profile win, because a profile is a default', () => {
+    const config = parseIdConfig({ id: { profile: 'solo', family: 'serial' } })
+    expect(config.family).toBe('serial')
+    // The profile's other knobs stay: it said how numbers are counted, and the
+    // caller only overrode which family is minted.
+    expect(config.numbers).toBe('lane')
+    expect(config.accepts).toEqual(['serial'])
+  })
+
+  it('refuses a profile it does not know, by name', () => {
+    expect(() => parseIdConfig({ id: { profile: 'org' } })).toThrow(/id.profile must be "solo", "team" or "fleet"/)
+  })
+
+  it('carries the profile into the epoch rule', () => {
+    expect(parseIdConfig({ id: { profile: 'fleet', epoch: '2026-02-01' } }).epoch).toBe('2026-02-01')
+    expect(() => parseIdConfig({ id: { profile: 'solo', epoch: '2026-02-01' } })).toThrow(/slot family/)
+  })
+})

@@ -32,6 +32,19 @@
 - Exports `LANE_PATH_RE`, `NONCE_RE`, `isAmbiguousLane`, `rootLane`, and
   `--family` on `mint` (`--mode` still reads).
 
+- **`cancelled`** joins the statuses as a tombstone: the row keeps its key, and
+  counts tell abandonment from completion.
+- **`id.profile`** - `solo`, `team` or `fleet` resolves to the id knobs, and a
+  knob set beside it wins.
+- **Relations are walked.** A key in `links` is an edge: a loop is `cycle`, and a
+  `blocked` row naming no key at all is `external-blocker` (a warning, said once).
+  A sibling's key is a named blocker that cannot be walked, which is not the same
+  as naming nothing.
+- **`undeclared-family`** - a store holding a family its `id.accepts` does not
+  list gets one warning per family, not per row, with the 2027-06-01 date in it.
+  This store's own board drew it (75 serial rows under `family: slot`) and now
+  declares `"accepts": ["slot", "serial"]`.
+
 ### Known consequence
 
 - A truncated nonce (`T052-PAY-EJ2D`) is now a *shape-valid* human key in lane

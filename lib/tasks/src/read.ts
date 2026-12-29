@@ -152,7 +152,12 @@ export function readStore(options: ReadStoreOptions): ReadStore {
     }
   }
 
-  const report = validateStore(files, { numbers: config.numbers })
+  const report = validateStore(files, {
+    numbers: config.numbers,
+    accepts: config.accepts,
+    family: config.family,
+    relations: true,
+  })
   problems.push(...report.problems)
 
   return { report: { ...report, problems }, files, logs, problems, reservations, config }
