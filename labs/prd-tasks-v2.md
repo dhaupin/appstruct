@@ -493,7 +493,10 @@ because it should describe a system that already works.
 
 1. **ids** - `family`, `human` minting, `number-collision` refused for `human`,
    lane paths with longest-match resolution, `ambiguous-lane`, `numbers: path`,
-   `id.mode` alias registered. The profile parser lands here with the knobs that
+   `id.mode` alias registered. *Landed in 0.4.0*: `family`/`accepts`,
+   `numbers: path`, lane paths, `ambiguous-lane`, `wrong-lane`, and the
+   `id-mode-alias` shim with its proof. Still open here: `number-collision` as a
+   refusal (today it is a `duplicate-seq` warning) and the profile parser. The profile parser lands here with the knobs that
    exist (ids and enforcement); the relation and migration knobs join the bundles
    in phases 2 and 3, because a profile cannot demand a column that is not there
    yet. No format change.

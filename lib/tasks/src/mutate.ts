@@ -8,7 +8,7 @@
  * shows it.
  */
 
-import { isLink, mintDiffKeys, mintKeys, parseKey, type IdFamily, type NumbersPolicy } from './key.js'
+import { isLink, mintKeys, mintSlotKeys, parseKey, type IdFamily, type NumbersPolicy } from './key.js'
 import { DATE_RE, STATUSES, cellIsClean, type Task, type TaskStatus } from './store.js'
 
 export interface AddInput {
@@ -23,7 +23,7 @@ export interface AddInput {
   /** The keys that already have a row; defaults to `existing`. A reserved key is taken but not a row. */
   taken?: Iterable<string>
   /** Which id family to mint. Omitted means serial, the pre-existing behaviour. */
-  id?: { mode: IdFamily; epoch?: string; now?: Date; nonce?: () => string; numbers?: NumbersPolicy }
+  id?: { family: IdFamily; epoch?: string; now?: Date; nonce?: () => string; numbers?: NumbersPolicy }
   /**
    * A key allocated earlier (`creadev-tasks mint`), adopted instead of minting.
    * This is the only way to honour "the key goes in the branch name before the
@@ -98,12 +98,12 @@ const cleanLinks = (links: string[] | undefined): string[] => {
  * from the rows - so it is refused by name with the fix, rather than answered
  * with a key that looks fine until `check` refuses the file.
  */
-const assertModeMatches = (mode: IdFamily, existing: Iterable<string>): void => {
-  if (mode === 'diff') return
-  const diff = [...existing].find((value) => parseKey(value)?.family === 'diff')
-  if (diff) {
+const assertFamilyMatches = (family: IdFamily, existing: Iterable<string>): void => {
+  if (family === 'slot') return
+  const slot = [...existing].find((value) => parseKey(value)?.family === 'slot')
+  if (slot) {
     throw new Error(
-      `this store holds diff keys (${diff}); minting serial would restart a counter beside them. Set {"id":{"mode":"diff"}} in tasks.config.json`,
+      `this store holds slot keys (${slot}); minting ${family} would restart a counter beside them. Set {"id":{"family":"slot"}} in tasks.config.json`,
     )
   }
 }
@@ -113,7 +113,7 @@ export function addTask(tasks: Task[], input: AddInput): { task: Task; tasks: Ta
   const status = cleanStatus(input.status, 'todo')
   const existing = new Set(input.existing)
   const taken = new Set(input.taken ?? input.existing)
-  const mode = input.id?.mode ?? 'serial'
+  const family = input.id?.family ?? 'serial'
   let id: string
   if (input.key !== undefined) {
     const key = parseKey(input.key)
@@ -122,11 +122,11 @@ export function addTask(tasks: Task[], input: AddInput): { task: Task; tasks: Ta
     if (taken.has(key.id)) throw new Error(`${key.id} is already in the store`)
     id = key.id
   } else {
-    assertModeMatches(mode, existing)
+    assertFamilyMatches(family, existing)
     const [minted] =
-      mode === 'diff'
-        ? mintDiffKeys(input.lane, existing, { epoch: input.id?.epoch, now: input.id?.now, nonce: input.id?.nonce })
-        : mintKeys(input.lane, existing, { count: 1, nonce: input.id?.nonce, numbers: input.id?.numbers })
+      family === 'slot'
+        ? mintSlotKeys(input.lane, existing, { epoch: input.id?.epoch, now: input.id?.now, nonce: input.id?.nonce })
+        : mintKeys(input.lane, existing, { count: 1, nonce: input.id?.nonce, numbers: input.id?.numbers, family })
     id = minted
   }
   const task: Task = {

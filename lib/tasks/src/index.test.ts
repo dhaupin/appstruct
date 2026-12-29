@@ -29,7 +29,10 @@ describe('keys', () => {
     expect(parseKey('T52-PAY-EJ2DK')).toBeNull()
     expect(parseKey('T052-pay-EJ2DK')).toBeNull()
     // I, L, O and U are not in the alphabet: they are how a hand misreads 1 and 0.
-    expect(parseKey('T052-PAY-EI0DK')).toBeNull()
+    // A non-Crockford letter is not a serial key, but with lane paths it is a
+    // human key in a lane called EI0DK; the store refuses it as `wrong-lane`
+    // (no such file), which turns a typo into a refusal instead of a re-lane.
+    expect(parseKey('T052-PAY-EI0DK')).toEqual({ family: 'human', number: '052', lane: 'PAY-EI0DK', id: 'T052-PAY-EI0DK' })
   })
 
   it('does not accept a key as a substring when asked for the whole value', () => {

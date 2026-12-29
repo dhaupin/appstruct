@@ -7,7 +7,7 @@
  * file exists to get right.
  */
 
-import { LANE_RE, LINK_RE, isLink, keyOrder, parseKey } from './key.js'
+import { LANE_PATH_RE, LINK_RE, isAmbiguousLane, isLink, keyOrder, parseKey } from './key.js'
 
 export { LINK_RE }
 
@@ -92,8 +92,16 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
   const problems: Problem[] = []
   const tasks: Task[] = []
 
-  if (!LANE_RE.test(lane)) {
-    problems.push({ code: 'bad-lane-name', where, message: `lane "${lane}" must match ${LANE_RE}` })
+  if (!LANE_PATH_RE.test(lane)) {
+    problems.push({ code: 'bad-lane-name', where, message: `lane "${lane}" must match ${LANE_PATH_RE}` })
+  } else if (isAmbiguousLane(lane)) {
+    // A lane whose last segment is nonce-shaped cannot be read back: every key in
+    // it would parse as a key in its parent lane with that nonce.
+    problems.push({
+      code: 'ambiguous-lane',
+      where,
+      message: `lane "${lane}" ends in a five-character base32 segment, which the reader takes for a nonce; rename the last segment`,
+    })
   }
 
   const lines = text.split('\n')

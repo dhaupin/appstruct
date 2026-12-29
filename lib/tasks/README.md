@@ -48,14 +48,20 @@ import { validateStore, parseLane, formatLane, mintKeys } from '@creadev.org/tas
 | T052-PAY-EJ2DK | a provider-agnostic payment rail | in progress | openhands | 2026-12-21 | appstruct#25 |
 ```
 
-- **id** - `T<token>-<LANE>-<nonce>`. In serial mode the token is a number that
-  orders work globally and costs coordination (two agents in different clones
-  mint the same one); in diff mode it is a five-character minute slot, so two
-  agents cannot collide and nothing needs renumbering. `labs/tasks/tasks.config.json`
-  selects the mode (`{"id":{"mode":"diff","epoch":"2026-01-01"}}`); absent means
-  serial. The lane
-  namespaces it. The nonce is minted at allocation so two people cannot pick the
-  same key in parallel.
+- **id** - three families, one shape. In the **slot** family the token is a
+  five-character minute slot, so two agents cannot collide and nothing needs
+  renumbering. In the **serial** family it is a number that orders work and costs
+  coordination (two agents in different clones mint the same one), which is why
+  the nonce exists: it is minted at allocation so two people cannot pick the same
+  key in parallel. In the **human** family (`T052-PAY`) there is no nonce and the
+  key reads out loud, at the cost of allocating in one place - a merge that
+  produces two `T052` rows is refused, not repaired. `labs/tasks/tasks.config.json`
+  picks one (`{"id":{"family":"slot","epoch":"2026-01-01"}}`, or
+  `{"id":{"family":"human","numbers":"lane"}}`); absent means serial, which is
+  what every store predates a profile. A lane may be a path
+  (`T052-PAY-STRIPE-CHARGE`), and because a five-character base32 tail is always a
+  nonce, a lane whose last segment looks like one is refused rather than
+  misread.
 - **status** - one of `todo`, `in progress`, `blocked`, `done`. Nothing else, and
   `blocked` is a real state rather than a note.
 - **owner, updated, links** - optional; `-` when absent. `links` are refs like

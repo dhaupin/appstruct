@@ -22,6 +22,20 @@
         "lib/tasks/src/key.ts"
       ],
       "owner": "@dhaupin"
+    },
+    {
+      "id": "id-mode-alias",
+      "kind": "shim",
+      "what": "id.mode is read as id.family, with `diff` mapping to `slot`",
+      "replace": null,
+      "since": "2026-12-20",
+      "until": "2027-06-01",
+      "why": "tasks.config.json files written before v2 say mode; from 2027-06-01 the old name is refused with the new one in the message, so a stale config is a refusal rather than a silent default",
+      "proof": "lib/tasks/proofs/id-mode-alias.mjs",
+      "code": [
+        "lib/tasks/src/key.ts"
+      ],
+      "owner": "@dhaupin"
     }
   ],
   "tombstones": []

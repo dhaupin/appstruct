@@ -2,6 +2,45 @@
 
 ## [Unreleased]
 
+### Changed (breaking, 0.4.0)
+
+- **The families are `slot`, `serial` and `human`.** `diff` was the old name for
+  `slot`, and a nonce-less key - called `legacy` - is the `human` family, which
+  this release can mint. `parseKey` returns `family: 'slot' | 'serial' | 'human'`,
+  and the exports follow: `formatSlotKey`, `formatHumanKey`, `mintSlotKeys`.
+  `formatDiffKey`, `formatLegacyKey` and `mintDiffKeys` are gone. Ids did not
+  change, so every store keeps reading every row.
+- **`id.family` replaces `id.mode`**, and both at once is refused instead of one
+  silently winning. `mode` still reads for one release (`diff` maps to `slot`) and
+  is registered in `back.json`.
+- **`id.epoch` is refused unless the store mints `slot`**, rather than ignored: a
+  counter has no use for an origin, and a knob that does nothing is a knob that
+  lies about being set.
+- **`id.numbers` gains `path`**: `lane` counts under a root lane, `path` per leaf,
+  so `PAY-STRIPE` and `PAY-CORE` share a counter only when you say so.
+
+### Added
+
+- **Lane paths.** A lane is one or more segments (`PAY-STRIPE-CHARGE`), and a key
+  in one parses back. `ambiguous-lane` refuses a lane whose last segment is five
+  base32 characters - `PAY-ZMZJX` would read as lane `PAY` plus nonce `ZMZJX` -
+  and `mint` refuses to mint into one.
+- **`id.accepts`**, what a store reads as opposed to what it mints, so a store
+  promoted from human keys to serial keys keeps reading its own history. Defaults
+  to the minted family, and the 2027 tolerance will widen it from the declaration
+  rather than a blanket rule.
+- Exports `LANE_PATH_RE`, `NONCE_RE`, `isAmbiguousLane`, `rootLane`, and
+  `--family` on `mint` (`--mode` still reads).
+
+### Known consequence
+
+- A truncated nonce (`T052-PAY-EJ2D`) is now a *shape-valid* human key in lane
+  `PAY-EJ2D`. The grammar cannot refuse it; the store does, as `wrong-lane` when
+  it is a row and `dangling-link` when it is a reference. A reference is not a
+  claim.
+
+## [Unreleased]
+
 ## [0.3.0] - 2026-12-28
 
 A pass over every rule that had a wrong answer when a store was larger than the

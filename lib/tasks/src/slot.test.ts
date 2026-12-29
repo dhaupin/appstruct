@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_EPOCH,
   KEY_RE,
-  formatDiffKey,
+  formatSlotKey,
   isKey,
   keyOrder,
-  mintDiffKeys,
+  mintSlotKeys,
   mintKeys,
   parseIdConfig,
   parseKey,
@@ -18,10 +18,10 @@ import { validateStore } from './validate.js'
 
 const at = (iso: string): Date => new Date(iso)
 
-describe('diff keys', () => {
+describe('slot keys', () => {
   it('mints two keys in the same minute without either agent seeing the other', () => {
-    const mine = mintDiffKeys('CORE', [], { now: at('2026-12-28T07:00:10Z'), nonce: () => 'AAAAA' })
-    const theirs = mintDiffKeys('CORE', [], { now: at('2026-12-28T07:00:50Z'), nonce: () => 'BBBBB' })
+    const mine = mintSlotKeys('CORE', [], { now: at('2026-12-28T07:00:10Z'), nonce: () => 'AAAAA' })
+    const theirs = mintSlotKeys('CORE', [], { now: at('2026-12-28T07:00:50Z'), nonce: () => 'BBBBB' })
     expect(mine).toEqual(['T0FW24-CORE-AAAAA'])
     expect(theirs).toEqual(['T0FW24-CORE-BBBBB'])
     expect(mine[0]).not.toBe(theirs[0])
@@ -31,8 +31,8 @@ describe('diff keys', () => {
 
   it('round-trips a diff key through parse and format', () => {
     const key = parseKey('T0FW24-PAY-K7Q3R')
-    expect(key).toEqual({ family: 'diff', slot: '0FW24', lane: 'PAY', nonce: 'K7Q3R', id: 'T0FW24-PAY-K7Q3R' })
-    expect(formatDiffKey('0FW24', 'PAY', 'K7Q3R')).toBe('T0FW24-PAY-K7Q3R')
+    expect(key).toEqual({ family: 'slot', slot: '0FW24', lane: 'PAY', nonce: 'K7Q3R', id: 'T0FW24-PAY-K7Q3R' })
+    expect(formatSlotKey('0FW24', 'PAY', 'K7Q3R')).toBe('T0FW24-PAY-K7Q3R')
   })
 
   it('still parses a serial key as serial, including a five-digit number', () => {
@@ -66,19 +66,19 @@ describe('diff keys', () => {
   it('re-rolls a nonce that the store already holds, then gives up by name', () => {
     const taken = ['T0FW24-CORE-AAAAA']
     const rolls = ['AAAAA', 'AAAAA', 'BBBBB']
-    expect(mintDiffKeys('CORE', taken, { now: at('2026-12-28T07:00:00Z'), nonce: () => rolls.shift() ?? 'ZZZZZ' })).toEqual([
+    expect(mintSlotKeys('CORE', taken, { now: at('2026-12-28T07:00:00Z'), nonce: () => rolls.shift() ?? 'ZZZZZ' })).toEqual([
       'T0FW24-CORE-BBBBB',
     ])
-    expect(() => mintDiffKeys('CORE', taken, { now: at('2026-12-28T07:00:00Z'), nonce: () => 'AAAAA' })).toThrow(/no free nonce/)
+    expect(() => mintSlotKeys('CORE', taken, { now: at('2026-12-28T07:00:00Z'), nonce: () => 'AAAAA' })).toThrow(/no free nonce/)
   })
 
   it('mints a run of keys in one slot with distinct ids', () => {
-    const keys = mintDiffKeys('CORE', [], { count: 3, now: at('2026-12-28T07:00:00Z') })
+    const keys = mintSlotKeys('CORE', [], { count: 3, now: at('2026-12-28T07:00:00Z') })
     expect(new Set(keys).size).toBe(3)
   })
 
   it('refuses a lane that is not a lane', () => {
-    expect(() => mintDiffKeys('core', [])).toThrow(/lane must match/)
+    expect(() => mintSlotKeys('core', [])).toThrow(/lane must match/)
   })
 })
 
@@ -137,9 +137,9 @@ describe('validation across families', () => {
 
 describe('addTask mints the configured family', () => {
   it('mints a diff key when asked, and a serial key when not', () => {
-    const diff = addTask([], { lane: 'CORE', title: 'x', existing: [], id: { mode: 'diff', now: at('2026-12-28T07:00:00Z'), nonce: () => 'AAAAA' } })
+    const diff = addTask([], { lane: 'CORE', title: 'x', existing: [], id: { family: 'slot', now: at('2026-12-28T07:00:00Z'), nonce: () => 'AAAAA' } })
     expect(diff.task.id).toBe('T0FW24-CORE-AAAAA')
-    const serial = addTask([], { lane: 'CORE', title: 'y', existing: [], id: { mode: 'serial' } })
+    const serial = addTask([], { lane: 'CORE', title: 'y', existing: [], id: { family: 'serial' } })
     expect(parseKey(serial.task.id)?.family).toBe('serial')
   })
 
@@ -150,11 +150,16 @@ describe('addTask mints the configured family', () => {
 
 describe('tasks.config.json', () => {
   it('reads an absent config as serial, the pre-existing behaviour', () => {
-    expect(parseIdConfig({})).toEqual({ mode: 'serial', epoch: DEFAULT_EPOCH, numbers: 'global' })
+    expect(parseIdConfig({})).toEqual({ family: 'serial', accepts: ['serial'], epoch: DEFAULT_EPOCH, numbers: 'global' })
   })
 
   it('reads a diff config', () => {
-    expect(parseIdConfig({ id: { mode: 'diff', epoch: '2026-02-01' } })).toEqual({ mode: 'diff', epoch: '2026-02-01', numbers: 'global' })
+    expect(parseIdConfig({ id: { family: 'slot', epoch: '2026-02-01' } })).toEqual({
+      family: 'slot',
+      accepts: ['slot'],
+      epoch: '2026-02-01',
+      numbers: 'global',
+    })
   })
 
   it('refuses a misspelled mode rather than silently minting serial keys', () => {
@@ -162,7 +167,7 @@ describe('tasks.config.json', () => {
   })
 
   it('refuses an unknown id key, so a typo is not a default', () => {
-    expect(() => parseIdConfig({ id: { mode: 'diff', eopch: '2026-01-01' } })).toThrow(/unknown id key/)
+    expect(() => parseIdConfig({ id: { family: 'slot', eopch: '2026-01-01' } })).toThrow(/unknown id key/)
   })
 
   it('refuses an epoch that is not a real date', () => {

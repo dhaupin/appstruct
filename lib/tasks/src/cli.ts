@@ -37,7 +37,7 @@ import { dirname, join } from 'node:path'
 
 
 import { dayOf } from './day.js'
-import { mintDiffKeys, mintKeys, parseIdConfig, parseKey, scanKeys, type IdConfig, type IdFamily } from './key.js'
+import { mintKeys, mintSlotKeys, parseIdConfig, parseKey, scanKeys, type IdConfig, type IdFamily } from './key.js'
 import { migrateLegacy, migrationFiles } from './migrate.js'
 import { addTask, appendLog, claimTask, releaseTask, type LogEntry, updateTask } from './mutate.js'
 import { readStore } from './read.js'
@@ -46,7 +46,7 @@ import { formatLane, isError, parseLane, type Problem, type Task, type TaskStatu
 import { renderIndex, validateIndex, validateReports, validateReservations } from './validate.js'
 
 /** Kept beside the package version by a test, so the two cannot drift. */
-export const VERSION = '0.3.0'
+export const VERSION = '0.4.0'
 
 interface Args {
   command: string
@@ -70,7 +70,7 @@ const FLAGS: Record<string, string[]> = {
   release: ['dir', 'date', 'wall'],
   log: ['dir', 'title', 'body', 'file', 'stdin', 'date', 'wall'],
   fmt: ['dir'],
-  mint: ['dir', 'lane', 'n', 'count', 'mode', 'scan', 'owner', 'date', 'wall'],
+  mint: ['dir', 'lane', 'n', 'count', 'family', 'mode', 'scan', 'owner', 'date', 'wall'],
   index: ['dir'],
   migrate: ['out', 'date', 'wall'],
   help: [],
@@ -98,12 +98,13 @@ function parseArgs(argv: string[]): Args {
 
 /**
  * `labs/tasks/tasks.config.json` - one optional file, read by every command that
- * mints. Absent means serial, which is what every store that predates diff mode
- * is, so no repo has to add the file to keep working.
+ * mints. Absent means the team profile: a serial counter and a nonce, which is
+ * what every store predates a profile and is what `solo` upgrades from, so no
+ * repo has to add the file to keep working.
  */
 export function readIdConfig(dir: string): IdConfig {
   const path = join(dir, 'tasks.config.json')
-  if (!existsSync(path)) return { mode: 'serial', epoch: '2026-01-01', numbers: 'global' }
+  if (!existsSync(path)) return { family: 'serial', accepts: ['serial'], epoch: '2026-01-01', numbers: 'global' }
   return parseIdConfig(JSON.parse(readFileSync(path, 'utf8')), path)
 }
 
@@ -235,17 +236,19 @@ function mint(lane: string | undefined, count: number, dir: string, extra: strin
   }
   try {
     const config = readIdConfig(dir)
-    const mode = (flags.mode as IdFamily | undefined) ?? config.mode
-    if (mode !== 'serial' && mode !== 'diff') throw new Error(`--mode must be "serial" or "diff", got "${mode}"`)
+    const flagFamily = flags.family as IdFamily | undefined
+    const flagMode = flags.mode as 'serial' | 'diff' | undefined
+    if (flagFamily && flagMode) throw new Error('--family and --mode are the same knob under two names; pass one')
+    const family: IdFamily = flagFamily ?? (flagMode === 'diff' ? 'slot' : flagMode === 'serial' ? 'serial' : config.family)
     const at = today(flags)
     // Read, mint and reserve under one lock: a mint that prints a key and records
     // nothing is the race this whole file is about.
     const keys = withLock(dir, () => {
       const existing = knownKeys(dir, extra)
       const minted =
-        mode === 'diff'
-          ? mintDiffKeys(lane, existing, { count, epoch: config.epoch })
-          : mintKeys(lane, existing, { count, numbers: config.numbers })
+        family === 'slot'
+          ? mintSlotKeys(lane, existing, { count, epoch: config.epoch })
+          : mintKeys(lane, existing, { count, numbers: config.numbers, family })
       const store = readStore({ dir })
       writeAtomic(join(dir, RESERVED_FILE), formatReserved(reserve(store.reservations, minted, { owner: flags.owner ?? '', at })))
       return minted
@@ -377,7 +380,7 @@ function add(dir: string, flags: Record<string, string>, extra: string[]): numbe
         links: [...(flags.link ? [flags.link] : []), ...extra],
         existing,
         taken: tasks.map((task) => task.id),
-        id: { mode: config.mode, epoch: config.epoch, numbers: config.numbers },
+        id: { family: config.family, epoch: config.epoch, numbers: config.numbers },
         key: key?.id,
       })
       writeLane(dir, lane, next)

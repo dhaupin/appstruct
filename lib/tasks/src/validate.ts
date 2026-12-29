@@ -7,7 +7,7 @@
  * careful reading of one file.
  */
 
-import { SHORT_KEY_RE, parseKey, scanKeys, type NumbersPolicy } from './key.js'
+import { rootLane, SHORT_KEY_RE, parseKey, scanKeys, type NumbersPolicy } from './key.js'
 import { type LaneInput, type Problem, type Task, parseLane, parseStore } from './store.js'
 import { type Reservation } from './reserved.js'
 
@@ -46,17 +46,18 @@ export function validateStore(files: LaneInput[], options: ValidateOptions = {})
     for (const task of parsed.tasks) {
       const key = parseKey(task.id)
       if (!key) continue
-      if (key.family === 'legacy') legacy.add(key.id)
+      if (key.family === 'human') legacy.add(key.id)
       const first = seen.get(key.id)
       if (first) {
         problems.push({ code: 'duplicate-id', where, message: `${key.id} is also a row in ${first}` })
       } else {
         seen.set(key.id, where)
       }
-      // Only a numbered key claims a number. A diff key carries a slot, and two
-      // diff keys sharing one are peers, not a collision.
-      if (key.family !== 'diff' && key.number) {
-        const claim = numbers === 'lane' ? `${key.lane}\u0000${key.number}` : key.number
+      // Only a numbered key claims a number. A slot key carries a slot, and two
+      // slot keys sharing one are peers, not a collision.
+      if (key.family !== 'slot' && key.number) {
+        const claim =
+          numbers === 'lane' ? `${rootLane(key.lane)}\u0000${key.number}` : numbers === 'path' ? `${key.lane}\u0000${key.number}` : key.number
         const claims = claimed.get(claim) ?? []
         claimed.set(claim, [...claims, { id: key.id, lane: key.lane }])
       }
