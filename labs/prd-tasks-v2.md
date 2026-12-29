@@ -462,6 +462,38 @@ above (which is the work, not the move). A rename to `@creadev.org/taskstruct`
 would be a separate, breaking decision - the repo name does not have to become
 the package name, and this one should not.
 
+## 7d. Dependencies: formats are data, verifiers are processes
+
+| tool | what we consume | who verifies it | where it lives |
+| --- | --- | --- | --- |
+| `backstruct` | `back.json` - our own file | its CLI | devDependency, exact pin, CI gate |
+| `tresridge` | nothing: it consumes *us* (a reader for lane files) | its lint | its repo; our CI calls it |
+| `.this` | the record format and the state model | its doctor | CI gate; our writer implements the spec |
+| `packstruct` | `packs/public/*/pack.json` - plain JSON | its lint, `--against` | already a devDependency |
+
+**The rule:** a dependency is justified when you must execute their code *inside
+our process*. None of these four needs that. We read their formats as data and CI
+runs their verifiers, so the published package keeps exactly one runtime
+dependency (`timestruct`, for stamps) and takes no other. A board works with none
+of the four installed; each one is an easy win when present.
+
+Two consequences worth naming, because both are silent when they go wrong:
+
+- **A hash we compute can drift from their canonicalization.** `.this` record ids
+  are `sha256:<hash>:<kind>`, computed here. Drift is caught by their doctor and
+  by validating our records against the JSON schemas they ship - not by
+  optimism - and the spec version we target is pinned in our config so a mismatch
+  is a refusal, not a surprise.
+- **A verifier pinned before the field you rely on cannot see it.** `packstruct`
+  is pinned at `1.1.5` in this tree: its CLI knows `--against`, and knows nothing
+  of `armedCoverage` or `armedByKey`. Phase 6 therefore starts with a bump to a
+  version that knows the fields - otherwise the gate passes by not looking, which
+  is the failure this document exists to name.
+
+**For adopters**, all four are *optional companions*: documented in one table,
+never declared as dependencies, so `npm i @creadev.org/tasks` installs one
+package and a hobbyist never meets a spec they did not ask for.
+
 ## 8. Non-goals
 
 No dependency graph queries, no transitive closure, no cross-repo resolution, no

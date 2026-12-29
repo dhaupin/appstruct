@@ -85,11 +85,7 @@ jobs:
       # the date it dies, and the gate refuses either half of the pair - an entry
       # with no annotation in the code, or an annotation with no entry. It runs
       # after the build because the proofs import dist/.
-      - name: Install backstruct (pinned, armed by back.json)
-        if: ${{ hashFiles('back.json') != '' }}
-        run: npm install --no-save --no-audit --no-fund backstruct@1.1.0
-
-      - name: backstruct check (every shim has a date and a proof)
+      - name: backstruct check (every shim has a date and a proof; devDependency, exact pin)
         if: ${{ hashFiles('back.json') != '' }}
         run: node node_modules/backstruct/bin/backstruct.mjs check
 
