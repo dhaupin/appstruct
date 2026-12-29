@@ -153,6 +153,14 @@ choose between a rule it cannot satisfy and a rulebook it cannot explain.
 `check --strict` and `--no-strict` preview either side of the declared default
 without changing it, and CI always runs the declared one.
 
+**Promotion needs no migration.** A store may hold rows from more than one
+family - the reader already does - so a `solo` repo that becomes a `team` changes
+one line, keeps its `T001` rows, and mints nonces from the next number on.
+`check` reports the mix (`families: human 40, serial 3`) so the drift is visible,
+and `mint` only ever produces the declared one. The alternative - a store that
+must be rewritten to change tier - is the thing that makes people never change
+tier.
+
 **The principle that keeps it from being intimidating:** a rule is on by default
 only if its absence would let the store say something false. A missing
 `blocked_by` is not a lie, so it is optional in every profile but `fleet`; a row
