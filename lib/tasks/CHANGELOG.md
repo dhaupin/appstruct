@@ -45,6 +45,17 @@
   This store's own board drew it (75 serial rows under `family: slot`) and now
   declares `"accepts": ["slot", "serial"]`.
 
+- **The v2 columns.** `created` and `blocked_by` join the lane file, and both
+  sets read: a v1 file parses as v1 and a v2 file as v2, so a store migrates lane
+  by lane. `creadev-tasks upgrade --to v2` rewrites them, refuses a file a rewrite
+  cannot repair, and reports how many rows have no creation date. `add` writes
+  `created`, `set --blocked-by` fills the new column, `fmt` keeps each file's
+  shape instead of downgrading it, and two shapes in one store is `mixed-shape`.
+  `blocked_by` holds keys only; an issue number in it is `bad-blocked-by`, because
+  a blocker the store cannot walk is a blocker the store cannot check.
+  This board migrated in the same pass: 25 lanes, 90 rows, all 90 without a
+  creation date, which the upgrade said out loud.
+
 ### Known consequence
 
 - A truncated nonce (`T052-PAY-EJ2D`) is now a *shape-valid* human key in lane

@@ -24,6 +24,8 @@ export interface AddInput {
   taken?: Iterable<string>
   /** Which id family to mint. Omitted means serial, the pre-existing behaviour. */
   id?: { family: IdFamily; epoch?: string; now?: Date; nonce?: () => string; numbers?: NumbersPolicy }
+  created?: string
+  blockedBy?: string[]
   /**
    * A key allocated earlier (`creadev-tasks mint`), adopted instead of minting.
    * This is the only way to honour "the key goes in the branch name before the
@@ -33,6 +35,21 @@ export interface AddInput {
   key?: string
 }
 
+/**
+ * `blocked_by` holds keys only. An issue number in it would look like a blocker
+ * the store can walk and cannot, so it is refused rather than stored.
+ */
+const cleanBlockedBy = (keys: string[]): string[] => {
+  const out: string[] = []
+  for (const raw of keys) {
+    const value = raw.trim()
+    if (!value) continue
+    if (!parseKey(value)) throw new Error(`blocked_by holds keys, and "${value}" is not one (T052-PAY-EJ2DK)`)
+    if (!out.includes(value)) out.push(value)
+  }
+  return out
+}
+
 export interface Update {
   title?: string
   status?: TaskStatus
@@ -40,6 +57,7 @@ export interface Update {
   updated?: string
   /** Replaces the list; `[].concat(old)` is the caller's job to build a union. */
   links?: string[]
+  blockedBy?: string[]
 }
 
 // A pipe splits the cell and a newline ends the row, and the table has no escape
@@ -136,7 +154,9 @@ export function addTask(tasks: Task[], input: AddInput): { task: Task; tasks: Ta
     status,
     owner: cleanCell(input.owner ?? '', 'owner'),
     updated: cleanDate(input.updated),
+    ...(input.created === undefined ? {} : { created: cleanDate(input.created) }),
     links: cleanLinks(input.links),
+    ...(input.blockedBy === undefined ? {} : { blockedBy: cleanBlockedBy(input.blockedBy) }),
   }
   return { task, tasks: [...tasks, task] }
 }
@@ -152,6 +172,7 @@ export function updateTask(tasks: Task[], id: string, patch: Update): { task: Ta
     owner: patch.owner === undefined ? before.owner : cleanCell(patch.owner, 'owner'),
     updated: patch.updated === undefined ? before.updated : cleanDate(patch.updated),
     links: patch.links === undefined ? before.links : cleanLinks(patch.links),
+    blockedBy: patch.blockedBy === undefined ? before.blockedBy : cleanBlockedBy(patch.blockedBy),
   }
   const next = [...tasks]
   next[index] = task

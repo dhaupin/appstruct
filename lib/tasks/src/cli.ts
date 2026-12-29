@@ -42,7 +42,7 @@ import { migrateLegacy, migrationFiles } from './migrate.js'
 import { addTask, appendLog, claimTask, releaseTask, type LogEntry, updateTask } from './mutate.js'
 import { readStore } from './read.js'
 import { RESERVED_FILE, formatReserved, releaseReservation, reserve, reservedKeys } from './reserved.js'
-import { formatLane, isError, parseLane, type Problem, type Task, type TaskStatus } from './store.js'
+import { detectShape, formatLane, isError, parseLane, toV2, type LaneShape, type Problem, type Task, type TaskStatus } from './store.js'
 import { renderIndex, validateIndex, validateReports, validateReservations } from './validate.js'
 
 /** Kept beside the package version by a test, so the two cannot drift. */
@@ -64,7 +64,7 @@ const FLAGS: Record<string, string[]> = {
   list: ['dir', 'json', 'status', 'lane', 'owner'],
   show: ['dir'],
   add: ['dir', 'lane', 'title', 'status', 'owner', 'link', 'date', 'wall', 'key'],
-  set: ['dir', 'status', 'owner', 'title', 'link', 'date', 'wall'],
+  set: ['dir', 'status', 'owner', 'title', 'link', 'blocked-by', 'date', 'wall'],
   close: ['dir', 'link', 'date', 'wall'],
   claim: ['dir', 'owner', 'force', 'date', 'wall'],
   release: ['dir', 'date', 'wall'],
@@ -72,6 +72,7 @@ const FLAGS: Record<string, string[]> = {
   fmt: ['dir'],
   mint: ['dir', 'lane', 'n', 'count', 'family', 'mode', 'scan', 'owner', 'date', 'wall'],
   index: ['dir'],
+  upgrade: ['dir', 'to', 'date', 'wall'],
   migrate: ['out', 'date', 'wall'],
   help: [],
 }
@@ -332,6 +333,19 @@ function laneTasks(dir: string, lane: string): Task[] {
 }
 
 /**
+ * Which column set a lane is written in: the one it already uses, else the one
+ * the store uses, else v1. A writer that guesses per call would flip a v2 store
+ * back to v1 on the first edit, and the diff would look like a migration.
+ */
+function laneShape(dir: string, lane: string): LaneShape {
+  const path = join(dir, `${lane}.md`)
+  if (existsSync(path)) return detectShape(readFileSync(path, 'utf8'))
+  if (!existsSync(dir)) return 'v1'
+  const other = readdirSync(dir).find((file) => file.endsWith('.md') && file !== 'README.md')
+  return other ? detectShape(readFileSync(join(dir, other), 'utf8')) : 'v1'
+}
+
+/**
  * Write a lane only if the bytes read back clean.
  *
  * `add` used to write `TNaN-CORE-XXXXX` and exit 0; `check` then refused the
@@ -341,7 +355,7 @@ function laneTasks(dir: string, lane: string): Task[] {
  */
 function writeLane(dir: string, lane: string, tasks: Task[]): void {
   mkdirSync(dir, { recursive: true })
-  const text = formatLane(lane, tasks)
+  const text = formatLane(lane, tasks, laneShape(dir, lane))
   const parsed = parseLane(lane, text, `${dir}/${lane}.md`)
   if (parsed.problems.length) {
     throw new Error(`refusing to write a lane check would reject: ${parsed.problems[0].message} [${parsed.problems[0].code}]`)
@@ -377,6 +391,7 @@ function add(dir: string, flags: Record<string, string>, extra: string[]): numbe
         status: flags.status as TaskStatus | undefined,
         owner: flags.owner,
         updated: today(flags),
+        created: today(flags),
         links: [...(flags.link ? [flags.link] : []), ...extra],
         existing,
         taken: tasks.map((task) => task.id),
@@ -405,12 +420,16 @@ function move(dir: string, id: string | undefined, flags: Record<string, string>
       const links = flags.link || extra.length
         ? [...new Set([...before.links, ...(flags.link ? [flags.link] : []), ...extra])]
         : undefined
+      const blockedBy = flags['blocked-by']
+        ? [...new Set([...(before.blockedBy ?? []), flags['blocked-by']])]
+        : undefined
       const { task, tasks: next } = updateTask(tasks, id, {
         title: flags.title,
         status: close ? 'done' : (flags.status as TaskStatus | undefined),
         owner: flags.owner,
         updated: today(flags),
         links,
+        blockedBy,
       })
       writeLane(dir, lane, next)
       console.log(`${task.id} ${task.status}${task.links.length ? ' ' + task.links.join(' ') : ''}`)
@@ -505,6 +524,37 @@ function log(dir: string, flags: Record<string, string>): number {
   }
 }
 
+/**
+ * Rewrite every lane file into v2, one file at a time, and refuse to touch a
+ * file whose problems a rewrite cannot repair - a half-upgraded store is worse
+ * than a v1 one, because the next reader has to guess which rule applies where.
+ */
+function upgrade(dir: string, flags: Record<string, string>): number {
+  return withLock(dir, () => {
+    const store = readStore({ dir })
+    const lanes = store.files.map((file) => file.lane).sort()
+    let changed = 0
+    let rows = 0
+    let missing = 0
+    for (const file of store.files) {
+      const result = toV2(file.lane, file.text, file.where ?? join(dir, `${file.lane}.md`))
+      rows += result.rows
+      missing += result.missingCreated
+      if (result.text !== file.text) {
+        writeAtomic(join(dir, `${file.lane}.md`), result.text)
+        changed++
+      }
+    }
+    if (existsSync(join(dir, 'README.md'))) writeAtomic(join(dir, 'README.md'), renderIndex(store.report, lanes))
+    const dated = flags.date ? ` on ${flags.date}` : ''
+    console.log(
+      `tasks: upgrade wrote ${changed} file(s), ${rows} row(s)${dated}; ` +
+        `${missing} row(s) have no created date and will export as approximate`,
+    )
+    return 0
+  })
+}
+
 function fmt(dir: string): number {
   return withLock(dir, () => {
     const store = readStore({ dir })
@@ -521,7 +571,11 @@ function fmt(dir: string): number {
     }
     let changed = 0
     for (const file of store.files) {
-      const text = formatLane(file.lane, store.report.tasks.filter((task) => task.lane === file.lane))
+      const text = formatLane(
+        file.lane,
+        store.report.tasks.filter((task) => task.lane === file.lane),
+        detectShape(file.text),
+      )
       if (text !== file.text) {
         writeAtomic(join(dir, `${file.lane}.md`), text)
         changed++
@@ -551,6 +605,7 @@ const USAGE = `creadev-tasks - the task store from a shell
   mint    --lane L [-n count] [--owner x]
   fmt     [dir]
   index   [dir]
+  upgrade [dir] --to v2          rewrite every lane into the v2 columns
   migrate <file> --out <dir> --date YYYY-MM-DD
 
 Every command takes --dir, and --date YYYY-MM-DD or --wall "<stamp>" to pin the day.`
@@ -614,6 +669,10 @@ function main(argv: string[]): number {
       return mint(flags.lane, Number(flags.n ?? flags.count ?? 1), storeDir, flags.scan ? [flags.scan] : [], flags)
     case 'index':
       return index(dir)
+    case 'upgrade': {
+      if (flags.to !== 'v2') return refuse('upgrade', new Error('--to v2 is the only upgrade there is'))
+      return upgrade(dir, flags)
+    }
     case 'migrate': {
       const source = positional[0]
       if (!source) {

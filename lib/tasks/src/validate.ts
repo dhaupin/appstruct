@@ -8,7 +8,7 @@
  */
 
 import { rootLane, SHORT_KEY_RE, parseKey, scanKeys, type IdFamily, type NumbersPolicy } from './key.js'
-import { type LaneInput, type Problem, type Task, parseLane, parseStore } from './store.js'
+import { detectShape, type LaneInput, type Problem, type Task, parseLane, parseStore } from './store.js'
 import { type Reservation } from './reserved.js'
 
 export interface StoreReport {
@@ -97,6 +97,21 @@ export function validateStore(files: LaneInput[], options: ValidateOptions = {})
     }
   }
 
+  // Two shapes in one store is not an error - a lane migrates when its owner
+  // gets to it - but it is worth one line, because a reader that keeps a file's
+  // shape will keep both alive for as long as nobody looks.
+  const shapes = new Map<string, number>()
+  for (const file of files) shapes.set(detectShape(file.text), (shapes.get(detectShape(file.text)) ?? 0) + 1)
+  if (shapes.size > 1) {
+    const detail = [...shapes].map(([shape, count]) => `${count} ${shape}`).join(', ')
+    problems.push({
+      code: 'mixed-shape',
+      where: 'labs/tasks',
+      severity: 'warning',
+      message: `lane files use both column sets (${detail}); run creadev-tasks upgrade --to v2 when the lanes are ready`,
+    })
+  }
+
   if (options.accepts) {
     const present = new Map<IdFamily, number>()
     for (const task of tasks) {
@@ -168,6 +183,12 @@ function relationProblems(tasks: Task[]): Problem[] {
       const key = keyOf(link)
       if (key) namesAKey.add(task.id)
       if (key && known.has(key.id)) out.push(key.id)
+    }
+    // `blocked_by` is the column that says this unambiguously; a key in `links`
+    // still counts, because it was the only way to say it before v2 existed.
+    for (const key of task.blockedBy ?? []) {
+      namesAKey.add(task.id)
+      if (known.has(key)) out.push(key)
     }
     edges.set(task.id, out)
   }
