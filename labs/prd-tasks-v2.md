@@ -341,6 +341,44 @@ copy of the board and a second place for it to be wrong.
 stay an in-place edit or `git diff` stops being readable, and a record per flip
 is a log, not a board. Rows are state; records are history.
 
+## 6c. Packs: the board is the arming ceremony
+
+`packstruct`'s `armedByKey` is an optional string with **presence semantics
+only** - the spec says a host MAY run its arming-key ceremony before activation,
+and an empty value is "present, not yet armed". It deliberately assigns the
+string no meaning. That silence is the opening: the board can be the ceremony
+without changing one line of the manifest grammar.
+
+Three moves, each of which only activates when the other side is present:
+
+1. **The ceremony.** `armedByKey: "T052-PAY-EJ2DK"` names a row. The pack is live
+   while that row is `in progress`, dormant while it is `todo`, `blocked` or
+   `cancelled`, and **refused when the key does not resolve**
+   (`armed-key-dangling`). Empty stays valid and means "declared, not armed" -
+   the spec's reading, not ours to tighten.
+2. **The census.** `packstruct lint --against labs/tasks` resolves every
+   `armedByKey` the way its existing `--against lib/` censuses ids. The reverse:
+   `tasks check` reads `packs/public/*/pack.json` and refuses a row that claims to
+   arm a pack that is not there (`armed-pack-missing`). A repo with neither is
+   silent - no cycle, and no dependency in either direction.
+3. **The coverage row.** `armedCoverage` already names the end-to-end row that
+   runs the pack armed. The board is where that row lives, so `done` can mean
+   "the coverage row ran" - and only in `fleet`, where nobody reads the diff.
+
+**Why this is adoption by construction, not by force.** The tasks ecosystem's
+optional integrations ship *as packs* (`packs/public/tasks-this/`,
+`packs/public/tasks-tresridge/`), and `tasks init --packs` scaffolds a conforming
+one with its `armedCoverage` row already written. A repo that wants the
+integration gets a `packs/` directory, and packstruct's lint is already waiting
+for it. Nobody is told to adopt packstruct; they receive it as the container for
+the thing they asked for. That is the only kind of forcing that ages well -
+the alternative, making the non-adopting path *broken*, is how a spec becomes
+something people route around.
+
+**The thing to refuse:** the board must never depend on packs. A store works with
+an empty `packs/` and with none at all, or the hobbyist tier dies. Packs arm the
+board's claims; they never gate its rows.
+
 ## 7. Rollout
 
 Four phases, each shippable, each with a proof. Order matters: ids first because
@@ -363,6 +401,8 @@ because it should describe a system that already works.
    gated from here.
 5. **records** - `.this` optional, `task`/`task-claim` kinds, tombstones on
    cancel, snapshots on tag, `writers.task` declared, `fleet` requires it.
+6. **packs** - `armedByKey` resolved against the board, `armed-pack-missing`,
+   `packstruct lint --against`, `tasks init --packs` with a coverage row.
 
 ## 8. Non-goals
 
