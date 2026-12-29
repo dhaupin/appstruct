@@ -52,16 +52,31 @@ What that means in practice, per family:
 { "id": { "family": "human", "numbers": "lane", "epoch": "2026-01-01" } }
 ```
 
-- `family`: `slot` | `serial` | `human`. `mode` is accepted as an alias for one
-  release (`serial`/`diff` -> `serial`/`slot`) and registered in `back.json`.
+- `family`: `slot` | `serial` | `human` - what the store **mints**. `mode` is
+  accepted as an alias for one release (`serial`/`diff` -> `serial`/`slot`),
+  registered in `back.json`, and **refused when both are set** (`id-conflict`)
+  rather than resolved by precedence.
+- `accepts`: what the store **reads**, defaulting to every family present in its
+  own rows, plus `family`. A store promoted from `solo` to `team` keeps reading
+  its `T001` rows without a migration, and from 2027-06-01 the tolerance becomes
+  this declaration instead of a blanket one (section 5).
 - `numbers`: `global` (one succession for the store) | `lane` (one per root
   lane) | `path` (one per leaf). `human` reads better per lane (`T001-PAY`,
   `T001-CORE`) and that is the recommendation for ticket-shaped lanes; `global`
   is what a single sequence of work wants. The cost is stated, not hidden:
-  `lane` numbers repeat across lanes, so a bare `T001` is ambiguous outside its
-  lane.
+  `lane` numbers repeat across lanes, so `T001-PAY` in one repo and `T001-PAY` in
+  another are different rows. A bare `T001` is not a key at all - `parseKey`
+  requires a lane - so there is nothing to warn about; cross-repo opacity covers
+  the rest.
 - `epoch`: only meaningful for `slot`; refused for the other two rather than
   silently ignored.
+
+`id` is strict about unknown keys today; the **top level is not** - a typo like
+`"proflie": "solo"` is read as an absent key and silently ignored, which is the
+one failure this document refuses everywhere else. So v2 makes the top level
+strict too, naming exactly four new keys: `profile`, `this`, `enforcement` and
+`id.accepts`. A store written before v2 keeps working unchanged, because every
+new key is optional and its absence is a declared default (section 2.6).
 
 ### Lane paths: two or more segments
 
@@ -71,13 +86,14 @@ hierarchy onto a flat namespace is the change nobody schedules.
 
 ```
 key     = "T" number "-" segment ( "-" segment )* [ nonce ]
-segment = [A-Z]{2,8}
-nonce   = [0-9A-Z]{5}
+segment = [A-Z][A-Z0-9]{1,11}          // LANE_RE, as the code has it
+nonce   = [0-9A-HJKMNP-TV-Z]{5}        // base32: no I, L, O, U
 ```
 
 **The ambiguity, stated plainly.** `T052-PAY-ZMZJX` is both "lane `PAY-ZMZJX`"
 and "lane `PAY`, nonce `ZMZJX`", and no shape rule can separate them: a segment
-and a nonce draw from the same alphabet, and `ZMZJX` is a legal segment. Three
+and a nonce draws from a subset of the segment alphabet - a lane may contain
+digits, so `ZMZJX` is a legal segment. Three
 ways out, and the third is the one this design takes:
 
 1. A separator before the nonce (`PAY-STRIPE~ZMZJX`). Unambiguous, and it changes
@@ -127,13 +143,15 @@ without saying so is a repo whose CI nobody can explain.
 ```
 
 A profile is a named bundle of the knobs in this document; any knob can be set
-after it and wins. `check` prints the profile in effect and every knob that
+after it and wins. **Absent config resolves to `team`** - today's behaviour, no
+silent change for existing adopters - and `init` writes `profile: solo` into a
+new store. A profile is never inferred from the size of the board. `check` prints the profile in effect and every knob that
 deviates from it, so the answer to "why did this fail" is one line of output.
 
 | | `solo` | `team` | `fleet` |
 | --- | --- | --- | --- |
 | `id.family` | `human` | `serial` | `slot` |
-| `id.numbers` | `global` | `global` | `global` |
+| `id.numbers` | `global` | `global` | n/a (slot is derived, not counted) |
 | `enforcement` | advisory | structural | strict |
 | `reserved.json` | not used | used | required |
 | `blocked_by` | optional | optional | required for `in progress` |
@@ -146,8 +164,10 @@ is trivially true, because there is one writer. `fleet` is the shape that reads
 well to a machine: an opaque slot in the key, and strictness everywhere, because
 nobody is reading the diff.
 
-**Enforcement is per repo, and per code.** `enforcement: advisory | structural |
-strict` sets the default; `enforcement.codes: { "dangling-link": "warn" }`
+**Enforcement is per repo, and per code.** `advisory` makes only lies errors (a
+`blocked` with no blocker, a duplicate key); `structural` makes structure errors
+(headers, columns, order, unknown lanes) and leaves references warnings;
+`strict` makes both errors. `enforcement:` sets the default; `enforcement.codes: { "dangling-link": "warn" }`
 overrides one code, which is the escape hatch that stops a repo from having to
 choose between a rule it cannot satisfy and a rulebook it cannot explain.
 `check --strict` and `--no-strict` preview either side of the declared default
@@ -178,19 +198,23 @@ section exists to remove.
 
 ## 3. Relations: direction, and a `blocked` that can be checked
 
-`links` stays the bag it is (task keys, `#119`, `vant#809`, `vant:T009-PAY-11111`)
-and gains a declared edge. A seventh column, `blocked_by`, carries the one
-relation the store acts on:
+`links` stays the bag it is (task keys, `#119`, `vant#809`, `vant:T009-PAY-11111`).
+A seventh column, `blocked_by`, carries the one relation the store acts on:
 
 - every declared edge resolves or is refused (today's `dangling-link`, promoted
-  from warning to error for `blocked_by`);
+  from warning to error for `blocked_by`); a sibling repo's key
+  (`vant:T009-PAY-11111`) is a reference, not a claim, and cannot be resolved
+  here, so it is exempt from the refusal and reported as `external-blocker`;
 - `blocked` requires at least one `blocked_by` entry;
 - a `blocked_by` entry that is `done` is a warning - the row is stale, not wrong;
 - a cycle in `blocked_by` is an error, because a cycle is not a stale row, it is
   work that can never start.
 
 The grammar is tresridge's, not a copy of it: the store declares its families and
-edges, tresridge lints the tree through a reader module (section 6).
+edges, tresridge lints the tree through a reader module. That reader lands with
+this phase, not with interop - a phase that needs a reader cannot wait for the
+phase that ships it, and writing a second one here is the drift the plan exists
+to prevent.
 
 ## 4. Format v2
 
@@ -205,10 +229,17 @@ and `row-order` are unchanged; `blocked_by` gets the same cell rules as `links`
 (no pipe, one line, no control or bidi character) and the same reference
 vocabulary.
 
+**One status is added: `cancelled`.** Deletion is not a way out of a board - it
+frees the number, leaves no trace, and `check` cannot tell a deleted row from one
+that never existed. A cancelled row stays, consumes its number, and is not
+counted as open. `done` keeps meaning what it says; `cancelled` is what `done`
+used to be used for.
+
 **v1 files keep reading.** A six-column file is v1; a seven-column file is v2; a
-file with any other count is refused with the count, not with a guess. That is
-the read window: v2 reads both, v1 reads neither v2 nor a v2 row, and
-`migrate --to v2` rewrites a store in place with a receipt.
+file with any other count is refused with the count, not with a guess. A store may
+hold **both** during the window - `upgrade --to v2` converts one file at a time
+and `check` reports `formats: v1 3, v2 1` - because an all-or-nothing migration
+is not a migration. v1 reads neither v2 nor a v2 row.
 
 ## 5. Compatibility, with dates
 
@@ -216,12 +247,25 @@ Three entries, all in `back.json`, all with a proof that runs:
 
 | id | kind | what dies | when |
 | --- | --- | --- | --- |
-| `nonce-less-keys` | shim | a nonce-less key is read whether or not the store declared `human` | 2027-06-01: read only when declared |
+| `nonce-less-keys` | shim | a nonce-less key is read whether or not the store declares it in `id.accepts` | 2027-06-01: read only when `accepts` names `human` |
 | `id-mode-alias` | key | `id.mode` accepted for `id.family` | 2027-06-01: refused with the new name |
-| `six-column-rows` | data | a six-column lane file is read as v1 | 2027-06-01: refused, `migrate --to v2` named |
+| `six-column-rows` | data | a six-column lane file is read as v1 | 2027-06-01: refused, `upgrade --to v2` named |
 
 The dates are the same on purpose: one migration window, one decision, one day to
 argue about. A store that has not migrated by then is told exactly what to run.
+
+`migrate` keeps its one meaning - a legacy `TASKS.md` into a store. The format
+change is `upgrade --to v2`, because a verb that means two things is how a CLI
+becomes unreadable.
+
+### Codes
+
+Every new code is documented in one table (`docs/check-codes.md`) with what it
+means, which enforcement level it sits at, and the command that fixes it - the
+table `check` already prints one line of, and the one `AGENTS.md` requires to stay
+in sync. This phase adds `ambiguous-lane`, `number-collision`, `cycle`,
+`blocked-unsatisfied`, `wrong-lane` and `external-blocker`; the table is written
+before the checks are, so the codes are named once.
 
 ## 6. Interop, now that both repos are open
 
@@ -232,6 +276,11 @@ argue about. A store that has not migrated by then is told exactly what to run.
 - **backstruct** gains a `store` kind: an entry that names a whole store shape
   (`v1` rows, `v2` rows) with a proof that reads both and a date, which is what
   `six-column-rows` needs and what any adopter's own registry can reuse.
+
+Two things v2 must not lose: `reserved.json` is the *only* concurrency safety a
+`human` store has, so its keys accept lane paths and its reservation is what a
+`human` mint checks first; and `mint` never reuses a number that a `cancelled`
+row or a tombstone has consumed, because a resurrected key is worse than a gap.
 - Neither is a dependency of `@creadev.org/tasks`. Both are CI-time gates, so a
   consumer that installs this package gets none of it.
 
@@ -283,6 +332,11 @@ manifests exist, so they must point at each other - `tasks.config.json` gains
 `this: ".this"` and the `.this` manifest declares `writers.task`, which makes
 rule 8 a check rather than a promise.
 
+**A snapshot names, it does not hold.** A capture is the store's files with their
+hashes - `CORE.md`, `LIB.md`, `reserved.json` - so it is reproducible from the
+repository alone and stays small. Embedding the bytes would make every capture a
+copy of the board and a second place for it to be wrong.
+
 **The one thing not to do:** content-address the row state. A status flip has to
 stay an in-place edit or `git diff` stops being readable, and a record per flip
 is a log, not a board. Rows are state; records are history.
@@ -300,10 +354,11 @@ because it should describe a system that already works.
    exist (ids and enforcement); the relation and migration knobs join the bundles
    in phases 2 and 3, because a profile cannot demand a column that is not there
    yet. No format change.
-2. **relations** - `blocked_by` column, cycle refusal, `blocked` needs a blocker,
-   `links` declared through tresridge's reader.
-3. **migration** - `migrate --to v2`, both-format reading, the three `back.json`
-   entries with proofs.
+2. **relations** - `blocked_by` column, `cancelled` status, cycle refusal,
+   `blocked` needs a blocker, `external-blocker`, and the tresridge reader that
+   phase 4 then wires into CI.
+3. **migration** - `upgrade --to v2`, both-format reading in one store, the three
+   `back.json` entries with proofs.
 4. **interop** - the reader in tresridge, the `store` kind in backstruct, both
    gated from here.
 5. **records** - `.this` optional, `task`/`task-claim` kinds, tombstones on

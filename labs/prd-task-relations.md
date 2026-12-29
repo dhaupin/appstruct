@@ -1,3 +1,6 @@
+> Superseded by `prd-tasks-v2.md`; kept for the argument. The decision taken is
+> option B (direction), with option A's reader landing as phase 2.
+
 # PRD: task relations - direction, cycles, and a `blocked` that can be checked
 
 Status: draft for ratification, 2026-12-20.
