@@ -20,3 +20,5 @@ refs. What shipped belongs in `log/<date>.md`, not in a row.
 | T0FX33-LIB-4WJ37 | profiles: solo, team, fleet - one knob, declared enforcement | todo | - | 2026-12-20 | dhaupin/appstruct#120 |
 | T0FX37-LIB-6WS0Z | records: .this holds the memory, the rows hold the state | todo | - | 2026-12-20 | dhaupin/appstruct#120 |
 | T0FX3F-LIB-YMEWF | packs: the board is the arming ceremony for armedByKey | todo | - | 2026-12-20 | dhaupin/appstruct#120 |
+| T0FX3M-LIB-50RE8 | placement: stay in appstruct through v2, with the extraction triggers named | todo | - | 2026-12-20 | dhaupin/appstruct#120 |
+| T0FX3M-LIB-RV623 | ports: Store, Clock, Lock, Refs, Records, Packs - so tasks can be built on | todo | - | 2026-12-20 | dhaupin/appstruct#120 |

@@ -271,8 +271,8 @@ before the checks are, so the codes are named once.
 
 - **tresridge** gains a lane-file reader: a family whose records are rows in
   `LANE.md`, an id that is a key, edges that are cells. It is the seam `--reader`
-  was added for, and it belongs there, not here - this package stays at zero
-  dependencies.
+  was added for, and it belongs there, not here - this package keeps its one
+  runtime dependency (`timestruct`, for stamps) and takes no other.
 - **backstruct** gains a `store` kind: an entry that names a whole store shape
   (`v1` rows, `v2` rows) with a proof that reads both and a date, which is what
   `six-column-rows` needs and what any adopter's own registry can reuse.
@@ -403,6 +403,64 @@ because it should describe a system that already works.
    cancel, snapshots on tag, `writers.task` declared, `fleet` requires it.
 6. **packs** - `armedByKey` resolved against the board, `armed-pack-missing`,
    `packstruct lint --against`, `tasks init --packs` with a coverage row.
+7. **ports** - `Store`/`Clock`/`Lock`/`Refs`/`Records`/`Packs` extracted, the
+   filesystem adapter as the default, an in-memory adapter for tests, and the
+   layer law enforced on this package the way `appstruct check` enforces it on
+   the rest.
+
+## 7b. Architecture: ports, so people can build on it
+
+The family already has a layer law (`labs/prd-appstruct.md` section 3), and
+`appstruct check` enforces it. Tasks is a component, so the law applies to it
+exactly as written - and applying it honestly is what turns a CLI into something
+other people can build on:
+
+| layer | in tasks | may not |
+| --- | --- | --- |
+| model | keys, rows, relations, checks - pure functions | read a file, spawn, know a path |
+| ports | `Store`, `Clock`, `Lock`, `Refs`, `Records`, `Packs` | have an implementation |
+| adapters | markdown to model, the filesystem store, the index renderer | dial, spawn, schedule |
+| connectors | the family CLIs (packstruct, backstruct, `.this`), tresridge's reader | open a socket, read a credential, hold state |
+| services | mint, claim, close, the profile and enforcement resolver | dial directly, translate |
+| srv | the CLI today, a `serve` surface later | hold a domain rule |
+
+**The honest state today:** the core reads files directly. `readStore(dir)` calls
+`readFileSync`, so "build your own on tasks" currently means forking. The change
+is small to state and large to do: `readStore(store: Store)` where `fsStore(dir)`
+is the default adapter. Then a SQL store, an HTTP store or an in-memory store is
+a *user's* choice, and the in-memory one makes this repo's own suite faster and
+the probes hermetic.
+
+**Scope is the unit of address, and every port takes one** - a store, a lane path,
+a key - never a filesystem path. That is what lets the same model serve a
+single-repo board and a fleet's mirror without a second code path.
+
+**Order:** ports come last, after v2's shape has stopped moving. Extracting
+interfaces from a model that is still changing produces interfaces for the old
+model, and every phase after that pays for them.
+
+## 7c. Where this lives
+
+`@creadev.org/tasks` is already published on its own, so an adopter never
+installs appstruct to get a board. That is the fact that decides the repo
+question: a separate `dhaupin/taskstruct` would move the code, not the package,
+and would cost three things it currently gets for free - `appstruct check`
+enforcing the layer law above, one CI and release train, and appstruct's own
+board as the worked example.
+
+**Stay in appstruct through v2**, and extract when one of these is true:
+
+1. a product needs the board as a runtime dependency and cannot take appstruct's
+   publish train;
+2. the release cadences conflict - the board wants a cut, appstruct does not;
+3. someone needs commit rights scoped to the board alone;
+4. the board's CI time dominates the repo's.
+
+Extraction stays mechanical as long as the boundary is clean: no import from
+appstruct, its own `package.json`, docs and tests (all true today), and the ports
+above (which is the work, not the move). A rename to `@creadev.org/taskstruct`
+would be a separate, breaking decision - the repo name does not have to become
+the package name, and this one should not.
 
 ## 8. Non-goals
 

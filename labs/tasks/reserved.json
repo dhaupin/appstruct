@@ -80,6 +80,22 @@
       "at": "2026-12-20",
       "seq": 10,
       "state": "released"
+    },
+    {
+      "id": "T0FX3M-LIB-RV623",
+      "lane": "LIB",
+      "owner": "openhands",
+      "at": "2026-12-20",
+      "seq": 11,
+      "state": "released"
+    },
+    {
+      "id": "T0FX3M-LIB-50RE8",
+      "lane": "LIB",
+      "owner": "openhands",
+      "at": "2026-12-20",
+      "seq": 12,
+      "state": "released"
     }
   ]
 }
