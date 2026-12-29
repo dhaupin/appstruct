@@ -1,0 +1,162 @@
+# PRD: tasks v2 - ids, relations, and a format worth migrating to
+
+Status: draft for ratification, 2026-12-20.
+Owner: @dhaupin. Written by an OpenHands agent on their behalf.
+
+This supersedes `prd-task-relations.md` (kept for the argument, folded in here).
+
+## 1. What is being decided
+
+Three things that cannot be decided separately, because each one constrains the
+next: **what an id is**, **what an edge is**, **what a row is**. Everything else
+in this document follows from those three.
+
+The reason to do it now: adopters are not migrating yet, so the format can still
+change once, properly. The reason not to do it later: `T001` is not legacy. A
+numbered succession is what a ticket, a job and a person read, and it has to be a
+first-class family in the new system rather than a shape the reader tolerates.
+
+## 2. Ids: three families, one allocation law
+
+| family | shape | ordered | parallel-safe | for |
+| --- | --- | --- | --- | --- |
+| `slot` | `T0FX1J-CORE-ZMZJX` | no | yes | high-rate agent work; the day and slot are in the key |
+| `serial` | `T052-CORE-EJ2DK` | yes | yes | ordered work, several branches minting at once |
+| `human` | `T052-CORE` | yes | **no** | tickets, jobs, anything a person cites out loud |
+
+The law, and it is the whole point: **readability and offline allocation are the
+same trade.** A nonce is what lets two branches mint without talking; drop it and
+two branches will mint `T052` for different work, and nothing can tell which one
+was right. So `human` is not a relaxation of `serial` - it is a promise that
+allocation happens in one place, and the store enforces the promise by refusing a
+`number-collision` as an error instead of warning about it.
+
+What that means in practice, per family:
+
+- `slot` and `serial` mint from `max(number) + 1` plus a fresh nonce. A merge of
+  two branches yields two distinct keys, and `duplicate-seq` in `reserved.json`
+  stays a warning because it is a merge signal.
+- `human` mints from `max(number) + 1` with no nonce, so **a merge is the only
+  place a collision can appear, and it is refused**. Renumbering is the repair,
+  and it is a person's job because only a person knows which of the two rows the
+  number was meant for. A store that wants concurrency and readable numbers
+  reserves the number in `reserved.json` before minting, which serialises the
+  allocation through git.
+- `legacy` stops being a family of its own: a key with no nonce is `human`. The
+  reader does not care where it came from; the store cares whether it declared
+  the family (section 5).
+
+### Config
+
+```jsonc
+{ "id": { "family": "human", "numbers": "lane", "epoch": "2026-01-01" } }
+```
+
+- `family`: `slot` | `serial` | `human`. `mode` is accepted as an alias for one
+  release (`serial`/`diff` -> `serial`/`slot`) and registered in `back.json`.
+- `numbers`: `global` (one succession for the store) | `lane` (one per lane).
+  `human` reads better per lane (`T001-PAY`, `T001-CORE`) and that is the
+  recommendation for ticket-shaped lanes; `global` is what a single sequence of
+  work wants. The cost is stated, not hidden: `lane` numbers repeat across lanes,
+  so a bare `T001` is ambiguous outside its lane.
+- `epoch`: only meaningful for `slot`; refused for the other two rather than
+  silently ignored.
+
+### Tickets and jobs
+
+A ticket is a lane (`TICKET`), a job is a lane (`JOB`), and the external id lives
+in `links` (`dhaupin/appstruct#26`). That keeps one succession for work the store
+owns and leaves the external system's numbering where it belongs. A ticket that
+*is* the work gets a `human` key and cites the ticket; it never inherits the
+ticket's number, because two numbering systems in one cell is the ambiguity this
+section exists to remove.
+
+## 3. Relations: direction, and a `blocked` that can be checked
+
+`links` stays the bag it is (task keys, `#119`, `vant#809`, `vant:T009-PAY-11111`)
+and gains a declared edge. A seventh column, `blocked_by`, carries the one
+relation the store acts on:
+
+- every declared edge resolves or is refused (today's `dangling-link`, promoted
+  from warning to error for `blocked_by`);
+- `blocked` requires at least one `blocked_by` entry;
+- a `blocked_by` entry that is `done` is a warning - the row is stale, not wrong;
+- a cycle in `blocked_by` is an error, because a cycle is not a stale row, it is
+  work that can never start.
+
+The grammar is tresridge's, not a copy of it: the store declares its families and
+edges, tresridge lints the tree through a reader module (section 6).
+
+## 4. Format v2
+
+One row, seven columns:
+
+```
+| id | title | status | owner | updated | links | blocked_by |
+```
+
+Appended, so a diff reads as an addition. The header check, the separator check
+and `row-order` are unchanged; `blocked_by` gets the same cell rules as `links`
+(no pipe, one line, no control or bidi character) and the same reference
+vocabulary.
+
+**v1 files keep reading.** A six-column file is v1; a seven-column file is v2; a
+file with any other count is refused with the count, not with a guess. That is
+the read window: v2 reads both, v1 reads neither v2 nor a v2 row, and
+`migrate --to v2` rewrites a store in place with a receipt.
+
+## 5. Compatibility, with dates
+
+Three entries, all in `back.json`, all with a proof that runs:
+
+| id | kind | what dies | when |
+| --- | --- | --- | --- |
+| `nonce-less-keys` | shim | a nonce-less key is read whether or not the store declared `human` | 2027-06-01: read only when declared |
+| `id-mode-alias` | key | `id.mode` accepted for `id.family` | 2027-06-01: refused with the new name |
+| `six-column-rows` | data | a six-column lane file is read as v1 | 2027-06-01: refused, `migrate --to v2` named |
+
+The dates are the same on purpose: one migration window, one decision, one day to
+argue about. A store that has not migrated by then is told exactly what to run.
+
+## 6. Interop, now that both repos are open
+
+- **tresridge** gains a lane-file reader: a family whose records are rows in
+  `LANE.md`, an id that is a key, edges that are cells. It is the seam `--reader`
+  was added for, and it belongs there, not here - this package stays at zero
+  dependencies.
+- **backstruct** gains a `store` kind: an entry that names a whole store shape
+  (`v1` rows, `v2` rows) with a proof that reads both and a date, which is what
+  `six-column-rows` needs and what any adopter's own registry can reuse.
+- Neither is a dependency of `@creadev.org/tasks`. Both are CI-time gates, so a
+  consumer that installs this package gets none of it.
+
+## 7. Rollout
+
+Four phases, each shippable, each with a proof. Order matters: ids first because
+every check keys on them, relations next because they need the format, the
+migration after that because it rewrites what the first two defined, interop last
+because it should describe a system that already works.
+
+1. **ids** - `family`, `human` minting, `number-collision` refused for `human`,
+   `id.mode` alias registered. No format change.
+2. **relations** - `blocked_by` column, cycle refusal, `blocked` needs a blocker,
+   `links` declared through tresridge's reader.
+3. **migration** - `migrate --to v2`, both-format reading, the three `back.json`
+   entries with proofs.
+4. **interop** - the reader in tresridge, the `store` kind in backstruct, both
+   gated from here.
+
+## 8. Non-goals
+
+No dependency graph queries, no transitive closure, no cross-repo resolution, no
+renumbering tool (a collision is a person's decision), no second numbering scheme
+for external ids, no web UI.
+
+## 9. Decisions taken as defaults, for veto
+
+- `family` is the config name; `mode` is the alias.
+- `human` is refused for `numbers: lane` only if a bare number is cited outside
+  its lane - i.e. not refused, warned.
+- `blocked_by` is one column, not three; `links` keeps PRs and issue refs.
+- The migration window closes 2027-06-01 for all three entries at once.
+- v1 files keep reading through the window; v1 *writers* stop at v2.

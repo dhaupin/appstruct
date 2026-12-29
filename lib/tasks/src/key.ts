@@ -143,7 +143,7 @@ export function parseKey(id: string): TaskKey | null {
   if (serial) {
     return { family: 'serial', number: serial[1], lane: serial[2], nonce: serial[3], id: formatKey(serial[1], serial[2], serial[3]) }
   }
-  // BACKSTRUCT: legacy-task-keys
+  // BACKSTRUCT: nonce-less-keys
   const legacy = EXACT_LEGACY_RE.exec(value)
   if (legacy) return { family: 'legacy', number: legacy[1], lane: legacy[2], id: formatLegacyKey(legacy[1], legacy[2]) }
   return null
