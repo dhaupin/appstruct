@@ -33,7 +33,7 @@
  */
 
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 
 import { dayOf } from './day.js'
@@ -43,6 +43,7 @@ import { addTask, appendLog, claimTask, releaseTask, type LogEntry, updateTask }
 import { readStore } from './read.js'
 import { RESERVED_FILE, formatReserved, releaseReservation, reserve, reservedKeys } from './reserved.js'
 import { detectShape, formatLane, isError, parseLane, toV2, type LaneShape, type Problem, type Task, type TaskStatus } from './store.js'
+import { renderTres, staleTres } from './export.js'
 import { renderIndex, validateIndex, validateReports, validateReservations } from './validate.js'
 
 /** Kept beside the package version by a test, so the two cannot drift. */
@@ -73,6 +74,7 @@ const FLAGS: Record<string, string[]> = {
   mint: ['dir', 'lane', 'n', 'count', 'family', 'mode', 'scan', 'owner', 'date', 'wall'],
   index: ['dir'],
   upgrade: ['dir', 'to', 'date', 'wall'],
+  export: ['dir', 'tres', 'check'],
   migrate: ['out', 'date', 'wall'],
   help: [],
 }
@@ -525,6 +527,47 @@ function log(dir: string, flags: Record<string, string>): number {
 }
 
 /**
+ * Write the tresridge view: one `.tres` record per row plus the declaration.
+ *
+ * `--check` compares instead of writing and exits 1 on any difference, so a
+ * generated tree can be gated in CI rather than trusted - the alternative is a
+ * copy nobody regenerates, which is the drift the reader seam exists to avoid.
+ */
+function exportTree(dir: string, flags: Record<string, string>): number {
+  const out = flags.tres
+  if (!out) return refuse('export', new Error('--tres <dir> is required'))
+  if (resolve(out) === resolve(dir)) return refuse('export', new Error('--tres must not be the store itself'))
+  const store = readStore({ dir })
+  const errors = store.problems.filter(isError)
+  if (errors.length) {
+    for (const problem of errors) console.error(formatProblem(problem))
+    console.error('tasks: export: refusing to export a store that does not pass check')
+    return 1
+  }
+  const tree = renderTres(store.report.tasks)
+  if (flags.check === 'true') {
+    const stale = staleTres(tree, (relative) => {
+      const path = join(out, relative)
+      return existsSync(path) ? readFileSync(path, 'utf8') : null
+    })
+    for (const relative of stale.slice(0, 5)) console.error(`tasks: export: ${relative} is stale or missing`)
+    if (stale.length) {
+      console.error(`tasks: export: ${stale.length} file(s) differ; run creadev-tasks export --tres ${out}`)
+      return 1
+    }
+    console.log(`tasks: export: ${tree.size - 1} record(s) match ${out}`)
+    return 0
+  }
+  for (const [relative, text] of tree) {
+    const path = join(out, relative)
+    mkdirSync(dirname(path), { recursive: true })
+    if (!existsSync(path) || readFileSync(path, 'utf8') !== text) writeAtomic(path, text)
+  }
+  console.log(`tasks: export wrote ${tree.size - 1} record(s) and the declaration to ${out}`)
+  return 0
+}
+
+/**
  * Rewrite every lane file into v2, one file at a time, and refuse to touch a
  * file whose problems a rewrite cannot repair - a half-upgraded store is worse
  * than a v1 one, because the next reader has to guess which rule applies where.
@@ -606,6 +649,7 @@ const USAGE = `creadev-tasks - the task store from a shell
   fmt     [dir]
   index   [dir]
   upgrade [dir] --to v2          rewrite every lane into the v2 columns
+  export  [dir] --tres <dir> [--check]   write the tresridge view, or check it
   migrate <file> --out <dir> --date YYYY-MM-DD
 
 Every command takes --dir, and --date YYYY-MM-DD or --wall "<stamp>" to pin the day.`
@@ -669,6 +713,8 @@ function main(argv: string[]): number {
       return mint(flags.lane, Number(flags.n ?? flags.count ?? 1), storeDir, flags.scan ? [flags.scan] : [], flags)
     case 'index':
       return index(dir)
+    case 'export':
+      return exportTree(dir, flags)
     case 'upgrade': {
       if (flags.to !== 'v2') return refuse('upgrade', new Error('--to v2 is the only upgrade there is'))
       return upgrade(dir, flags)

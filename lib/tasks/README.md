@@ -99,11 +99,14 @@ creadev-tasks claim <KEY> --owner x [--force]  # take a row, or say who has it
 creadev-tasks release <KEY>                    # drop the owner, keep the status
 creadev-tasks close <KEY> [--link #26]         # status done, links unioned
 creadev-tasks set   <KEY> [--status ...] [--owner ...] [--title ...] [--link ...]
+                    [--blocked-by <KEY>]
 creadev-tasks log   --title "..." --body "..."   # append to log/<date>.md
                                                  [--date ... | --wall "<stamp>"]
 creadev-tasks mint  --lane PAY --count 2 [--owner x]  # allocate and record keys
 creadev-tasks fmt   [dir]                     # rewrite rows and the README canonically
 creadev-tasks index [dir]                     # rewrite the store README only
+creadev-tasks upgrade [dir] --to v2           # rewrite every lane into v2 columns
+creadev-tasks export  [dir] --tres <dir> [--check]  # the tresridge view
 creadev-tasks migrate <file> --out <dir>      # TASKS.md -> lane files
 ```
 

@@ -167,6 +167,7 @@ export function validateStore(files: LaneInput[], options: ValidateOptions = {})
  */
 function relationProblems(tasks: Task[]): Problem[] {
   const known = new Map(tasks.map((task) => [task.id, task]))
+  const lanes = new Set(tasks.map((task) => task.lane))
   const edges = new Map<string, string[]>()
   const namesAKey = new Set<string>()
   // `vant:T009-PAY-11111` names a key in a sibling store: a real blocker that
@@ -177,6 +178,7 @@ function relationProblems(tasks: Task[]): Problem[] {
     const qualified = /^(?:[A-Za-z0-9_.-]+\/)?[A-Za-z0-9_.-]+:(.+)$/.exec(link)
     return qualified ? parseKey(qualified[1]) : null
   }
+  const problems: Problem[] = []
   for (const task of tasks) {
     const out: string[] = []
     for (const link of task.links) {
@@ -189,11 +191,21 @@ function relationProblems(tasks: Task[]): Problem[] {
     for (const key of task.blockedBy ?? []) {
       namesAKey.add(task.id)
       if (known.has(key)) out.push(key)
+      else if (parseKey(key) && lanes.has(parseKey(key)!.lane)) {
+        // The key is ours - same lane namespace - and no row declares it, so the
+        // block cannot ever lift. A sibling repo's key is a different thing: it is
+        // elsewhere, and this store cannot say whether it resolves.
+        problems.push({
+          code: 'dangling-blocker',
+          where: 'labs/tasks',
+          severity: 'error',
+          message: `${task.id} is blocked by ${key}, which no row declares`,
+        })
+      }
     }
     edges.set(task.id, out)
   }
 
-  const problems: Problem[] = []
   const reported = new Set<string>()
   for (const task of tasks) {
     if (edges.get(task.id)?.includes(task.id)) {

@@ -56,6 +56,19 @@
   This board migrated in the same pass: 25 lanes, 90 rows, all 90 without a
   creation date, which the upgrade said out loud.
 
+- **tresridge reads the board.** `creadev-tasks export --tres <dir>` writes one
+  `.tres` record per row plus a `relations.json` declaring
+  `tasks.blocked_by -> tasks`, so `npx tresridge lint <dir>` proves every blocker
+  resolves. `--check` exits 1 on a stale tree. The reader seam was tried first and
+  refused virtual paths, so the export is the honest shape; ids are the key
+  lowercased (tresridge's id law) with the key kept in `key`, and a sibling repo's
+  blocker goes to `external_blocked_by` rather than posing as a dangling one.
+- **`dangling-blocker`** - `check` refuses a `blocked_by` naming a key no row
+  declares, in a lane this store owns. A sibling's key stays a reference: it is
+  elsewhere, and this store cannot say whether it resolves.
+- `tresridge@1.3.0` joins the devDependencies for the integration test, which
+  proves both gates agree: clean store exit 0, dangling blocker exit 1 from each.
+
 ### Known consequence
 
 - A truncated nonce (`T052-PAY-EJ2D`) is now a *shape-valid* human key in lane
