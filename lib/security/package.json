@@ -122,7 +122,7 @@
     "prepublishOnly": "npm --prefix ../.. run build:lib && npx vitest run"
   },
   "devDependencies": {
-    "coreforge": "1.9.0",
+    "coreforge": "1.11.1",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
