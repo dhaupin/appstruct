@@ -24,6 +24,11 @@ name: test
 #     on unexplained drift) - no chrome, no network. Seed the home once with
 #     `eyestruct init`; canon is CI-cut by eyestruct's own ratify lane (a push
 #     battery proposes, it never cuts canon).
+#   backstruct - WIRED. The compat surface: every shim and tolerance this tree
+#     carries, each with a proof and the date it dies, gated by `back.json`. A
+#     passed date, a shim whose code annotation went missing, and a proof that
+#     does not run are all red. Install-on-demand with an exact pin: it is a
+#     dev-time gate, never a runtime dependency.
 #   govstruct  - n/a for a plain site (registry/compliance); it governs the
 #     FAMILY roster, not an individual stamped site.
 #
@@ -76,6 +81,14 @@ jobs:
       # once the package is built - before that `appstruct check` holds the
       # structural line only. A bad row is a merge conflict waiting to happen,
       # and a duplicate key is a task nobody owns.
+      # backstruct reads back.json: every entry names a replacement, a proof and
+      # the date it dies, and the gate refuses either half of the pair - an entry
+      # with no annotation in the code, or an annotation with no entry. It runs
+      # after the build because the proofs import dist/.
+      - name: backstruct check (every shim has a date and a proof; devDependency, exact pin)
+        if: ${{ hashFiles('back.json') != '' }}
+        run: node node_modules/backstruct/bin/backstruct.mjs check
+
       - name: Task store
         run: npm run tasks -- check labs/tasks
 

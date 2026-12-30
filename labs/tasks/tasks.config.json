@@ -1,6 +1,7 @@
 {
   "id": {
-    "mode": "diff",
+    "family": "slot",
+    "accepts": ["slot", "serial"],
     "epoch": "2026-01-01"
   }
 }

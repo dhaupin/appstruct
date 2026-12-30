@@ -56,7 +56,7 @@ export function readStore(options: ReadStoreOptions): ReadStore {
   const problems: StoreReport['problems'] = []
   const files: LaneInput[] = []
   const logs: { where: string; text: string }[] = []
-  let config: IdConfig = { mode: 'serial', epoch: DEFAULT_EPOCH, numbers: options.numbers ?? 'global' }
+  let config: IdConfig = { family: 'serial', accepts: ['serial'], epoch: DEFAULT_EPOCH, numbers: options.numbers ?? 'global' }
 
   if (!isDir(options.dir)) {
     problems.push({ code: 'no-store', where: label, message: `no task store at ${options.dir}; run the migration (see README)` })
@@ -152,7 +152,12 @@ export function readStore(options: ReadStoreOptions): ReadStore {
     }
   }
 
-  const report = validateStore(files, { numbers: config.numbers })
+  const report = validateStore(files, {
+    numbers: config.numbers,
+    accepts: config.accepts,
+    family: config.family,
+    relations: true,
+  })
   problems.push(...report.problems)
 
   return { report: { ...report, problems }, files, logs, problems, reservations, config }

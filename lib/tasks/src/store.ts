@@ -7,14 +7,38 @@
  * file exists to get right.
  */
 
-import { LANE_RE, LINK_RE, isLink, keyOrder, parseKey } from './key.js'
+import { LANE_PATH_RE, LINK_RE, isAmbiguousLane, isLink, keyOrder, parseKey } from './key.js'
 
 export { LINK_RE }
 
-export const STATUSES = ['todo', 'in progress', 'blocked', 'done'] as const
+/**
+ * `cancelled` is a tombstone, not a deletion: the row keeps its key because the
+ * key is cited in branch names and logs, and a store that forgets a cancelled
+ * task hands its number out again. It is not `done` either - nothing was built -
+ * so counts and reports can tell abandonment from completion.
+ */
+export const STATUSES = ['todo', 'in progress', 'blocked', 'cancelled', 'done'] as const
 export type TaskStatus = (typeof STATUSES)[number]
 
-export const COLUMNS = ['id', 'title', 'status', 'owner', 'updated', 'links'] as const
+export const COLUMNS_V1 = ['id', 'title', 'status', 'owner', 'updated', 'links'] as const
+/**
+ * v2 adds `created` and `blocked_by`, and both earn their place.
+ *
+ * `created` because a board that cannot say when work arrived cannot answer how
+ * long it has been open or blocked, and because a memory record that names no
+ * creation time is not a record anyone can merge on. Rows written before v2 may
+ * leave it empty; an empty one exports as an approximation, declared as such,
+ * rather than as `updated` wearing a creation date's clothes.
+ *
+ * `blocked_by` because a key in `links` was doing two jobs - "this is the issue"
+ * and "this is what stops me" - and a reader could not tell which. The column is
+ * keys only; issues and pull requests stay in `links`.
+ */
+export const COLUMNS_V2 = ['id', 'title', 'status', 'owner', 'created', 'updated', 'links', 'blocked_by'] as const
+/** The shape this package writes when it has no other instruction. */
+export const COLUMNS = COLUMNS_V1
+export type LaneShape = 'v1' | 'v2'
+export const shapeColumns = (shape: LaneShape): readonly string[] => (shape === 'v2' ? COLUMNS_V2 : COLUMNS_V1)
 
 export interface Task {
   id: string
@@ -25,8 +49,15 @@ export interface Task {
   owner: string
   /** `YYYY-MM-DD`, empty when not recorded. */
   updated: string
+  /**
+   * `YYYY-MM-DD`, empty for a row written before v2. Empty is a fact about the
+   * record, not about the task: it says nobody wrote it down.
+   */
+  created?: string
   /** Space-separated refs: `#25`, `vant#809`, `dhaupin/appstruct#26`. */
   links: string[]
+  /** Keys this row waits on. v2 only; `links` keeps issues and pull requests. */
+  blockedBy?: string[]
 }
 
 export interface Problem {
@@ -52,6 +83,8 @@ export interface ParsedLane {
   heading: string
   tasks: Task[]
   problems: Problem[]
+  /** Which column set the file used, so a writer can keep it. */
+  shape: LaneShape
 }
 
 export const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -68,13 +101,16 @@ const FORBIDDEN_CELL_RE = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u202A-\u202E
 
 export const cellIsClean = (value: string): boolean => !FORBIDDEN_CELL_RE.test(value)
 
-export const laneFileHeader = (lane: string): string =>
+export const laneFileHeader = (lane: string, shape: LaneShape = 'v1'): string =>
   [
     `# ${lane}`,
     '',
     'One row per task. Column order is fixed and checked. `status` is one of',
     `${STATUSES.map((s) => `\`${s}\``).join(', ')}; \`links\` is space-separated`,
     'refs. What shipped belongs in `log/<date>.md`, not in a row.',
+    ...(shape === 'v2'
+      ? ['`created` is when the row arrived and may be empty for work older than the column;', '`blocked_by` holds keys only - an issue number belongs in `links`.']
+      : []),
     '',
   ].join('\n')
 
@@ -88,12 +124,26 @@ const cells = (line: string): string[] =>
 
 const isSeparator = (line: string): boolean => /^\|?[\s:|-]+\|?$/.test(line.trim()) && line.includes('-')
 
+export function detectShape(text: string): LaneShape {
+  const header = text.split('\n').find((line) => line.trim().startsWith('|') && /(^|\|)\s*id\s*\|/.test(line))
+  if (!header) return 'v1'
+  return cells(header).join('|') === COLUMNS_V2.join('|') ? 'v2' : 'v1'
+}
+
 export function parseLane(lane: string, text: string, where = `labs/tasks/${lane}.md`): ParsedLane {
   const problems: Problem[] = []
   const tasks: Task[] = []
 
-  if (!LANE_RE.test(lane)) {
-    problems.push({ code: 'bad-lane-name', where, message: `lane "${lane}" must match ${LANE_RE}` })
+  if (!LANE_PATH_RE.test(lane)) {
+    problems.push({ code: 'bad-lane-name', where, message: `lane "${lane}" must match ${LANE_PATH_RE}` })
+  } else if (isAmbiguousLane(lane)) {
+    // A lane whose last segment is nonce-shaped cannot be read back: every key in
+    // it would parse as a key in its parent lane with that nonce.
+    problems.push({
+      code: 'ambiguous-lane',
+      where,
+      message: `lane "${lane}" ends in a five-character base32 segment, which the reader takes for a nonce; rename the last segment`,
+    })
   }
 
   const lines = text.split('\n')
@@ -105,18 +155,24 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
 
   const headerIndex = lines.findIndex((line) => line.trim().startsWith('|') && /(^|\|)\s*id\s*\|/.test(line))
   if (headerIndex < 0) {
-    problems.push({ code: 'bad-header', where, message: `no table header; expected | ${COLUMNS.join(' | ')} |` })
-    return { lane, heading, tasks, problems }
+    problems.push({
+      code: 'bad-header',
+      where,
+      message: `no table header; expected | ${COLUMNS_V1.join(' | ')} | or | ${COLUMNS_V2.join(' | ')} |`,
+    })
+    return { lane, heading, tasks, problems, shape: 'v1' }
   }
 
   const header = cells(lines[headerIndex])
-  if (header.join('|') !== COLUMNS.join('|')) {
+  const shape: LaneShape = header.join('|') === COLUMNS_V2.join('|') ? 'v2' : 'v1'
+  const columns = shapeColumns(shape)
+  if (header.join('|') !== columns.join('|')) {
     problems.push({
       code: 'bad-header',
       where: `${where}#L${headerIndex + 1}`,
-      message: `header is | ${header.join(' | ')} |; expected | ${COLUMNS.join(' | ')} |`,
+      message: `header is | ${header.join(' | ')} |; expected | ${COLUMNS_V1.join(' | ')} | or | ${COLUMNS_V2.join(' | ')} |`,
     })
-    return { lane, heading, tasks, problems }
+    return { lane, heading, tasks, problems, shape }
   }
 
   if (!isSeparator(lines[headerIndex + 1] ?? '')) {
@@ -130,12 +186,14 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
     const at = `${where}#L${i + 1}`
     const row = cells(line)
 
-    if (row.length !== COLUMNS.length) {
-      problems.push({ code: 'bad-row', where: at, message: `${row.length} cells; every row has ${COLUMNS.length}` })
+    if (row.length !== columns.length) {
+      problems.push({ code: 'bad-row', where: at, message: `${row.length} cells; a ${shape} row has ${columns.length}` })
       continue
     }
 
-    const [id, title, status, owner = '', updated = '', links = ''] = row
+    const [id, title, status, owner = '', ...rest] = row
+    const [created = '', updated = '', links = '', blocked = ''] =
+      shape === 'v2' ? rest : ['', ...rest]
     const dash = (value: string): string => (value.trim() === '-' ? '' : value.trim())
     for (const value of row) {
       if (!cellIsClean(value)) {
@@ -159,8 +217,21 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
     }
     const when = dash(updated)
     const who = dash(owner)
+    const since = dash(created)
     if (when && !DATE_RE.test(when)) {
       problems.push({ code: 'bad-date', where: at, message: `"${when}" is not YYYY-MM-DD` })
+    }
+    if (since && !DATE_RE.test(since)) {
+      problems.push({ code: 'bad-date', where: at, message: `created "${since}" is not YYYY-MM-DD` })
+    }
+    if (since && when && since > when) {
+      problems.push({ code: 'bad-date', where: at, message: `created ${since} is after updated ${when}` })
+    }
+    const blockedList = dash(blocked) ? dash(blocked).split(/\s+/).filter(Boolean) : []
+    for (const key of blockedList) {
+      if (!parseKey(key)) {
+        problems.push({ code: 'bad-blocked-by', where: at, message: `blocked_by holds keys, and "${key}" is not one` })
+      }
     }
     const linkList = dash(links) ? dash(links).split(/\s+/).filter(Boolean) : []
     for (const link of linkList) {
@@ -185,17 +256,31 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
       status: status as TaskStatus,
       owner: who,
       updated: when,
+      ...(shape === 'v2' ? { created: since, blockedBy: blockedList } : {}),
       links: linkList,
     })
   }
 
-  return { lane, heading, tasks, problems }
+  return { lane, heading, tasks, problems, shape }
 }
 
-export function formatLane(lane: string, tasks: Task[]): string {
+export function formatLane(lane: string, tasks: Task[], shape: LaneShape = 'v1'): string {
   const ordered = [...tasks].sort((a, b) => keyOrder(a.id, b.id))
+  const columns = shapeColumns(shape)
   const rows = ordered.map((task) => {
-    const values = [task.id, task.title, task.status, task.owner || '-', task.updated || '-', task.links.length ? task.links.join(' ') : '-']
+    const values =
+      shape === 'v2'
+        ? [
+            task.id,
+            task.title,
+            task.status,
+            task.owner || '-',
+            task.created || '-',
+            task.updated || '-',
+            task.links.length ? task.links.join(' ') : '-',
+            task.blockedBy?.length ? task.blockedBy.join(' ') : '-',
+          ]
+        : [task.id, task.title, task.status, task.owner || '-', task.updated || '-', task.links.length ? task.links.join(' ') : '-']
     // A pipe or a newline in a cell cannot round-trip: the parser splits on the
     // first and the row ends at the second. Refuse rather than emit a row that
     // will fail to read back.
@@ -206,12 +291,33 @@ export function formatLane(lane: string, tasks: Task[]): string {
     return values.join(' | ')
   })
   return [
-    laneFileHeader(lane),
-    `| ${COLUMNS.join(' | ')} |`,
-    `| ${COLUMNS.map(() => '---').join(' | ')} |`,
+    laneFileHeader(lane, shape),
+    `| ${columns.join(' | ')} |`,
+    `| ${columns.map(() => '---').join(' | ')} |`,
     ...rows.map((row) => `| ${row} |`),
     '',
   ].join('\n')
+}
+
+/**
+ * Rewrite one lane file into v2, and say what it could not know.
+ *
+ * `created` cannot be invented: a v1 row never recorded when the work arrived,
+ * and copying `updated` into it would put a last-touched date in a first-seen
+ * column. So the column is written empty and counted, which is the honest answer
+ * and the one a memory record has to declare when it exports.
+ */
+export function toV2(lane: string, text: string, where = `labs/tasks/${lane}.md`): { text: string; rows: number; missingCreated: number } {
+  const parsed = parseLane(lane, text, where)
+  const errors = parsed.problems.filter((problem) => problem.severity !== 'warning')
+  if (errors.length) {
+    throw new Error(`${where} has ${errors.length} problem(s) an upgrade cannot repair: ${errors[0].message} [${errors[0].code}]`)
+  }
+  return {
+    text: formatLane(lane, parsed.tasks, 'v2'),
+    rows: parsed.tasks.length,
+    missingCreated: parsed.tasks.filter((task) => !task.created).length,
+  }
 }
 
 export interface LaneInput {

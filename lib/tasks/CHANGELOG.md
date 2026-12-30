@@ -2,6 +2,94 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-20
+
+The board stops being a markdown table that happens to parse. Ids are minted,
+relations are walked, and the rows leave the store as memory a second reader can
+check: tresridge reads the board, and memstruct takes it as records.
+
+### Changed (breaking, 0.4.0)
+
+- **The families are `slot`, `serial` and `human`.** `diff` was the old name for
+  `slot`, and a nonce-less key - called `legacy` - is the `human` family, which
+  this release can mint. `parseKey` returns `family: 'slot' | 'serial' | 'human'`,
+  and the exports follow: `formatSlotKey`, `formatHumanKey`, `mintSlotKeys`.
+  `formatDiffKey`, `formatLegacyKey` and `mintDiffKeys` are gone. Ids did not
+  change, so every store keeps reading every row.
+- **`id.family` replaces `id.mode`**, and both at once is refused instead of one
+  silently winning. `mode` still reads for one release (`diff` maps to `slot`) and
+  is registered in `back.json`.
+- **`id.epoch` is refused unless the store mints `slot`**, rather than ignored: a
+  counter has no use for an origin, and a knob that does nothing is a knob that
+  lies about being set.
+- **`id.numbers` gains `path`**: `lane` counts under a root lane, `path` per leaf,
+  so `PAY-STRIPE` and `PAY-CORE` share a counter only when you say so.
+
+### Added
+
+- **Lane paths.** A lane is one or more segments (`PAY-STRIPE-CHARGE`), and a key
+  in one parses back. `ambiguous-lane` refuses a lane whose last segment is five
+  base32 characters - `PAY-ZMZJX` would read as lane `PAY` plus nonce `ZMZJX` -
+  and `mint` refuses to mint into one.
+- **`id.accepts`**, what a store reads as opposed to what it mints, so a store
+  promoted from human keys to serial keys keeps reading its own history. Defaults
+  to the minted family, and the 2027 tolerance will widen it from the declaration
+  rather than a blanket rule.
+- Exports `LANE_PATH_RE`, `NONCE_RE`, `isAmbiguousLane`, `rootLane`, and
+  `--family` on `mint` (`--mode` still reads).
+
+- **`cancelled`** joins the statuses as a tombstone: the row keeps its key, and
+  counts tell abandonment from completion.
+- **`id.profile`** - `solo`, `team` or `fleet` resolves to the id knobs, and a
+  knob set beside it wins.
+- **Relations are walked.** A key in `links` is an edge: a loop is `cycle`, and a
+  `blocked` row naming no key at all is `external-blocker` (a warning, said once).
+  A sibling's key is a named blocker that cannot be walked, which is not the same
+  as naming nothing.
+- **`undeclared-family`** - a store holding a family its `id.accepts` does not
+  list gets one warning per family, not per row, with the 2027-06-01 date in it.
+  This store's own board drew it (75 serial rows under `family: slot`) and now
+  declares `"accepts": ["slot", "serial"]`.
+
+- **The v2 columns.** `created` and `blocked_by` join the lane file, and both
+  sets read: a v1 file parses as v1 and a v2 file as v2, so a store migrates lane
+  by lane. `creadev-tasks upgrade --to v2` rewrites them, refuses a file a rewrite
+  cannot repair, and reports how many rows have no creation date. `add` writes
+  `created`, `set --blocked-by` fills the new column, `fmt` keeps each file's
+  shape instead of downgrading it, and two shapes in one store is `mixed-shape`.
+  `blocked_by` holds keys only; an issue number in it is `bad-blocked-by`, because
+  a blocker the store cannot walk is a blocker the store cannot check.
+  This board migrated in the same pass: 25 lanes, 90 rows, all 90 without a
+  creation date, which the upgrade said out loud.
+
+- **tresridge reads the board.** `creadev-tasks export --tres <dir>` writes one
+  `.tres` record per row plus a `relations.json` declaring
+  `tasks.blocked_by -> tasks`, so `npx tresridge lint <dir>` proves every blocker
+  resolves. `--check` exits 1 on a stale tree. The reader seam was tried first and
+  refused virtual paths, so the export is the honest shape; ids are the key
+  lowercased (tresridge's id law) with the key kept in `key`, and a sibling repo's
+  blocker goes to `external_blocked_by` rather than posing as a dangling one.
+- **`dangling-blocker`** - `check` refuses a `blocked_by` naming a key no row
+  declares, in a lane this store owns. A sibling's key stays a reference: it is
+  elsewhere, and this store cannot say whether it resolves.
+- `tresridge@1.3.0` joins the devDependencies for the integration test, which
+  proves both gates agree: clean store exit 0, dangling blocker exit 1 from each.
+
+- **memstruct reads the board.** `creadev-tasks export --records <file>` writes
+  the rows as a memstruct store: `cancelled` becomes `deletedAt`, `blocked_by`
+  becomes `links` (a sibling's key goes to `meta.externalBlockedBy`), and the body
+  is the row itself. `createdAt` borrows `updatedAt` for rows older than the
+  column and declares it (`meta.createdAtApproximate`). `memstruct lint` passes on
+  the export; `--check` exits 1 when the store has drifted from the board.
+  `memstruct@1.0.0` joins the devDependencies for that test.
+
+### Known consequence
+
+- A truncated nonce (`T052-PAY-EJ2D`) is now a *shape-valid* human key in lane
+  `PAY-EJ2D`. The grammar cannot refuse it; the store does, as `wrong-lane` when
+  it is a row and `dangling-link` when it is a reference. A reference is not a
+  claim.
+
 ## [0.3.0] - 2026-12-28
 
 A pass over every rule that had a wrong answer when a store was larger than the

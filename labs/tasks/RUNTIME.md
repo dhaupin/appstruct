@@ -1,10 +1,12 @@
 # RUNTIME
 
 One row per task. Column order is fixed and checked. `status` is one of
-`todo`, `in progress`, `blocked`, `done`; `links` is space-separated
+`todo`, `in progress`, `blocked`, `cancelled`, `done`; `links` is space-separated
 refs. What shipped belongs in `log/<date>.md`, not in a row.
+`created` is when the row arrived and may be empty for work older than the column;
+`blocked_by` holds keys only - an issue number belongs in `links`.
 
-| id | title | status | owner | updated | links |
-| --- | --- | --- | --- | --- | --- |
-| T035-RUNTIME-70MJ2 | decide what `think` is for | todo | - | - | - |
-| T036-RUNTIME-MDMQ2 | test the state transitions | todo | - | - | - |
+| id | title | status | owner | created | updated | links | blocked_by |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| T035-RUNTIME-70MJ2 | decide what `think` is for | todo | - | - | - | - | - |
+| T036-RUNTIME-MDMQ2 | test the state transitions | todo | - | - | - | - | - |

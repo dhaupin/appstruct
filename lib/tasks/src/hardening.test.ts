@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { formatLegacyKey, isKey, isLink, keyOrder, mintDiffKeys, mintKeys, parseIdConfig, parseKey, slotFor } from './key.js'
+import { formatHumanKey, isKey, isLink, keyOrder, mintSlotKeys, mintKeys, parseIdConfig, parseKey, slotFor } from './key.js'
 import { formatLane, isError, parseLane, type Task } from './store.js'
 import { addTask, claimTask, releaseTask } from './mutate.js'
 import { readStore } from './read.js'
@@ -65,8 +65,8 @@ describe('the mint that produced TNaN', () => {
 
   it('refuses a store whose config says serial but whose rows are diff keys', () => {
     const tasks = [task({ id: 'T0Q7XA-CORE-ABCDE' })]
-    expect(() => addTask(tasks, { lane: 'CORE', title: 'x', existing: tasks.map((t) => t.id), id: { mode: 'serial' } })).toThrow(
-      /holds diff keys/,
+    expect(() => addTask(tasks, { lane: 'CORE', title: 'x', existing: tasks.map((t) => t.id), id: { family: 'serial' } })).toThrow(
+      /holds slot keys/,
     )
   })
 
@@ -110,14 +110,15 @@ describe('numbers are global or per lane, by policy', () => {
 
   it('reads the policy out of tasks.config.json, and refuses a typo', () => {
     expect(parseIdConfig({ id: { numbers: 'lane' } }).numbers).toBe('lane')
-    expect(() => parseIdConfig({ id: { numbers: 'lanes' } })).toThrow(/numbers must be "global" or "lane"/)
+    expect(() => parseIdConfig({ id: { numbers: 'lanes' } })).toThrow(/numbers must be/)
+    expect(parseIdConfig({ id: { numbers: 'path' } }).numbers).toBe('path')
   })
 })
 
-describe('legacy keys without a nonce', () => {
+describe('human keys without a nonce', () => {
   it('parses, keeps its number and formats without a trailing dash', () => {
-    expect(parseKey('T052-PAY')).toEqual({ family: 'legacy', number: '052', lane: 'PAY', id: 'T052-PAY' })
-    expect(formatLegacyKey(52, 'PAY')).toBe('T052-PAY')
+    expect(parseKey('T052-PAY')).toEqual({ family: 'human', number: '052', lane: 'PAY', id: 'T052-PAY' })
+    expect(formatHumanKey(52, 'PAY')).toBe('T052-PAY')
     expect(isKey('T052-PAY')).toBe(true)
   })
 
@@ -150,7 +151,10 @@ describe('a link can name a task, not only an issue', () => {
 
   it('still refuses prose', () => {
     expect(isLink('blocked on the other one')).toBe(false)
-    expect(isLink('T052-PAY-EJ2D')).toBe(false)
+    // A truncated nonce is a *shape-valid* human key now - lane `PAY-EJ2D` - so
+    // the grammar cannot refuse it. The resolver does: a local key that names no
+    // row is `dangling-link`, and a reference is not a claim.
+    expect(isLink('T052-PAY-EJ2D')).toBe(true)
   })
 
   it('round-trips a dependency through a lane file', () => {
@@ -196,7 +200,7 @@ describe('an allocated key is a record, not a print', () => {
   })
 
   it('adopts a reserved key with add --key instead of minting a second number', () => {
-    const { task: added } = addTask([], { lane: 'PAY', title: 'x', existing: [], key: 'T052-PAY-EJ2DK', id: { mode: 'serial' } })
+    const { task: added } = addTask([], { lane: 'PAY', title: 'x', existing: [], key: 'T052-PAY-EJ2DK', id: { family: 'serial' } })
     expect(added.id).toBe('T052-PAY-EJ2DK')
     expect(() => addTask([], { lane: 'PAY', title: 'x', existing: ['T052-PAY-EJ2DK'], key: 'T052-PAY-EJ2DK' })).toThrow(/already in the store/)
     expect(() => addTask([], { lane: 'CORE', title: 'x', existing: [], key: 'T052-PAY-EJ2DK' })).toThrow(/this row is in CORE/)
@@ -363,8 +367,8 @@ describe('an all-digit slot is stepped over, not a failure', () => {
   it('mints from the next minute instead of failing one allocation in 335', () => {
     // Minutes 32..41 are all digits (00010..00019); the first slot with a
     // letter is 42 -> 0001A.
-    const [key] = mintDiffKeys('CORE', [], { now: new Date('2026-01-01T00:32:00Z'), nonce: () => 'AAAAA' })
-    expect(parseKey(key)?.family).toBe('diff')
+    const [key] = mintSlotKeys('CORE', [], { now: new Date('2026-01-01T00:32:00Z'), nonce: () => 'AAAAA' })
+    expect(parseKey(key)?.family).toBe('slot')
     expect(key).toBe('T0001A-CORE-AAAAA')
   })
 })

@@ -33,20 +33,22 @@
  */
 
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 
 import { dayOf } from './day.js'
-import { mintDiffKeys, mintKeys, parseIdConfig, parseKey, scanKeys, type IdConfig, type IdFamily } from './key.js'
+import { mintKeys, mintSlotKeys, parseIdConfig, parseKey, scanKeys, type IdConfig, type IdFamily } from './key.js'
 import { migrateLegacy, migrationFiles } from './migrate.js'
 import { addTask, appendLog, claimTask, releaseTask, type LogEntry, updateTask } from './mutate.js'
 import { readStore } from './read.js'
 import { RESERVED_FILE, formatReserved, releaseReservation, reserve, reservedKeys } from './reserved.js'
-import { formatLane, isError, parseLane, type Problem, type Task, type TaskStatus } from './store.js'
+import { detectShape, formatLane, isError, parseLane, toV2, type LaneShape, type Problem, type Task, type TaskStatus } from './store.js'
+import { renderTres, staleTres } from './export.js'
+import { renderRecords } from './records.js'
 import { renderIndex, validateIndex, validateReports, validateReservations } from './validate.js'
 
 /** Kept beside the package version by a test, so the two cannot drift. */
-export const VERSION = '0.3.0'
+export const VERSION = '0.4.0'
 
 interface Args {
   command: string
@@ -64,14 +66,16 @@ const FLAGS: Record<string, string[]> = {
   list: ['dir', 'json', 'status', 'lane', 'owner'],
   show: ['dir'],
   add: ['dir', 'lane', 'title', 'status', 'owner', 'link', 'date', 'wall', 'key'],
-  set: ['dir', 'status', 'owner', 'title', 'link', 'date', 'wall'],
+  set: ['dir', 'status', 'owner', 'title', 'link', 'blocked-by', 'date', 'wall'],
   close: ['dir', 'link', 'date', 'wall'],
   claim: ['dir', 'owner', 'force', 'date', 'wall'],
   release: ['dir', 'date', 'wall'],
   log: ['dir', 'title', 'body', 'file', 'stdin', 'date', 'wall'],
   fmt: ['dir'],
-  mint: ['dir', 'lane', 'n', 'count', 'mode', 'scan', 'owner', 'date', 'wall'],
+  mint: ['dir', 'lane', 'n', 'count', 'family', 'mode', 'scan', 'owner', 'date', 'wall'],
   index: ['dir'],
+  upgrade: ['dir', 'to', 'date', 'wall'],
+  export: ['dir', 'tres', 'records', 'scope', 'check'],
   migrate: ['out', 'date', 'wall'],
   help: [],
 }
@@ -98,12 +102,13 @@ function parseArgs(argv: string[]): Args {
 
 /**
  * `labs/tasks/tasks.config.json` - one optional file, read by every command that
- * mints. Absent means serial, which is what every store that predates diff mode
- * is, so no repo has to add the file to keep working.
+ * mints. Absent means the team profile: a serial counter and a nonce, which is
+ * what every store predates a profile and is what `solo` upgrades from, so no
+ * repo has to add the file to keep working.
  */
 export function readIdConfig(dir: string): IdConfig {
   const path = join(dir, 'tasks.config.json')
-  if (!existsSync(path)) return { mode: 'serial', epoch: '2026-01-01', numbers: 'global' }
+  if (!existsSync(path)) return { family: 'serial', accepts: ['serial'], epoch: '2026-01-01', numbers: 'global' }
   return parseIdConfig(JSON.parse(readFileSync(path, 'utf8')), path)
 }
 
@@ -235,17 +240,19 @@ function mint(lane: string | undefined, count: number, dir: string, extra: strin
   }
   try {
     const config = readIdConfig(dir)
-    const mode = (flags.mode as IdFamily | undefined) ?? config.mode
-    if (mode !== 'serial' && mode !== 'diff') throw new Error(`--mode must be "serial" or "diff", got "${mode}"`)
+    const flagFamily = flags.family as IdFamily | undefined
+    const flagMode = flags.mode as 'serial' | 'diff' | undefined
+    if (flagFamily && flagMode) throw new Error('--family and --mode are the same knob under two names; pass one')
+    const family: IdFamily = flagFamily ?? (flagMode === 'diff' ? 'slot' : flagMode === 'serial' ? 'serial' : config.family)
     const at = today(flags)
     // Read, mint and reserve under one lock: a mint that prints a key and records
     // nothing is the race this whole file is about.
     const keys = withLock(dir, () => {
       const existing = knownKeys(dir, extra)
       const minted =
-        mode === 'diff'
-          ? mintDiffKeys(lane, existing, { count, epoch: config.epoch })
-          : mintKeys(lane, existing, { count, numbers: config.numbers })
+        family === 'slot'
+          ? mintSlotKeys(lane, existing, { count, epoch: config.epoch })
+          : mintKeys(lane, existing, { count, numbers: config.numbers, family })
       const store = readStore({ dir })
       writeAtomic(join(dir, RESERVED_FILE), formatReserved(reserve(store.reservations, minted, { owner: flags.owner ?? '', at })))
       return minted
@@ -329,6 +336,19 @@ function laneTasks(dir: string, lane: string): Task[] {
 }
 
 /**
+ * Which column set a lane is written in: the one it already uses, else the one
+ * the store uses, else v1. A writer that guesses per call would flip a v2 store
+ * back to v1 on the first edit, and the diff would look like a migration.
+ */
+function laneShape(dir: string, lane: string): LaneShape {
+  const path = join(dir, `${lane}.md`)
+  if (existsSync(path)) return detectShape(readFileSync(path, 'utf8'))
+  if (!existsSync(dir)) return 'v1'
+  const other = readdirSync(dir).find((file) => file.endsWith('.md') && file !== 'README.md')
+  return other ? detectShape(readFileSync(join(dir, other), 'utf8')) : 'v1'
+}
+
+/**
  * Write a lane only if the bytes read back clean.
  *
  * `add` used to write `TNaN-CORE-XXXXX` and exit 0; `check` then refused the
@@ -338,7 +358,7 @@ function laneTasks(dir: string, lane: string): Task[] {
  */
 function writeLane(dir: string, lane: string, tasks: Task[]): void {
   mkdirSync(dir, { recursive: true })
-  const text = formatLane(lane, tasks)
+  const text = formatLane(lane, tasks, laneShape(dir, lane))
   const parsed = parseLane(lane, text, `${dir}/${lane}.md`)
   if (parsed.problems.length) {
     throw new Error(`refusing to write a lane check would reject: ${parsed.problems[0].message} [${parsed.problems[0].code}]`)
@@ -374,10 +394,11 @@ function add(dir: string, flags: Record<string, string>, extra: string[]): numbe
         status: flags.status as TaskStatus | undefined,
         owner: flags.owner,
         updated: today(flags),
+        created: today(flags),
         links: [...(flags.link ? [flags.link] : []), ...extra],
         existing,
         taken: tasks.map((task) => task.id),
-        id: { mode: config.mode, epoch: config.epoch, numbers: config.numbers },
+        id: { family: config.family, epoch: config.epoch, numbers: config.numbers },
         key: key?.id,
       })
       writeLane(dir, lane, next)
@@ -402,12 +423,16 @@ function move(dir: string, id: string | undefined, flags: Record<string, string>
       const links = flags.link || extra.length
         ? [...new Set([...before.links, ...(flags.link ? [flags.link] : []), ...extra])]
         : undefined
+      const blockedBy = flags['blocked-by']
+        ? [...new Set([...(before.blockedBy ?? []), flags['blocked-by']])]
+        : undefined
       const { task, tasks: next } = updateTask(tasks, id, {
         title: flags.title,
         status: close ? 'done' : (flags.status as TaskStatus | undefined),
         owner: flags.owner,
         updated: today(flags),
         links,
+        blockedBy,
       })
       writeLane(dir, lane, next)
       console.log(`${task.id} ${task.status}${task.links.length ? ' ' + task.links.join(' ') : ''}`)
@@ -502,6 +527,110 @@ function log(dir: string, flags: Record<string, string>): number {
   }
 }
 
+/**
+ * Write the tresridge view: one `.tres` record per row plus the declaration.
+ *
+ * `--check` compares instead of writing and exits 1 on any difference, so a
+ * generated tree can be gated in CI rather than trusted - the alternative is a
+ * copy nobody regenerates, which is the drift the reader seam exists to avoid.
+ */
+function exportTree(dir: string, flags: Record<string, string>): number {
+  if (flags.records) return exportRecords(dir, flags)
+  const out = flags.tres
+  if (!out) return refuse('export', new Error('--tres <dir> or --records <file> is required'))
+  if (resolve(out) === resolve(dir)) return refuse('export', new Error('--tres must not be the store itself'))
+  const store = readStore({ dir })
+  const errors = store.problems.filter(isError)
+  if (errors.length) {
+    for (const problem of errors) console.error(formatProblem(problem))
+    console.error('tasks: export: refusing to export a store that does not pass check')
+    return 1
+  }
+  const tree = renderTres(store.report.tasks)
+  if (flags.check === 'true') {
+    const stale = staleTres(tree, (relative) => {
+      const path = join(out, relative)
+      return existsSync(path) ? readFileSync(path, 'utf8') : null
+    })
+    for (const relative of stale.slice(0, 5)) console.error(`tasks: export: ${relative} is stale or missing`)
+    if (stale.length) {
+      console.error(`tasks: export: ${stale.length} file(s) differ; run creadev-tasks export --tres ${out}`)
+      return 1
+    }
+    console.log(`tasks: export: ${tree.size - 1} record(s) match ${out}`)
+    return 0
+  }
+  for (const [relative, text] of tree) {
+    const path = join(out, relative)
+    mkdirSync(dirname(path), { recursive: true })
+    if (!existsSync(path) || readFileSync(path, 'utf8') !== text) writeAtomic(path, text)
+  }
+  console.log(`tasks: export wrote ${tree.size - 1} record(s) and the declaration to ${out}`)
+  return 0
+}
+
+/**
+ * Write the board as a memstruct store: one record per row, envelope in shared
+ * facts, the row itself in the body.
+ */
+function exportRecords(dir: string, flags: Record<string, string>): number {
+  const path = flags.records!
+  if (resolve(path) === resolve(join(dir, 'records.json'))) {
+    return refuse('export', new Error('--records must not be written into the store'))
+  }
+  const store = readStore({ dir })
+  const errors = store.problems.filter(isError)
+  if (errors.length) {
+    for (const problem of errors) console.error(formatProblem(problem))
+    console.error('tasks: export: refusing to export a store that does not pass check')
+    return 1
+  }
+  const text = `${JSON.stringify(renderRecords(store.report.tasks, { scope: flags.scope }), null, 2)}\n`
+  if (flags.check === 'true') {
+    if (!existsSync(path) || readFileSync(path, 'utf8') !== text) {
+      console.error(`tasks: export: ${path} is stale or missing; run creadev-tasks export --records ${path}`)
+      return 1
+    }
+    console.log(`tasks: export: ${path} matches the board`)
+    return 0
+  }
+  mkdirSync(dirname(resolve(path)), { recursive: true })
+  writeAtomic(path, text)
+  console.log(`tasks: export wrote ${store.report.tasks.length} record(s) to ${path}`)
+  return 0
+}
+
+/**
+ * Rewrite every lane file into v2, one file at a time, and refuse to touch a
+ * file whose problems a rewrite cannot repair - a half-upgraded store is worse
+ * than a v1 one, because the next reader has to guess which rule applies where.
+ */
+function upgrade(dir: string, flags: Record<string, string>): number {
+  return withLock(dir, () => {
+    const store = readStore({ dir })
+    const lanes = store.files.map((file) => file.lane).sort()
+    let changed = 0
+    let rows = 0
+    let missing = 0
+    for (const file of store.files) {
+      const result = toV2(file.lane, file.text, file.where ?? join(dir, `${file.lane}.md`))
+      rows += result.rows
+      missing += result.missingCreated
+      if (result.text !== file.text) {
+        writeAtomic(join(dir, `${file.lane}.md`), result.text)
+        changed++
+      }
+    }
+    if (existsSync(join(dir, 'README.md'))) writeAtomic(join(dir, 'README.md'), renderIndex(store.report, lanes))
+    const dated = flags.date ? ` on ${flags.date}` : ''
+    console.log(
+      `tasks: upgrade wrote ${changed} file(s), ${rows} row(s)${dated}; ` +
+        `${missing} row(s) have no created date and will export as approximate`,
+    )
+    return 0
+  })
+}
+
 function fmt(dir: string): number {
   return withLock(dir, () => {
     const store = readStore({ dir })
@@ -518,7 +647,11 @@ function fmt(dir: string): number {
     }
     let changed = 0
     for (const file of store.files) {
-      const text = formatLane(file.lane, store.report.tasks.filter((task) => task.lane === file.lane))
+      const text = formatLane(
+        file.lane,
+        store.report.tasks.filter((task) => task.lane === file.lane),
+        detectShape(file.text),
+      )
       if (text !== file.text) {
         writeAtomic(join(dir, `${file.lane}.md`), text)
         changed++
@@ -548,6 +681,9 @@ const USAGE = `creadev-tasks - the task store from a shell
   mint    --lane L [-n count] [--owner x]
   fmt     [dir]
   index   [dir]
+  upgrade [dir] --to v2          rewrite every lane into the v2 columns
+  export  [dir] --tres <dir> [--check]   write the tresridge view, or check it
+  export  [dir] --records <file> [--check]   write the board as a memstruct store
   migrate <file> --out <dir> --date YYYY-MM-DD
 
 Every command takes --dir, and --date YYYY-MM-DD or --wall "<stamp>" to pin the day.`
@@ -611,6 +747,12 @@ function main(argv: string[]): number {
       return mint(flags.lane, Number(flags.n ?? flags.count ?? 1), storeDir, flags.scan ? [flags.scan] : [], flags)
     case 'index':
       return index(dir)
+    case 'export':
+      return exportTree(dir, flags)
+    case 'upgrade': {
+      if (flags.to !== 'v2') return refuse('upgrade', new Error('--to v2 is the only upgrade there is'))
+      return upgrade(dir, flags)
+    }
     case 'migrate': {
       const source = positional[0]
       if (!source) {
