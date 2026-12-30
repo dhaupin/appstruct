@@ -254,6 +254,18 @@ function available() {
  * that is not a lane. The deep pass (keys, statuses, collisions across lanes)
  * runs the moment `lib/tasks/dist` exists, which CI guarantees.
  */
+// The two shapes a lane can be in, v1 and v2, spelled as the store spells them
+// (`COLUMNS_V1`/`COLUMNS_V2` in lib/tasks/src/store.ts). The deep pass reads the
+// columns from the built package; this pass has to hold on a fresh clone, before
+// anything is built, so the literals live here - and `gate-headers.test.ts` in
+// lib/tasks reds the moment the store's columns and these disagree. They did
+// disagree: v2 landed in the store and this file kept asking for v1, so a board
+// that was correct by the store's own rule failed the shell gate 25 times.
+const TASK_HEADERS = [
+  '| id | title | status | owner | updated | links |',
+  '| id | title | status | owner | created | updated | links | blocked_by |',
+]
+
 function checkTasks(problems) {
   const dir = join(ROOT, 'labs', 'tasks')
   if (!isDir(dir)) {
@@ -266,7 +278,7 @@ function checkTasks(problems) {
   for (const entry of files) {
     const lane = entry.name.replace(/\.md$/, '')
     if (!/^[A-Z][A-Z0-9]{1,11}$/.test(lane)) problems.push(`labs/tasks/${entry.name}: the file name is the lane (CORE, PAY, SANDWICH)`)
-    else if (!read(join(dir, entry.name)).includes('| id | title | status | owner | updated | links |')) {
+    else if (!TASK_HEADERS.some((header) => read(join(dir, entry.name)).includes(header))) {
       problems.push(`labs/tasks/${entry.name}: no task table with the fixed columns`)
     }
   }

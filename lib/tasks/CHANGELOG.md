@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-20
+
+The board stops being a markdown table that happens to parse. Ids are minted,
+relations are walked, and the rows leave the store as memory a second reader can
+check: tresridge reads the board, and memstruct takes it as records.
+
 ### Changed (breaking, 0.4.0)
 
 - **The families are `slot`, `serial` and `human`.** `diff` was the old name for
@@ -83,8 +89,6 @@
   `PAY-EJ2D`. The grammar cannot refuse it; the store does, as `wrong-lane` when
   it is a row and `dangling-link` when it is a reference. A reference is not a
   claim.
-
-## [Unreleased]
 
 ## [0.3.0] - 2026-12-28
 
