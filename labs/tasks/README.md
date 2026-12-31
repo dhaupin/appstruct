@@ -10,7 +10,7 @@ Each lane is a file with its own table and its own diff. Session notes go in
 | lane | todo | in progress | blocked | done | open |
 | --- | --- | --- | --- | --- | --- |
 | API | 1 | 1 | 0 | 0 | 2 |
-| ASSIST | 5 | 0 | 0 | 1 | 5 |
+| ASSIST | 5 | 0 | 0 | 2 | 5 |
 | AUTH | 2 | 0 | 0 | 0 | 2 |
 | CACHE | 2 | 0 | 0 | 0 | 2 |
 | CONFIG | 2 | 0 | 0 | 0 | 2 |

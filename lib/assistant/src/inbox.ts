@@ -1,11 +1,12 @@
 /**
  * The inbox: the events that wake the assistant, each exactly once.
  *
- * Three things wake it - a chat that finished, an app event, a schedule - and
- * every one of them arrives through a plain function. A source is
- * `() => Wake | Wake[] | null`, so a schedule is a function that reads a clock,
- * an app event is a function over a queue, and a bridgestruct conversation is
- * `bridgeSource(bridge, id)`.
+ * Four things wake it - a chat turn that ended, an app event, a schedule, a pull
+ * request update - and every one of them arrives through a plain function. A
+ * source is `() => Wake | Wake[] | null`, so a schedule is a function that reads a
+ * clock, an app event is a function over a queue, a PR update is a function over
+ * a webhook queue, and a bridgestruct conversation is `bridgeSource(bridge, id)`.
+ * `sources.ts` builds each of the four from the event a caller actually has.
  *
  * **One dedupe rule.** An event's identity is `kind:id`, and the inbox remembers
  * every identity it has drained. Two sources reporting the same event wake the
@@ -18,7 +19,7 @@
  * exists to prevent.
  */
 
-export type WakeKind = 'chat' | 'app' | 'schedule' | 'bridge'
+export type WakeKind = 'chat' | 'app' | 'schedule' | 'bridge' | 'pr'
 
 export interface Wake {
   /** Stable across polls and sources. The same event wakes the assistant once. */

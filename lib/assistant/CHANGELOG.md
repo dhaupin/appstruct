@@ -5,6 +5,63 @@ Versions follow the repo release lane: one tag per package, `<name>@<version>`.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-31
+
+### Added
+
+- **The traveller vocabulary, read by name.** `readTraveller` places a vant `tr/1`
+  envelope, a pipestruct permission set (a plain map or a registry with
+  `get`/`has`/`keys`), a bridgestruct org/role policy with a lease and a budget,
+  and the minimal `can(tool)` contract this frame started with. It normalises all
+  four into the three questions a permission actually answers - who the assistant
+  speaks for, what object it may touch, what it may spend - and refuses what it
+  cannot place: no identity is `traveller/no-identity`, a lease stamp that will
+  not parse is `traveller/lease-expired`, a tool the set never mentions is
+  `traveller/no-permission` rather than a quiet allow.
+- **A closed refusal registry.** `REFUSALS` names every way the frame says no,
+  and `refusal(code, detail)` is the only way to build one. A refusal is
+  `{ ok: false, code, reason }`, so a caller branches on the code and a person
+  reads the sentence.
+- **Receipts.** `createMemoryReceipts()` keeps what ran, where it landed, how long
+  it took and whether it was ok or refused. Durations are monotonic, so a clock
+  step cannot make a write look like it took -3ms.
+- **Caps and continuation.** `runner.status()` reports turns used, the cap the
+  provider exposed and whether the reply was capped. `continue()` is a `send` with
+  a continuation flag, so policy and dry run apply to it. `maxContinues` and
+  `maxDepth` are bounded and opt-in (both default to 0, which refuses to continue
+  at all); each continuation is a receipt, and hitting a limit stops the chain and
+  asks a person.
+- **The loop breaker.** `detectLoop(turns, { thresholds })` is a pure function over
+  a turn stream that trips on the same answer `repeats` times or the same tools
+  `sameTools` times inside a rolling window. The runner keeps the window, marks the
+  lane `looping`, writes a receipt, and in `stop` mode refuses `continue` until a
+  person calls `clearLoop(thread, by)`. Warn-only by default, and the thresholds
+  are read from a pipestruct policy when one is present.
+- **Grants for outward actions.** `grantPolicy(grant)` gates send, PR, comment and
+  task before `plan`, so a refused or revoked grant never reaches a provider.
+- **Wakes for the four events.** `scheduleWake`, `appWake`, `chatTurnWake` and
+  `prUpdateWake` build a wake from the event a caller has, with the id the dedupe
+  needs and the small payload a person needs.
+- **`memory.forget` and `scratchpadTools`.** A note can be removed completely, and
+  the pad can be read, appended to and cleared by the model. The pad is now
+  bounded (`maxChars`, default 4000) and reads as a page, not a chat log.
+- **Belt receipts, timeouts and idempotency.** Every tool call leaves a receipt;
+  `timeoutMs` turns a hang into `tool/timeout`; an `idempotencyKey` runs a commit
+  once and replays its output; an unknown tool name is a refusal result.
+
+### Changed
+
+- `PolicyVerdict`'s failure arm is a `Refusal`: `{ ok: false, code, reason }`. A
+  caller that read `reason` is unaffected; a caller that produced one must name a
+  code.
+- `Toolbelt.call`/`plan` no longer throw on an unknown tool name or a policy
+  refusal; they return a refused result.
+- `travellerPolicy` now reads a traveller by shape rather than demanding
+  `can(name)` outright. A traveller with no identity is refused instead of read as
+  allow, which is the one behaviour change an adopter could notice.
+- `Policy.check` takes an optional context (`args`, `thread`, `dryRun`), so a
+  policy can see the object a call would touch.
+
 ## [0.1.1] - 2026-12-31
 
 ### Changed
