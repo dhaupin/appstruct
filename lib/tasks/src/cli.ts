@@ -84,6 +84,15 @@ const FLAGS: Record<string, string[]> = {
   help: [],
 }
 
+/**
+ * The flags that are true by presence. Everything else takes a value, and a
+ * missing one is an error: `--claim` with nothing after it used to arrive as the
+ * string "true", so `next --claim ""` claimed a row for an owner named `true`
+ * and `set --owner ""` wrote one. An empty value is a value, and a flag that
+ * needs one has to say so.
+ */
+const BOOLEAN_FLAGS = new Set(['json', 'force', 'strict', 'stdin', 'check'])
+
 function parseArgs(argv: string[]): Args {
   const [command = 'check', ...rest] = argv
   const positional: string[] = []
@@ -103,10 +112,14 @@ function parseArgs(argv: string[]): Args {
     if (arg.startsWith('--')) {
       const [name, inline] = arg.slice(2).split('=')
       if (inline !== undefined) put(name, inline)
-      else if (rest[i + 1] && !rest[i + 1].startsWith('-')) put(name, rest[++i])
-      else put(name, 'true')
+      else if (rest[i + 1] !== undefined && !rest[i + 1].startsWith('-')) put(name, rest[++i])
+      else if (BOOLEAN_FLAGS.has(name)) put(name, 'true')
+      else throw new Error(`--${name} needs a value`)
     } else if (arg.startsWith('-') && arg.length === 2) {
-      put(arg.slice(1), rest[++i] ?? 'true')
+      const name = arg.slice(1)
+      if (rest[i + 1] !== undefined && !rest[i + 1].startsWith('-')) put(name, rest[++i])
+      else if (BOOLEAN_FLAGS.has(name)) put(name, 'true')
+      else throw new Error(`-${name} needs a value`)
     } else {
       positional.push(arg)
     }
@@ -441,7 +454,13 @@ function refreshIndex(dir: string): void {
  */
 function record(flags: Record<string, string>, type: string, data: Record<string, unknown>): void {
   if (!flags.journal) return
-  const journal = createJournal({ path: flags.journal })
+  const journal = (() => {
+    try {
+      return createJournal({ path: flags.journal })
+    } catch (error) {
+      throw new Error(`--journal ${flags.journal}: ${(error as Error).message}`)
+    }
+  })()
   try {
     journal.append(type, data)
   } finally {
@@ -470,7 +489,7 @@ const rowOf = (task: Task): Record<string, unknown> => ({
 })
 
 function refuse(command: string, error: unknown): number {
-  console.error(`tasks: ${command}: ${(error as Error).message}`)
+  console.error(`tasks: ${command ? `${command}: ` : ''}${(error as Error).message}`)
   return 2
 }
 
@@ -553,7 +572,7 @@ function claim(dir: string, id: string | undefined, flags: Record<string, string
   if (!id) return refuse('claim', new Error('a task key is required, e.g. T052-PAY-EJ2DK'))
   const lane = parseKey(id)?.lane
   if (!lane) return refuse('claim', new Error(`"${id}" is not a task key`))
-  if (!flags.owner) return refuse('claim', new Error('--owner is required'))
+  if (flags.owner === undefined || flags.owner.trim() === '') return refuse('claim', new Error('--owner is required'))
   try {
     return withLock(dir, () => {
       const tasks = requireLane(dir, lane)
@@ -632,6 +651,9 @@ function nextUp(dir: string, flags: Record<string, string>): number {
   const limit = flags.limit === undefined ? undefined : Number(flags.limit)
   if (limit !== undefined && (!Number.isInteger(limit) || limit < 0)) {
     return refuse('next', new Error(`--limit takes a whole number, and "${flags.limit}" is not one`))
+  }
+  if (flags.claim !== undefined && flags.claim.trim() === '') {
+    return refuse('next', new Error('--claim needs an owner, e.g. --claim runner-1'))
   }
   if (!flags.claim) {
     const result = nextTasks(store.report.tasks, { lane, limit })
@@ -866,7 +888,7 @@ function main(argv: string[]): number {
   try {
     parsed = parseArgs(argv)
   } catch (error) {
-    return refuse('tasks', error)
+    return refuse('', error)
   }
   const { command, positional, flags } = parsed
   const allowed = FLAGS[command]

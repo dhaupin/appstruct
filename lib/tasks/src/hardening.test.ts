@@ -887,3 +887,62 @@ describe('the index counts what the lanes hold', () => {
     expect(text).toContain('| PAY | 1 | 0 | 0 | 0 | 1 | 1 |')
   })
 })
+
+describe('a flag that needs a value says so', () => {
+  const store = (dir: string): string => {
+    const at = join(dir, 'tasks')
+    mkdirSync(at, { recursive: true })
+    writeFileSync(
+      join(at, 'PAY.md'),
+      [
+        '# PAY',
+        '',
+        '| id | title | status | owner | updated | links |',
+        '| --- | --- | --- | --- | --- | --- |',
+        '| T001-PAY-11111 | first | todo | - | 2026-12-20 | - |',
+        '',
+      ].join('\n'),
+    )
+    return at
+  }
+
+  // `--claim` with nothing after it arrived as the string "true", so a runner
+  // could take a row for an owner named `true` and never match it again.
+  it('refuses --claim with no value instead of claiming for an owner named true', () => {
+    const at = store(scratch())
+    expect(main(['next', at, '--claim'])).toBe(2)
+    expect(main(['next', at, '--claim', ''])).toBe(2)
+    expect(readFileSync(join(at, 'PAY.md'), 'utf8')).toContain('| todo | - |')
+  })
+
+  it('refuses an empty owner on claim', () => {
+    const at = store(scratch())
+    expect(main(['claim', 'T001-PAY-11111', '--owner', '', '--dir', at])).toBe(2)
+  })
+
+  // An empty value is a value: `set --owner ""` means nobody owns it, which is
+  // what release does, not an owner called `true`.
+  it('reads an empty value as empty, not as true', () => {
+    const dir = scratch()
+    const at = store(dir)
+    expect(main(['claim', 'T001-PAY-11111', '--owner', 'runner-1', '--dir', at])).toBe(0)
+    expect(main(['set', 'T001-PAY-11111', '--owner', '', '--dir', at])).toBe(0)
+    expect(readFileSync(join(at, 'PAY.md'), 'utf8')).toContain('| in progress | - |')
+  })
+
+  it('keeps the flags that are true by presence working', () => {
+    const dir = scratch()
+    const at = store(dir)
+    expect(main(['next', at, '--json'])).toBe(0)
+    expect(main(['claim', 'T001-PAY-11111', '--owner', 'runner-1', '--force', '--dir', at])).toBe(0)
+  })
+
+  // The lane is written before the event on purpose, so a journal that cannot be
+  // written fails the command and leaves the row on disk for the next reader.
+  it('names the journal it cannot write, and leaves the row written', () => {
+    const dir = scratch()
+    const at = store(dir)
+    expect(main(['claim', 'T001-PAY-11111', '--owner', 'runner-1', '--dir', at, '--journal', join(dir, 'missing', 'events.jsonl')])).toBe(2)
+    expect(readFileSync(join(at, 'PAY.md'), 'utf8')).toContain('| in progress | runner-1 |')
+  })
+})
