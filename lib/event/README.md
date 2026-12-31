@@ -70,6 +70,22 @@ leaves a partial final line; `read()` reports `torn: true` and skips it. A bad
 line anywhere else is corruption and throws `JournalCorruptError` — pass
 `{ strict: false }` to get what it can and a `skipped` count instead.
 
+**The next append repairs the boundary.** Left alone, a new event would land on
+the end of the partial line and weld the two into the corrupt line the format
+refuses. So before its first write a journal completes the tail if it is a whole
+event that only lost its newline, and drops it if the write never finished. The
+sequence stays continuous either way: a dropped write is an event nobody could
+have read.
+
+**One writer per file.** `lastSeq()` is read once, at open, so two journals on
+one path both start at the same number and collide. Serialise writers yourself
+(`@creadev.org/lock` does this for the task store).
+
+**Durable against a process, not a power cut.** Each event is one `writeSync`:
+it survives the process dying, and it sits in the page cache until the kernel
+flushes. That is the right trade for a job log; a ledger that must survive the
+machine needs `fsync` per event, which this does not do.
+
 **Serialise before writing.** A cyclic value throws in `JSON.stringify` before
 the descriptor is touched, so a rejected event cannot leave half a line behind
 for the next replay to choke on.

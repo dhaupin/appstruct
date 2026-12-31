@@ -13,6 +13,9 @@
 - `--json` on `add`, `claim`, `release`, `set` and `close` prints the row that was
   written, rather than a line about it.
 
+- The index gives `cancelled` a column once a lane has one. It used to count
+  nothing: a lane of abandoned rows summed to zero in every column and read as an
+  empty lane. A store with no cancelled rows keeps the same index byte for byte.
 - Every write now refreshes the store's generated index, so `check --strict` does
   not fail on a README the writer left behind. A new store gets one on its first
   write.

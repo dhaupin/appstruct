@@ -15,7 +15,7 @@ beyond what it declares.
 
 `EventEmitter`, `EventHandler`, `EventOptions`, `JournalCorruptError`, `PubSub`, `Queue`, `QueueJob`, `createEvent`, `createJournal`, `createPubSub`, `createQueue`
 
-12 test(s).
+14 test(s).
 
 ## Depends on
 

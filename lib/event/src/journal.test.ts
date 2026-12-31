@@ -77,6 +77,45 @@ describe('the journal', () => {
     expect(read.skipped).toBe(0);
   });
 
+  // The torn tail is the crash artifact the format tolerates. Appending onto it
+  // would weld the next event to the partial line and turn a tolerated tail into
+  // the corrupt line the format refuses, so the boundary is repaired first.
+  it('drops a killed write instead of welding the next event to it', () => {
+    const path = journalPath();
+    const journal = createJournal({ path });
+    journal.append('a', 1);
+    journal.append('b', 2);
+    journal.close();
+    appendFileSync(path, '{"seq":3,"at":99,"ty');
+
+    const next = createJournal({ path });
+    const event = next.append('c', 3);
+    next.close();
+
+    expect(event.seq).toBe(3);
+    const read = createJournal({ path }).read();
+    expect(read.events.map((e) => e.type)).toEqual(['a', 'b', 'c']);
+    expect(read.events.map((e) => e.seq)).toEqual([1, 2, 3]);
+    expect(read.torn).toBe(false);
+    expect(read.skipped).toBe(0);
+  });
+
+  // A write that completed but lost its newline is a whole event, and dropping
+  // it would leave a hole in the sequence a reader had already been promised.
+  it('keeps a whole event whose newline was lost', () => {
+    const path = journalPath();
+    writeFileSync(path, '{"seq":1,"at":5,"type":"a","data":1}\n{"seq":2,"at":6,"type":"b","data":2}');
+
+    const journal = createJournal({ path });
+    const event = journal.append('c', 3);
+    journal.close();
+
+    expect(event.seq).toBe(3);
+    const read = createJournal({ path }).read();
+    expect(read.events.map((e) => e.type)).toEqual(['a', 'b', 'c']);
+    expect(read.torn).toBe(false);
+  });
+
   it('throws on a corrupt line in the middle', () => {
     const path = journalPath();
     const journal = createJournal({ path });

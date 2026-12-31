@@ -110,10 +110,12 @@ creadev-tasks show T0FW2               # one answer, or an error naming the matc
 what a careful read of one file cannot: a duplicate key, one serial number claimed
 twice (across one lane or two - a slot is not a claim, so two diff keys may share
 one), a report citing a task nobody allocated, a key filed under the wrong lane, a
-status outside the four.
+status outside the five - and `cancelled` counted apart from `done`, so an
+abandoned row is not a shipped one.
 
 It also holds the generated index against the rows, so a summary cannot outlive
-the table it summarises. `fmt` repairs what a rewrite can fix - row order, the
+the table it summarises - including a `cancelled` column, which appears only once
+a lane has one. `fmt` repairs what a rewrite can fix - row order, the
 index - and refuses what it cannot.
 
 ## Driving it from another program
