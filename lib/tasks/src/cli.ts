@@ -37,7 +37,7 @@ import { dirname, join, resolve } from 'node:path'
 
 
 import { dayOf } from './day.js'
-import { mintKeys, mintSlotKeys, parseIdConfig, parseKey, scanKeys, type IdConfig, type IdFamily } from './key.js'
+import { LANE_RE, mintKeys, mintSlotKeys, parseIdConfig, parseKey, scanKeys, type IdConfig, type IdFamily } from './key.js'
 import { migrateLegacy, migrationFiles } from './migrate.js'
 import { addTask, appendLog, claimTask, releaseTask, type LogEntry, updateTask } from './mutate.js'
 import { readStore } from './read.js'
@@ -76,7 +76,7 @@ const FLAGS: Record<string, string[]> = {
   index: ['dir'],
   upgrade: ['dir', 'to', 'date', 'wall'],
   export: ['dir', 'tres', 'records', 'scope', 'check'],
-  migrate: ['out', 'date', 'wall'],
+  migrate: ['out', 'date', 'wall', 'lane'],
   help: [],
 }
 
@@ -310,24 +310,44 @@ function index(dir: string): number {
   return store.problems.filter(isError).length ? 1 : 0
 }
 
-function migrate(source: string, out: string, date: string): number {
+function migrate(source: string, out: string, date: string, open: string | undefined): number {
   const text = readFileSync(source, 'utf8')
   const migration = migrateLegacy(text, date)
   for (const problem of migration.problems) console.error(`tasks: ${source}: ${problem}`)
-  if (migration.refusal !== null) {
+
+  if (migration.refusal !== null && !open) {
     console.error(`tasks: migrate: ${source}: ${migration.refusal}`)
+    console.error('tasks: migrate: pass --lane <LANE> to carry the prose and open that lane for the open work')
     return 1
   }
-  const files = migrationFiles(migration)
+
+  // Every other repo in this family keeps a session log, not a table: prose is
+  // all it has. `--lane` is how that history comes across without a hand copy -
+  // the sections land in log/<date>.md and the named lane starts empty, which is
+  // a store the gate can read.
+  const lanes = { ...migration.lanes }
+  if (open) {
+    if (!LANE_RE.test(open)) {
+      console.error(`tasks: migrate: "${open}" is not a lane name (LIB, PAY, BRIDGE)`)
+      return 2
+    }
+    lanes[open] = lanes[open] ?? []
+  }
+
+  const files = migrationFiles({ ...migration, lanes })
   for (const file of files) {
     const target = join(out, file.path)
     mkdirSync(dirname(target), { recursive: true })
     writeAtomic(target, file.text)
     console.log(`tasks: wrote ${target}`)
   }
-  const lanes = Object.keys(migration.lanes).length
-  console.log(`tasks: migrated ${lanes} lane(s), ${migration.logs.length} log entr(ies) from ${source}`)
-  return 0
+  console.log(
+    `tasks: migrated ${Object.keys(lanes).length} lane(s), ${migration.logs.length} log entr(ies) from ${source}`,
+  )
+  // A store whose very first `check` already warns is a store an adopter closes.
+  // The index is generated, so migration writes it and the result is a directory
+  // that passes `check --strict` with nothing else run.
+  return index(out)
 }
 
 /** `--date` is a literal day (a backfill); otherwise the day comes from the stamp. */
@@ -706,7 +726,7 @@ const USAGE = `creadev-tasks - the task store from a shell
   upgrade [dir] --to v2          rewrite every lane into the v2 columns
   export  [dir] --tres <dir> [--check]   write the tresridge view, or check it
   export  [dir] --records <file> [--check]   write the board as a memstruct store
-  migrate <file> --out <dir> --date YYYY-MM-DD
+  migrate <file> --out <dir> --date YYYY-MM-DD [--lane LANE]
 
 Every command takes --dir, and --date YYYY-MM-DD or --wall "<stamp>" to pin the day.`
 
@@ -793,7 +813,7 @@ function main(argv: string[]): number {
       } catch (error) {
         return refuse('migrate', error)
       }
-      return migrate(source, flags.out ?? 'labs/tasks', day)
+      return migrate(source, flags.out ?? 'labs/tasks', day, flags.lane)
     }
     case 'help':
       process.stdout.write(`${USAGE}\n`)

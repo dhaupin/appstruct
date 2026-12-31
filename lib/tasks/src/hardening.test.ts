@@ -632,3 +632,79 @@ describe('what a cell cannot hold', () => {
     expect(() => appendLog(null, '2026-12-20', { heading: 'one\ntwo', body: 'prose' })).toThrow(/one line/)
   })
 })
+
+describe('a session log becomes a store', () => {
+  const sessionLog = (dir: string): string => {
+    const source = join(dir, 'TASKS.md')
+    writeFileSync(
+      source,
+      [
+        '# Tasks',
+        '',
+        'The rolling work log. Every session appends a dated entry.',
+        '',
+        '## Initial stamp',
+        '',
+        '- Stamped from the shell.',
+        '',
+        '## 2026-12-30 - Round 6',
+        '',
+        '- Found the installed CLI was a silent no-op.',
+        '',
+      ].join('\n'),
+    )
+    return source
+  }
+
+  // Every repo in this family keeps a session log, not a table. Refusing it
+  // meant the prose had to be copied by hand, which is how history gets lost.
+  it('carries the prose and opens the lane the adopter names', () => {
+    const dir = scratch()
+    const source = sessionLog(dir)
+    const out = join(dir, 'tasks')
+    expect(main(['migrate', source, '--out', out, '--date', '2026-12-30', '--lane', 'BRIDGE'])).toBe(0)
+    expect(readFileSync(join(out, 'BRIDGE.md'), 'utf8')).toContain('| id | title | status |')
+    const log = readFileSync(join(out, 'log', '2026-12-30.md'), 'utf8')
+    expect(log).toContain('## 2026-12-30 - Round 6')
+    expect(log).toContain('silent no-op')
+    expect(log).toContain('## Initial stamp')
+    expect(main(['check', '--dir', out, '--strict'])).toBe(0)
+  })
+
+  // memstruct opens with the paragraph that says what the file is for, before
+  // any heading. Reading only inside sections dropped it without a word.
+  it('keeps the prose that sits before the first heading', () => {
+    const dir = scratch()
+    const source = join(dir, 'TASKS.md')
+    writeFileSync(
+      source,
+      '# labs/TASKS.md - memstruct\n\n**2026-11-03 - the gate earned its teeth.** It had stopped biting.\n\n## 2026-12-30 - Round 6\n\n- Something shipped.\n',
+    )
+    expect(main(['migrate', source, '--out', join(dir, 'tasks'), '--date', '2026-12-20', '--lane', 'MEM'])).toBe(0)
+    const log = readFileSync(join(dir, 'tasks', 'log', '2026-12-20.md'), 'utf8')
+    expect(log).toContain('the gate earned its teeth')
+    expect(log).toContain('It had stopped biting')
+    // The file's own H1 is not prose; the log brings its own.
+    expect(log).not.toContain('labs/TASKS.md - memstruct')
+  })
+
+  it('refuses without --lane and names the flag that would carry it', () => {
+    const dir = scratch()
+    const source = sessionLog(dir)
+    const errors: string[] = []
+    const error = console.error
+    console.error = (...args: unknown[]) => void errors.push(args.join(' '))
+    try {
+      expect(cliMain(['migrate', source, '--out', join(dir, 'tasks'), '--date', '2026-12-30'])).toBe(1)
+    } finally {
+      console.error = error
+    }
+    expect(errors.join('\n')).toContain('--lane')
+  })
+
+  it('refuses a lane name that is not one', () => {
+    const dir = scratch()
+    const source = sessionLog(dir)
+    expect(main(['migrate', source, '--out', join(dir, 'tasks'), '--date', '2026-12-30', '--lane', 'not a lane'])).toBe(2)
+  })
+})

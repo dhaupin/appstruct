@@ -118,6 +118,10 @@ export function migrateLegacy(text: string, runDate: string): Migration {
   let section: { date: string; heading: string } | null = null
   let heading: string | null = null
   let buffer: string[] = []
+  // A file's opening prose sits before the first heading, and the oldest repos in
+  // this family open with the paragraph that says what the file is for. Reading
+  // only inside sections dropped it without a word.
+  const preamble: string[] = []
 
   const flush = () => {
     if (section) {
@@ -161,6 +165,7 @@ export function migrateLegacy(text: string, runDate: string): Migration {
 
     if (!line.trim().startsWith('|')) {
       if (section || heading) buffer.push(line)
+      else if (!/^#\s/.test(line)) preamble.push(line)
       continue
     }
 
@@ -198,6 +203,9 @@ export function migrateLegacy(text: string, runDate: string): Migration {
     })
   }
   flush()
+
+  const opening = preamble.join('\n').trim()
+  if (opening) logs.push({ date: runDate, body: opening })
 
   if (carried.length) {
     logs.push({

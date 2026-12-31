@@ -186,8 +186,10 @@ Another line.
     const migration = migrateLegacy(legacy, '2026-12-21')
     expect(Object.keys(migration.lanes).sort()).toEqual(['CORE', 'PAY', 'SITE'])
     expect(migration.lanes.CORE[0]).toMatchObject({ id: 'T001-CORE-8Y0TP', status: 'done', links: [] })
+    // The intro above the table is prose too, so it is a third entry - filed
+    // under the run date, the way every undated line is.
     const dates = migration.logs.map((log) => log.date).sort()
-    expect(dates).toEqual(['2026-12-20', '2026-12-21'])
+    expect(dates).toEqual(['2026-12-20', '2026-12-21', '2026-12-21'])
   })
 
   it('carries the notes column into the log rather than dropping it', () => {
@@ -228,8 +230,10 @@ Dated work.
     expect(bodies).toContain('## Initial stamp')
     expect(bodies).toContain('replace the landing')
     expect(bodies).toContain('2026-12-20')
-    // The intro describes the file being retired, not the work, so it is not carried.
-    expect(bodies).not.toContain('An intro that describes the old file')
+    // The intro describes the file being retired rather than the work, and it is
+    // still carried: a migration that decides which prose was worth keeping is a
+    // migration that loses the paragraph saying why the repo exists.
+    expect(bodies).toContain('An intro that describes the old file')
   })
 
   it('normalises the status spellings a hand writes', () => {
