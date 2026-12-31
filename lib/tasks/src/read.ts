@@ -16,7 +16,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { DEFAULT_EPOCH, LANE_RE, parseIdConfig, type IdConfig } from './key.js'
-import { type LaneInput } from './store.js'
+import { isRealDate, type LaneInput } from './store.js'
 import { type StoreReport, validateStore } from './validate.js'
 import { RESERVED_FILE, parseReserved, type Reservation } from './reserved.js'
 
@@ -131,6 +131,9 @@ export function readStore(options: ReadStoreOptions): ReadStore {
       const parsed = parseReserved(value, `${label}/${RESERVED_FILE}`)
       reservations = parsed.reservations
       for (const message of parsed.problems) problems.push({ code: 'bad-reserved', where: `${label}/${RESERVED_FILE}`, message })
+      for (const message of parsed.warnings) {
+        problems.push({ code: 'duplicate-seq', where: `${label}/${RESERVED_FILE}`, severity: 'warning', message })
+      }
     }
   }
 
@@ -140,7 +143,7 @@ export function readStore(options: ReadStoreOptions): ReadStore {
       if (!entry.endsWith('.md')) continue
       const date = entry.replace(/\.md$/, '')
       const where = `${label}/log/${entry}`
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      if (!isRealDate(date)) {
         problems.push({ code: 'bad-log-name', where, message: 'a log file is named for its date: 2026-12-21.md' })
         continue
       }

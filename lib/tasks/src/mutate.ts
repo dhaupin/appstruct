@@ -9,7 +9,7 @@
  */
 
 import { isLink, mintKeys, mintSlotKeys, parseKey, type IdFamily, type NumbersPolicy } from './key.js'
-import { DATE_RE, STATUSES, cellIsClean, type Task, type TaskStatus } from './store.js'
+import { STATUSES, cellIsClean, isRealDate, type Task, type TaskStatus } from './store.js'
 
 export interface AddInput {
   lane: string
@@ -72,9 +72,19 @@ const cleanCell = (value: string, field: string): string => {
   // sequence is a terminal hijack and a bidi override is a filename that reads
   // as something else. Refusing by name is the only honest answer.
   if (!cellIsClean(trimmed)) {
-    throw new Error(`a ${field} holds a control or bidi character (U+0000-U+001F, U+007F-U+009F, U+200B-U+200F, U+202A-U+202E, U+2066-U+2069, U+FEFF)`)
+    throw new Error(
+      `a ${field} holds a control or bidi character, or one that renders invisibly (U+0000-U+001F, U+007F-U+009F, U+00AD, U+061C, U+180E, U+200B-U+200F, U+2028-U+202E, U+2060-U+2069, U+FEFF)`,
+    )
   }
   return trimmed
+}
+
+const cleanOwner = (owner: string): string => {
+  const who = cleanCell(owner, 'owner')
+  // `-` is what the table writes for "nobody", so an owner of `-` reads back as
+  // empty. A claim that vanishes on the next read is worse than a refusal.
+  if (who === '-') throw new Error('an owner cannot be "-": the table writes "-" for an empty owner')
+  return who
 }
 
 const cleanTitle = (title: string): string => {
@@ -93,7 +103,7 @@ const cleanStatus = (status: string | undefined, fallback: TaskStatus): TaskStat
 
 const cleanDate = (date: string | undefined): string => {
   if (date === undefined || date === '') return ''
-  if (!DATE_RE.test(date)) throw new Error(`"${date}" is not YYYY-MM-DD`)
+  if (!isRealDate(date)) throw new Error(`"${date}" is not a real YYYY-MM-DD date`)
   return date
 }
 
@@ -152,7 +162,7 @@ export function addTask(tasks: Task[], input: AddInput): { task: Task; tasks: Ta
     lane: input.lane,
     title,
     status,
-    owner: cleanCell(input.owner ?? '', 'owner'),
+    owner: cleanOwner(input.owner ?? ''),
     updated: cleanDate(input.updated),
     ...(input.created === undefined ? {} : { created: cleanDate(input.created) }),
     links: cleanLinks(input.links),
@@ -169,7 +179,7 @@ export function updateTask(tasks: Task[], id: string, patch: Update): { task: Ta
     ...before,
     title: patch.title === undefined ? before.title : cleanTitle(patch.title),
     status: cleanStatus(patch.status, before.status),
-    owner: patch.owner === undefined ? before.owner : cleanCell(patch.owner, 'owner'),
+    owner: patch.owner === undefined ? before.owner : cleanOwner(patch.owner),
     updated: patch.updated === undefined ? before.updated : cleanDate(patch.updated),
     links: patch.links === undefined ? before.links : cleanLinks(patch.links),
     blockedBy: patch.blockedBy === undefined ? before.blockedBy : cleanBlockedBy(patch.blockedBy),
@@ -201,7 +211,7 @@ export function claimTask(
   const index = tasks.findIndex((task) => task.id === id)
   if (index < 0) throw new Error(`no task ${id} in this lane`)
   const before = tasks[index]
-  const who = cleanCell(owner, 'owner')
+  const who = cleanOwner(owner)
   if (!who) throw new Error('a claim needs an owner')
   if (before.status === 'done') throw new Error(`${id} is done; reopen it with "set --status todo" before claiming`)
   if (before.owner && before.owner !== who && !options.force) {
@@ -238,10 +248,13 @@ export interface LogEntry {
  * the other wrote.
  */
 export function appendLog(existing: string | null, date: string, entry: LogEntry): string {
-  if (!DATE_RE.test(date)) throw new Error(`"${date}" is not YYYY-MM-DD`)
+  if (!isRealDate(date)) throw new Error(`"${date}" is not a real YYYY-MM-DD date`)
   const body = entry.body.trim()
   if (!body) throw new Error('a log entry needs a body')
   if (body.startsWith('#')) throw new Error('the body is prose; use --title for the heading')
+  // A heading is the line above the prose. A newline in it writes a second line
+  // into the file and splits one entry into two.
+  if (entry.heading && /[\r\n]/.test(entry.heading)) throw new Error('a log heading is one line')
   const block = entry.heading ? `## ${entry.heading.trim()}\n\n${body}\n` : `${body}\n`
   if (existing === null || existing.trim() === '') return `# ${date}\n\n${block}`
   if (!existing.split('\n').some((line) => line.trim() === `# ${date}`)) {

@@ -69,13 +69,25 @@ import { validateStore, parseLane, formatLane, mintKeys } from '@creadev.org/tas
 - **owner, updated, links** - optional; `-` when absent. `links` are refs like
   `#25`, `vant#809`, `dhaupin/appstruct#26`, a task key (`T052-PAY-EJ2DK`) or a
   sibling repo's key (`vant:T009-PAY-11111`), so one task can name what it
+<<<<<<< HEAD
   blocks on. Because a key is a real edge, `check` walks them: a loop is
   `cycle`, and a `blocked` row that names no key at all is `external-blocker` -
   allowed, and said once, so nobody reads `blocked` as "someone is on it".
-- A cell holds no control or bidi character. `list` prints titles to a terminal
-  and a docs site renders them, so an escape sequence is a terminal hijack and a
-  right-to-left override is a filename that reads backwards. `add` refuses both,
-  `fmt` refuses to emit them, and `check` reports `control-char`.
+=======
+  blocks on. A key in one of this store's own lanes has to land on a row:
+  `check` reports `dangling-link` when it does not, and `--strict` fails on it.
+  A sibling repo's key is a reference and is not graded.
+>>>>>>> cd9824a (fix(tasks): land the edges, read the BOMs, and keep a merge passing)
+- A cell holds no control or bidi character, and nothing that renders invisibly:
+  U+0000-U+001F, U+007F-U+009F, U+00AD, U+061C, U+180E, U+200B-U+200F,
+  U+2028-U+202E, U+2060-U+2069, U+FEFF. `list` prints titles to a terminal and a
+  docs site renders them, so an escape sequence is a terminal hijack, a
+  right-to-left override is a filename that reads backwards, and U+2028 ends a
+  line in a renderer without ending one in the file. `add` refuses them, `fmt`
+  refuses to emit them, and `check` reports `control-char`.
+- A date is a day that exists. `updated`, a `log/<date>.md` name, a `## <date>`
+  section in a migration and a reservation's `at` are checked by round trip, so
+  `2026-02-30` is refused rather than rolled over to March 2 by `Date`.
 - The **column order is checked**. A parser that guesses turns a misplaced pipe
   into a silently wrong status, and a wrong status is the one thing this file
   exists to get right.

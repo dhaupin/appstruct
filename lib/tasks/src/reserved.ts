@@ -13,7 +13,7 @@
  * clock is not a fact, and a lease that orders by one inherits the dilation.
  */
 
-import { DATE_RE } from './store.js'
+import { isRealDate } from './store.js'
 import { parseKey } from './key.js'
 
 export const RESERVED_FILE = 'reserved.json'
@@ -34,14 +34,21 @@ export interface Reservation {
 const isState = (value: unknown): value is ReservationState => value === 'held' || value === 'released'
 
 /** Read the file's entries, keeping the ones that are shaped like a reservation. */
-export function parseReserved(raw: unknown, where = RESERVED_FILE): { reservations: Reservation[]; problems: string[] } {
+export function parseReserved(
+  raw: unknown,
+  where = RESERVED_FILE,
+): { reservations: Reservation[]; problems: string[]; warnings: string[] } {
   const reservations: Reservation[] = []
   const problems: string[] = []
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { reservations, problems: [`${where}: expected an object`] }
+  const warnings: string[] = []
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { reservations, problems: [`${where}: expected an object`], warnings }
+  }
   const list = (raw as { reservations?: unknown }).reservations
-  if (list === undefined) return { reservations, problems: [] }
-  if (!Array.isArray(list)) return { reservations, problems: [`${where}: "reservations" must be an array`] }
+  if (list === undefined) return { reservations, problems: [], warnings }
+  if (!Array.isArray(list)) return { reservations, problems: [`${where}: "reservations" must be an array`], warnings }
 
+  const seqAt = new Map<number, number>()
   list.forEach((entry, index) => {
     const at = `${where}#${index}`
     if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
@@ -58,13 +65,24 @@ export function parseReserved(raw: unknown, where = RESERVED_FILE): { reservatio
       problems.push(`${at}: lane "${String(lane)}" does not match the key's ${key.lane}`)
       return
     }
-    if (typeof day !== 'string' || !DATE_RE.test(day)) {
-      problems.push(`${at}: at "${String(day)}" is not YYYY-MM-DD`)
+    if (typeof day !== 'string' || !isRealDate(day)) {
+      problems.push(`${at}: at "${String(day)}" is not a real YYYY-MM-DD date`)
       return
     }
     if (!Number.isInteger(seq) || (seq as number) < 1) {
       problems.push(`${at}: seq "${String(seq)}" is not a positive integer`)
       return
+    }
+    const first = seqAt.get(seq as number)
+    if (first !== undefined) {
+      // Two branches allocated at once and the merge kept both sides, which is
+      // what the file's own header asks for. That is a decision owed, not a
+      // broken store: `nextSeq` reads past both, so the next mint renumbers
+      // itself. A warning keeps the merge from failing the gate it was told to
+      // pass.
+      warnings.push(`${at}: seq ${String(seq)} is also used by #${first}; two allocations landed at once, so the order needs a decision`)
+    } else {
+      seqAt.set(seq as number, index)
     }
     if (!isState(state)) {
       problems.push(`${at}: state "${String(state)}" is not held or released`)
@@ -79,7 +97,7 @@ export function parseReserved(raw: unknown, where = RESERVED_FILE): { reservatio
       state,
     })
   })
-  return { reservations, problems }
+  return { reservations, problems, warnings }
 }
 
 export function formatReserved(reservations: Reservation[]): string {
@@ -103,12 +121,18 @@ export function reserve(
   keys: Iterable<string>,
   options: { owner?: string; at: string },
 ): Reservation[] {
-  if (!DATE_RE.test(options.at)) throw new Error(`"${options.at}" is not YYYY-MM-DD`)
+  if (!isRealDate(options.at)) throw new Error(`"${options.at}" is not a real YYYY-MM-DD date`)
   const next = [...reservations]
+  const held = new Set(next.map((entry) => entry.id))
   let seq = nextSeq(next)
   for (const value of keys) {
     const key = parseKey(value)
     if (!key) throw new Error(`"${value}" is not a task key`)
+    // A key is allocated once. Reserving it again would put two `held` entries
+    // for one key in the file, and the second release would find the first
+    // already released - so the allocation is refused instead.
+    if (held.has(key.id)) throw new Error(`${key.id} is already reserved; release it before reserving it again`)
+    held.add(key.id)
     next.push({ id: key.id, lane: key.lane, owner: options.owner ?? '', at: options.at, seq: seq++, state: 'held' })
   }
   return next

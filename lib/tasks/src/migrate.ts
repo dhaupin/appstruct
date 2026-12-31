@@ -8,7 +8,7 @@
  * its status and nothing else.
  */
 
-import { type Task, type TaskStatus, STATUSES, formatLane } from './store.js'
+import { type Task, type TaskStatus, STATUSES, formatLane, isRealDate } from './store.js'
 import { parseKey, scanKeys } from './key.js'
 
 export interface MigratedLog {
@@ -40,7 +40,6 @@ export interface Migration {
  */
 const SECTION_RE = /^##\s+(?:Session\s+)?(\d{4}-\d{2}-\d{2})([a-z]?)\s*(.*)$/
 const ANY_SECTION_RE = /^##\s+(.+?)\s*$/
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 /**
  * `In progress`, `IN-PROGRESS`, `wip`, `done ✅` and `landed` all mean one of four
@@ -109,7 +108,7 @@ const cells = (line: string): string[] =>
  * why the repo exists.
  */
 export function migrateLegacy(text: string, runDate: string): Migration {
-  if (!DATE_RE.test(runDate)) throw new Error(`tasks: runDate must be YYYY-MM-DD, got "${runDate}"`)
+  if (!isRealDate(runDate)) throw new Error(`tasks: runDate must be a real YYYY-MM-DD date, got "${runDate}"`)
 
   const lanes: Record<string, Task[]> = {}
   const logs: MigratedLog[] = []
@@ -142,7 +141,15 @@ export function migrateLegacy(text: string, runDate: string): Migration {
       // 117` is a session id, and a migration that rewrites it breaks the link
       // from the ledger to the report that cites it.
       const title = line.replace(/^##\s+/, '').trim()
-      section = { date: dated[1], heading: title === dated[1] ? '' : title }
+      const day = dated[1] ?? ''
+      if (!isRealDate(day)) {
+        // A section dated `2026-02-30` would become `log/2026-02-30.md`, which the
+        // store's own log check refuses. The prose is kept under the run date.
+        problems.push(`${day} is not a real date; the section was filed under ${runDate}`)
+        heading = title
+        continue
+      }
+      section = { date: day, heading: title === day ? '' : title }
       continue
     }
     const undated = ANY_SECTION_RE.exec(line)

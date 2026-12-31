@@ -50,6 +50,7 @@ export {
   cellIsClean,
   formatLane,
   isError,
+  isRealDate,
   laneFileHeader,
   parseLane,
   parseStore,
