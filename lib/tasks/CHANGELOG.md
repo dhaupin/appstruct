@@ -4,6 +4,18 @@
 
 ### Added
 
+- `next [dir] [--lane L] [--limit n] [--json] [--claim owner]` - the queue view
+  an orchestrator pulls from. Claimable means `todo`, unowned, and every blocker
+  `done`; `--json` also lists the rows still waiting and what they wait on.
+  `--claim` takes the first row under the lock `claim` uses.
+- `release <KEY> --status todo` requeues a row whose run died after claiming it.
+- `blocked_by` accepts a sibling store's key (`vant:T009-PAY-11111`), so a row can
+  wait on work this store cannot walk. It is never claimable until that key is
+  gone from the cell; an issue number is still refused.
+
+
+### Added
+
 - `migrate --lane <LANE>` adopts a session log: the prose lands in
   `log/<date>.md` and the named lane opens empty, so the repos that never had a
   table can come across without a hand copy. Without the flag the refusal stands

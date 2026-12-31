@@ -708,3 +708,76 @@ describe('a session log becomes a store', () => {
     expect(main(['migrate', source, '--out', join(dir, 'tasks'), '--date', '2026-12-30', '--lane', 'not a lane'])).toBe(2)
   })
 })
+
+describe('the board as a queue', () => {
+  const store = (dir: string): string => {
+    const at = join(dir, 'tasks')
+    mkdirSync(at, { recursive: true })
+    writeFileSync(
+      join(at, 'LIB.md'),
+      [
+        '# LIB',
+        '',
+        '| id | title | status | owner | created | updated | links | blocked_by |',
+        '| --- | --- | --- | --- | --- | --- | --- | --- |',
+        '| T001-LIB-11111 | first | todo | - | 2026-12-20 | 2026-12-20 | - | - |',
+        '| T002-LIB-22222 | waits | todo | - | 2026-12-20 | 2026-12-20 | - | T001-LIB-11111 |',
+        '| T003-LIB-33333 | outside | todo | - | 2026-12-20 | 2026-12-20 | - | vant:T009-PAY-11111 |',
+        '',
+      ].join('\n'),
+    )
+    return at
+  }
+
+  it('claims the first row under the lock, and only once', () => {
+    const dir = scratch()
+    const at = store(dir)
+    expect(main(['next', at, '--claim', 'runner-1'])).toBe(0)
+    const lane = readFileSync(join(at, 'LIB.md'), 'utf8')
+    expect(lane).toMatch(/T001-LIB-11111 \| first \| in progress \| runner-1/)
+    expect(main(['next', at, '--claim', 'runner-2'])).toBe(1)
+    expect(readFileSync(join(at, 'LIB.md'), 'utf8')).not.toContain('runner-2')
+  })
+
+  it('says nothing is claimable rather than claiming a row that is waiting', () => {
+    const dir = scratch()
+    const at = store(dir)
+    writeFileSync(join(at, 'LIB.md'), readFileSync(join(at, 'LIB.md'), 'utf8').replace('| todo | - |', '| in progress | runner-1 |'))
+    expect(main(['next', at, '--claim', 'runner-2'])).toBe(1)
+  })
+
+  // A runner that dies after claiming leaves a row nobody is progressing. The
+  // queue has to be able to take it back, or the row is lost to every later run.
+  it('puts an abandoned row back in the queue, and only with todo', () => {
+    const dir = scratch()
+    const at = store(dir)
+    expect(main(['next', at, '--claim', 'runner-1'])).toBe(0)
+    expect(main(['release', 'T001-LIB-11111', '--status', 'todo', '--dir', at])).toBe(0)
+    const lane = readFileSync(join(at, 'LIB.md'), 'utf8')
+    expect(lane).toMatch(/T001-LIB-11111 \| first \| todo \| -/)
+    expect(main(['next', at, '--claim', 'runner-2'])).toBe(0)
+    expect(readFileSync(join(at, 'LIB.md'), 'utf8')).toMatch(/runner-2/)
+  })
+
+  it('refuses a release that would rewrite the status to anything but todo', () => {
+    const dir = scratch()
+    store(dir)
+    expect(main(['release', 'T001-LIB-11111', '--status', 'done', '--dir', join(dir, 'tasks')])).toBe(2)
+  })
+
+  it('accepts a sibling store key as a blocker and still refuses an issue number', () => {
+    const dir = scratch()
+    const at = store(dir)
+    const errors: string[] = []
+    const error = console.error
+    console.error = (...args: unknown[]) => void errors.push(args.join(' '))
+    try {
+      expect(cliMain(['check', '--dir', at])).toBe(0)
+    } finally {
+      console.error = error
+    }
+    expect(errors.join('\n')).not.toContain('bad-blocked-by')
+    writeFileSync(join(at, 'LIB.md'), readFileSync(join(at, 'LIB.md'), 'utf8').replace('vant:T009-PAY-11111', '#25'))
+    expect(main(['check', '--dir', at])).toBe(1)
+  })
+})

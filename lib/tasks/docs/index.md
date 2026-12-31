@@ -114,6 +114,19 @@ It also holds the generated index against the rows, so a summary cannot outlive
 the table it summarises. `fmt` repairs what a rewrite can fix - row order, the
 index - and refuses what it cannot.
 
+## Driving it from another program
+
+`creadev-tasks next` answers the question an orchestrator has: what can start
+now. A row is claimable when it is `todo`, unowned, and every blocker it names is
+`done`; `--json` returns the claimable rows and the ones still waiting, each with
+the blockers it waits on. `next --claim runner-1` takes the first under the same
+lock `claim` uses, so two runners polling at once cannot both take it, and
+`release <KEY> --status todo` puts back a row whose run died.
+
+The rule lives in the store, not in each runner. Two runners that each decide for
+themselves what "ready" means will disagree about one row, and the row is worked
+twice or never.
+
 ## Adopting it
 
 A repo with an existing `TASKS.md` gets `creadev-tasks migrate <file> --out <dir>`,

@@ -34,6 +34,18 @@ export const COLUMNS_V1 = ['id', 'title', 'status', 'owner', 'updated', 'links']
  * and "this is what stops me" - and a reader could not tell which. The column is
  * keys only; issues and pull requests stay in `links`.
  */
+/**
+ * A blocker is a key here, or a key in a sibling store (`vant:T009-PAY-11111`).
+ * An orchestrator spanning repos has to be able to say "this waits on a row I
+ * cannot see"; the store does not walk that edge, and `check` does not pretend
+ * it can. An issue number is still not a blocker - that belongs in `links`.
+ */
+const isBlocker = (value: string): boolean => {
+  if (parseKey(value)) return true
+  const sibling = /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)?:(.+)$/.exec(value)
+  return sibling !== null && parseKey(sibling[1]) !== null
+}
+
 export const COLUMNS_V2 = ['id', 'title', 'status', 'owner', 'created', 'updated', 'links', 'blocked_by'] as const
 /** The shape this package writes when it has no other instruction. */
 export const COLUMNS = COLUMNS_V1
@@ -129,7 +141,7 @@ export const laneFileHeader = (lane: string, shape: LaneShape = 'v1'): string =>
     `${STATUSES.map((s) => `\`${s}\``).join(', ')}; \`links\` is space-separated`,
     'refs. What shipped belongs in `log/<date>.md`, not in a row.',
     ...(shape === 'v2'
-      ? ['`created` is when the row arrived and may be empty for work older than the column;', '`blocked_by` holds keys only - an issue number belongs in `links`.']
+      ? ['`created` is when the row arrived and may be empty for work older than the column;', '`blocked_by` holds keys only - a sibling store\'s key is `vant:T009-PAY-11111`, and an issue number belongs in `links`.']
       : []),
     '',
   ].join('\n')
@@ -253,8 +265,12 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
     }
     const blockedList = dash(blocked) ? dash(blocked).split(/\s+/).filter(Boolean) : []
     for (const key of blockedList) {
-      if (!parseKey(key)) {
-        problems.push({ code: 'bad-blocked-by', where: at, message: `blocked_by holds keys, and "${key}" is not one` })
+      if (!isBlocker(key)) {
+        problems.push({
+          code: 'bad-blocked-by',
+          where: at,
+          message: `blocked_by holds keys, and "${key}" is not one (a sibling store's key is vant:T009-PAY-11111)`,
+        })
       }
     }
     const linkList = dash(links) ? dash(links).split(/\s+/).filter(Boolean) : []
