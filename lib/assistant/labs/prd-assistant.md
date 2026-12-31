@@ -1,6 +1,6 @@
 # PRD — @creadev.org/assistant
 
-Status: 0.1.0 · 2026-12-21 · lane `ASSIST`
+Status: 0.1.1 · 2026-12-21 · lane `ASSIST`
 Parent: [prd-appstruct.md](../../labs/prd-appstruct.md) · Tasks: [ASSIST.md](../../labs/tasks/ASSIST.md)
 
 ## What it is for

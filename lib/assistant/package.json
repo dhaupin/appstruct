@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/assistant",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "The assistant frame: a guide, an inbox, a toolbelt, memory, and a one-turn runner over a task store",
   "keywords": [
