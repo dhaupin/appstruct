@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A journal opened on a file whose last line was torn by a killed process welded
+  its next event onto that partial line, turning the one artifact the format
+  tolerates into the corrupt line it refuses. The boundary is repaired before the
+  first write: completed when the tail is a whole event that lost only its
+  newline, dropped when the write never finished. The sequence stays continuous.
+
 ## [0.4.1] - 2026-12-21
 
 The package ships its own docs page, in the tarball and on the site.

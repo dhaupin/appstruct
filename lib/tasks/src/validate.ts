@@ -386,7 +386,11 @@ export function validateIndex(report: StoreReport, lanes: string[], actual: stri
 
 /** The generated index: the whole store in one page, without the hot spot of a shared table. */
 export function renderIndex(report: StoreReport, lanes: string[]): string {
+  // `cancelled` earns a column only when a lane has one, so a store that never
+  // cancels keeps the same index byte for byte. Dropping it entirely was worse:
+  // a lane of abandoned rows summed to zero and read as an empty lane.
   const statuses = ['todo', 'in progress', 'blocked', 'done']
+  if (lanes.some((lane) => (report.counts[lane]?.cancelled ?? 0) > 0)) statuses.push('cancelled')
   const rows = lanes.map((lane) => {
     const counts = report.counts[lane] ?? {}
     const open = (counts.todo ?? 0) + (counts['in progress'] ?? 0) + (counts.blocked ?? 0)

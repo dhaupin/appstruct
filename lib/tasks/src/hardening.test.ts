@@ -11,7 +11,7 @@ import { addTask, appendLog, claimTask, releaseTask } from './mutate.js'
 import { readStore } from './read.js'
 import { formatReserved, parseReserved, releaseReservation, reserve, reservedKeys } from './reserved.js'
 import { migrateLegacy, migrationFiles } from './migrate.js'
-import { validateIndex, validateReports, validateReservations, validateStore } from './validate.js'
+import { renderIndex, validateIndex, validateReports, validateReservations, validateStore } from './validate.js'
 import { main as cliMain, withLock, writeAtomic } from './cli.js'
 
 /** Run the CLI without its output landing in the suite's log. */
@@ -861,5 +861,29 @@ describe('a journal a runner can replay', () => {
     expect(added).toMatchObject({ id: 'T002-PAY-22222', lane: 'PAY', status: 'todo' })
     const claimed = JSON.parse(out(['claim', 'T002-PAY-22222', '--owner', 'runner-1', '--dir', at, '--json']))
     expect(claimed).toMatchObject({ id: 'T002-PAY-22222', status: 'in progress', owner: 'runner-1' })
+  })
+})
+
+describe('the index counts what the lanes hold', () => {
+  const lane = (rows: string[]): string =>
+    ['# PAY', '', '| id | title | status | owner | updated | links |', '| --- | --- | --- | --- | --- | --- |', ...rows, ''].join('\n')
+  const row = (id: string, status: string): string => `| ${id} | a task | ${status} | - | 2026-12-20 | - |`
+  const index = (rows: string[]): string => {
+    const report = validateStore([{ lane: 'PAY', text: lane(rows) }])
+    return renderIndex(report, ['PAY'])
+  }
+
+  it('leaves cancelled out of the header when no lane has one, so no store churns', () => {
+    const text = index([row('T001-PAY-11111', 'todo')])
+    expect(text).toContain('| lane | todo | in progress | blocked | done | open |')
+    expect(text).not.toContain('cancelled')
+  })
+
+  // Before this, a lane of abandoned rows summed to zero in every column and
+  // read as an empty lane.
+  it('gives cancelled a column once a lane has one', () => {
+    const text = index([row('T001-PAY-11111', 'cancelled'), row('T002-PAY-22222', 'todo')])
+    expect(text).toContain('| lane | todo | in progress | blocked | done | cancelled | open |')
+    expect(text).toContain('| PAY | 1 | 0 | 0 | 0 | 1 | 1 |')
   })
 })

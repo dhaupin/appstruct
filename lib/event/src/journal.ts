@@ -14,7 +14,7 @@
  * skips. A partial line anywhere else is real corruption and throws.
  */
 
-import { closeSync, existsSync, openSync, readFileSync, writeSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, openSync, readFileSync, truncateSync, writeSync } from 'node:fs';
 
 export interface DurableEvent {
   /** Monotonic per file, starting at 1. Written by the journal, never by callers. */
@@ -88,6 +88,25 @@ export function createJournal(options: JournalOptions): Journal {
 
   let fd: number | null = openSync(path, 'a');
   let closed = false;
+  let repaired = false;
+
+  /**
+   * A killed process leaves a last line with no newline. Reading is taught to
+   * skip it, but appending is not: the next event would land on the end of the
+   * partial line and turn one torn tail into a corrupt line in the middle, which
+   * is the one thing the format refuses to tolerate. So the boundary is repaired
+   * before the first write - completed if the tail is a whole event that only
+   * lost its newline, dropped if the write never finished.
+   */
+  const repairTail = (): void => {
+    if (!existsSync(path)) return;
+    const bytes = readFileSync(path);
+    if (bytes.length === 0 || bytes[bytes.length - 1] === 0x0a) return;
+    const cut = bytes.lastIndexOf(0x0a) + 1;
+    const tail = bytes.subarray(cut).toString('utf8');
+    if (parseLine(tail)) appendFileSync(path, '\n');
+    else truncateSync(path, cut);
+  };
 
   return {
     path,
@@ -95,6 +114,10 @@ export function createJournal(options: JournalOptions): Journal {
     append(type: string, data: unknown): DurableEvent {
       if (closed) throw new Error('event: journal is closed');
       if (typeof type !== 'string' || type.length === 0) throw new Error('event: type is required');
+      if (!repaired) {
+        repaired = true;
+        repairTail();
+      }
 
       const event: DurableEvent = { seq: last + 1, at: now(), type, data };
       // Serialise first: a cyclic value throws here, before anything is written,
