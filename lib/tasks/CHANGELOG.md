@@ -4,6 +4,20 @@
 
 ### Added
 
+- `migrate --lane <LANE>` adopts a session log: the prose lands in
+  `log/<date>.md` and the named lane opens empty, so the repos that never had a
+  table can come across without a hand copy. Without the flag the refusal stands
+  and now names it. `migrate` also writes the index, so its output passes
+  `check --strict` with nothing else run.
+
+### Fixed
+
+- Prose above the first heading is carried into the log instead of dropped. Every
+  repo that keeps a session log opens with a paragraph saying what the file is
+  for, and memstruct's was being lost silently.
+
+### Added
+
 - `isRealDate(value)` - the predicate the store applies everywhere a
   `YYYY-MM-DD` is accepted, next to the `DATE_RE` that only checks the shape.
 - `dangling-link` - a row that cites a key in one of this store's own lanes has

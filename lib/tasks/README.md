@@ -235,13 +235,28 @@ The migration moves each row into the lane its key already names, and moves the
 free-text note column into `log/<run-date>.md` - the notes are the valuable half,
 so they are carried rather than dropped. Rows become id, title, status. A section
 whose heading is not a date (`## Initial stamp`) is carried too, under the run
-date, rather than lost: only the retired file's own intro prose is dropped.
+date, and so is the prose above the first heading, which is where the older repos
+keep the paragraph saying what the file is for. Nothing is dropped, including the
+retired file's own intro: deciding which prose was worth keeping is how a
+migration loses the sentence that explains the repo.
 
-A repo that used the file as a notebook and never had a table cannot migrate:
-synmergia's 11k-line ledger cites 43 keys in prose and has no table, so the
-migration would hand back a store that holds nothing and passes every check. It
-refuses, says the file is a session log, and exits 1 - keep it as `log/<date>.md`
-and open a lane file for the work that is still open.
+### A repo that kept a notebook, not a table
+
+Every other repo in this family - bridgestruct, tresridge, backstruct,
+packstruct, memstruct, `.this`, timestruct - used `labs/TASKS.md` as a session
+log. There is no table to convert, and a store built from one would hold nothing
+while the gate said PASS. Name the lane the open work belongs to and the prose
+comes across as history:
+
+```sh
+npx creadev-tasks migrate labs/TASKS.md --out labs/tasks --lane BRIDGE --date 2026-12-20
+```
+
+That writes `log/<date>.md` with every section and opens `BRIDGE.md` empty, then
+writes the index, so the new store passes `check --strict` with nothing else run.
+Without `--lane` the migration refuses and exits 1, naming the flag: a session log
+with keys in prose (synmergia's 11k-line ledger cites 43) would otherwise become a
+store that holds nothing and passes every check.
 
 A dated section keeps its day and its heading: `## 2026-12-14b -- round 117`
 becomes `log/2026-12-14.md` under `## 2026-12-14b -- round 117`, because the
