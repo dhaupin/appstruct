@@ -40,3 +40,4 @@ refs. What shipped belongs in `log/<date>.md`, not in a row.
 | T070-CORE-GR0AZ | The six published versions still carry the old README: a patch release is what updates the npm pages | in progress | openhands | - | 2026-12-21 | - | - |
 | T071-CORE-1B4Z4 | No per-component docs pages exist for db, payments, runtime and tasks, so their README docs links answer 404 | done | openhands | - | 2026-12-21 | - | - |
 | T072-CORE-9C7TA | Cut appstruct 1.0.0 and the sixteen component patches, then tag all: one tag per package, v<version> for the root | in progress | openhands | - | 2026-12-21 | - | - |
+| T0G05B-CORE-PYK04 | finish @creadev.org/tasks 0.5.0: nextTasks exported and documented, the closing edges, the cut prepared | done | - | 2026-12-30 | 2026-12-30 | #132 | - |
