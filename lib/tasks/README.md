@@ -69,15 +69,12 @@ import { validateStore, parseLane, formatLane, mintKeys } from '@creadev.org/tas
 - **owner, updated, links** - optional; `-` when absent. `links` are refs like
   `#25`, `vant#809`, `dhaupin/appstruct#26`, a task key (`T052-PAY-EJ2DK`) or a
   sibling repo's key (`vant:T009-PAY-11111`), so one task can name what it
-<<<<<<< HEAD
   blocks on. Because a key is a real edge, `check` walks them: a loop is
   `cycle`, and a `blocked` row that names no key at all is `external-blocker` -
-  allowed, and said once, so nobody reads `blocked` as "someone is on it".
-=======
-  blocks on. A key in one of this store's own lanes has to land on a row:
-  `check` reports `dangling-link` when it does not, and `--strict` fails on it.
-  A sibling repo's key is a reference and is not graded.
->>>>>>> cd9824a (fix(tasks): land the edges, read the BOMs, and keep a merge passing)
+  allowed, and said once, so nobody reads `blocked` as "someone is on it". A key
+  in one of this store's own lanes has to land on a row: `check` reports
+  `dangling-link` when it does not, and `--strict` fails on it. A sibling repo's
+  key is a reference and is not graded.
 - A cell holds no control or bidi character, and nothing that renders invisibly:
   U+0000-U+001F, U+007F-U+009F, U+00AD, U+061C, U+180E, U+200B-U+200F,
   U+2028-U+202E, U+2060-U+2069, U+FEFF. `list` prints titles to a terminal and a
@@ -132,6 +129,23 @@ edit. `fmt` repairs that and the generated index, and refuses anything a rewrite
 cannot fix (a duplicate key, a bad status, a key in the wrong lane). It catches
 what a careful read of one file cannot: the duplicate key, the serial number two
 lanes both claimed, the report citing a task that does not exist.
+
+The receipts are read beside the store (`../reports`, or `--reports <dir>`) as a
+tree, and every receipt is graded against the rows. A store that was migrated out
+of a notebook has receipts that predate it, so the store says which of them are
+history:
+
+```json
+{ "reports": { "archive": ["../reports/archive"] } }
+```
+
+A receipt under a declared archive is counted and not read: `check` prints
+`121 receipt(s) archived` and grades everything else, so a new receipt in the
+graded directory cannot hide in the archive by accident. There is no date knob
+because a receipt has no date to read - it is named for its key, carries no
+frontmatter, and a file's mtime in CI is the checkout. An archive that is not
+there is an error rather than an empty archive, because a typo in the
+declaration would put 600 errors back or silently grade nothing.
 
 A **warning** is a store that is correct but owes a decision - a stale generated
 index, a key that predates nonces, an allocation that never became a row - and
@@ -353,9 +367,33 @@ A dated section keeps its day and its heading: `## 2026-12-14b -- round 117`
 becomes `log/2026-12-14.md` under `## 2026-12-14b -- round 117`, because the
 suffix is a session id inside the day, not a different day.
 
+The prose keeps its links, re-expressed for where it now lives. A notebook in
+`labs/` that writes `[the report](./reports/T161-SYN-EK3E2_WORLD_RIVALS.md)` is
+migrated into `labs/tasks/log/`, one directory deeper, so that link would resolve
+to `labs/tasks/log/reports/...` and be dead. A relative link is relative to the
+file holding it, so it moves with the file: the migration rewrites `./x`, `../x`
+and a bare `x` alike, keeps the title and any `#anchor`, and leaves absolute
+paths, URLs and fragments alone. synmergia's adoption shipped 124 of these into
+13 log files, and only its own docs link gate would have said so.
+
 If a repo keeps per-package tables, migrate them into the same root store and
 delete the package copies: one lane must live in exactly one file, or a
 duplicate key can hide in a store the check never reads.
+
+Then declare what the store already is, in `tasks.config.json`: the family its
+rows are in, and where the receipts it inherited are kept.
+
+```json
+{
+  "id": { "mode": "diff" },
+  "reports": { "archive": ["../reports/archive"] }
+}
+```
+
+A store whose rows are slot keys that declares no family still reads - the
+tolerance is dated, not permanent - but `check --strict` reports
+`undeclared-family` until it does, and the first gate an adopter runs is the one
+that decides whether they keep it.
 
 ## Status
 

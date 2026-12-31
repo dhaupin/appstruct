@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.5.1] - 2026-12-31
+
+The adoption is the test, and it failed three ways. synmergia migrated a 19,555
+line notebook into a store, ran the gate the README tells you to run, and got 600
+errors about receipts that predate the store, 124 dead links in the prose the
+migration carried, and then, through `npx`, a green exit for all of it.
+
+### Fixed
+
+- The bin shim runs. npm installs a `bin` as a symlink named after the bin and
+  `npx` runs that shim, so `process.argv[1]` is `.../creadev-tasks`, not
+  `cli.js`. The entry guard matched the typed path, so every documented
+  invocation loaded the module, exported `main` and exited 0 having done nothing:
+  `npx @creadev.org/tasks check --strict` was green on a store with a duplicate
+  key, and `add` and `close` wrote nothing. The guard now resolves the argument
+  first, so a symlink to the entry is the entry (#133).
+
+- A migrated store can say which receipts are history. `tasks.config.json` takes
+  `{"reports": {"archive": ["../reports/archive"]}}`; a receipt under a declared
+  archive is counted, not read, and `check` prints how many it counted out. A
+  store that declares nothing grades exactly as before, an archive that is not
+  there is an error rather than an empty archive, and an unknown key in the block
+  is refused by name. There is no `--reports-since`: a receipt is named for its
+  key, carries no frontmatter and its mtime in CI is the checkout, so the
+  boundary has to be a declared place rather than a date (#134).
+
+- `migrate` re-expresses the links in the prose it carries. The prose moves from
+  the notebook's directory into `log/`, one level deeper, so `./reports/x.md`
+  became a dead link; a relative link is relative to the file holding it and now
+  moves with it. Titles, `#anchors` and angle brackets are kept, and absolute
+  paths, URLs, protocol-relative paths and fragments are left alone (#134).
+
+### Changed
+
+- `check` reads the receipts directory as a tree. A receipt filed in
+  `reports/2026-12/` used to be invisible to the gate, which is the same silence
+  the archive declaration exists to end. The `--json` summary gained
+  `reports: { graded, archived }`.
+
+- The README's rules section had unresolved merge markers in it, from the
+  `cd9824a` merge. Both paragraphs were true and both are now there.
+
 ## [0.5.0] - 2026-12-31
 
 The board becomes something a program can drive: a queue with one answer, a

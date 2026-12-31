@@ -1,6 +1,6 @@
 {
   "name": "@creadev.org/tasks",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "type": "module",
   "description": "Tasks - lane files, keys, and the store validator",
   "keywords": [

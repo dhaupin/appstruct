@@ -32,7 +32,7 @@
  *   file, never half a row.
  */
 
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
 import { createJournal } from '@creadev.org/event'
@@ -41,6 +41,7 @@ import { createJournal } from '@creadev.org/event'
 import { dayOf } from './day.js'
 import { LANE_RE, mintKeys, mintSlotKeys, parseIdConfig, parseKey, scanKeys, type IdConfig, type IdFamily } from './key.js'
 import { migrateLegacy, migrationFiles } from './migrate.js'
+import { isArchived } from './reports.js'
 import { nextTasks } from './next.js'
 import { addTask, appendLog, claimTask, releaseTask, type LogEntry, updateTask } from './mutate.js'
 import { readStore } from './read.js'
@@ -51,7 +52,7 @@ import { renderRecords } from './records.js'
 import { renderIndex, validateIndex, validateReports, validateReservations } from './validate.js'
 
 /** Kept beside the package version by a test, so the two cannot drift. */
-export const VERSION = '0.5.0'
+export const VERSION = '0.5.1'
 
 interface Args {
   command: string
@@ -208,11 +209,22 @@ function check(dir: string, flags: Record<string, string>): number {
   // beside the process: `check <dir>` from another directory used to grade no
   // reports at all, or grade somebody else's.
   const reportsDir = flags.reports ?? join(dirname(dir), 'reports')
-  const reports = existsSync(reportsDir)
-    ? readdirSync(reportsDir)
-        .filter((name) => name.endsWith('.md'))
-        .map((name) => ({ where: join(reportsDir, name), text: readFileSync(join(reportsDir, name), 'utf8') }))
+  // A receipt under a declared archive is history: the store says so in
+  // `tasks.config.json`, so it is counted and not read. The default is no
+  // archive, which grades every receipt exactly as before.
+  const archive = store.reports.archive.map((value) => resolve(dir, value))
+  // The receipts directory is read as a tree, not as one flat listing: a receipt
+  // filed in `reports/2026-12/` used to be invisible to the gate, which is the
+  // same silence this check exists to break.
+  const receipts = existsSync(reportsDir)
+    ? readdirSync(reportsDir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile() && entry.name.endsWith('.md'))
+        .map((entry) => join(entry.parentPath, entry.name))
+        .sort()
     : []
+  const graded = receipts.filter((path) => !isArchived(path, archive))
+  const archived = receipts.length - graded.length
+  const reports = graded.map((path) => ({ where: path, text: readFileSync(path, 'utf8') }))
   const lanes = store.files.map((file) => file.lane).sort()
   const readme = join(dir, 'README.md')
   const index = validateIndex(store.report, lanes, existsSync(readme) ? readFileSync(readme, 'utf8') : null)
@@ -235,7 +247,14 @@ function check(dir: string, flags: Record<string, string>): number {
   if (flags.json === 'true') {
     console.log(
       JSON.stringify(
-        { tasks: store.report.tasks.length, counts: store.report.counts, problems, errors: errors.length, warnings: warnings.length },
+        {
+          tasks: store.report.tasks.length,
+          counts: store.report.counts,
+          problems,
+          errors: errors.length,
+          warnings: warnings.length,
+          reports: { graded: graded.length, archived },
+        },
         null,
         2,
       ),
@@ -245,7 +264,8 @@ function check(dir: string, flags: Record<string, string>): number {
     const open = store.report.tasks.filter((task) => task.status !== 'done').length
     const verdict = failing.length ? 'FAIL' : 'PASS'
     const note = warnings.length ? `, ${warnings.length} warning(s)` : ''
-    console.log(`tasks: ${verdict} (${store.report.tasks.length} task(s), ${open} open, ${errors.length} error(s)${note})`)
+    const history = archived ? `, ${archived} receipt(s) archived` : ''
+    console.log(`tasks: ${verdict} (${store.report.tasks.length} task(s), ${open} open, ${errors.length} error(s)${note}${history})`)
   }
   return failing.length ? 1 : 0
 }
@@ -351,7 +371,10 @@ function migrate(source: string, out: string, date: string, open: string | undef
     lanes[open] = lanes[open] ?? []
   }
 
-  const files = migrationFiles({ ...migration, lanes })
+  // The prose moves into `log/`, one level below the notebook, so its relative
+  // links are re-expressed against the directory they will live in.
+  const files = migrationFiles({ ...migration, lanes }, { source, out })
+  const rebased = resolve(dirname(source)) !== resolve(join(out, 'log'))
   for (const file of files) {
     const target = join(out, file.path)
     mkdirSync(dirname(target), { recursive: true })
@@ -361,6 +384,7 @@ function migrate(source: string, out: string, date: string, open: string | undef
   console.log(
     `tasks: migrated ${Object.keys(lanes).length} lane(s), ${migration.logs.length} log entr(ies) from ${source}`,
   )
+  if (rebased) console.log(`tasks: relative links in the carried prose were re-expressed for ${join(out, 'log')}`)
   // A store whose very first `check` already warns is a store an adopter closes.
   // The index is generated, so migration writes it and the result is a directory
   // that passes `check --strict` with nothing else run.
@@ -982,13 +1006,36 @@ function main(argv: string[]): number {
  * Run only when this file is the program.
  *
  * `import.meta.url` would be the honest test, and it does not compile for the
- * CommonJS build, so the entry point is matched by name instead. A test runner
- * sets `VITEST`, which is checked first, so importing `main`, `withLock` or
- * `writeAtomic` never reads the test runner's own argv.
+ * CommonJS build, so the entry point is matched by name instead - against the
+ * path the argument *resolves* to, not the path as typed.
+ *
+ * npm installs a `bin` as a symlink named after the bin
+ * (`node_modules/.bin/creadev-tasks -> ../@creadev.org/tasks/dist/cli.js`) and
+ * `npx` runs that shim from its own cache, so `process.argv[1]` is
+ * `.../creadev-tasks`, which is not `cli.js`. Matching the typed path made every
+ * documented invocation load the module, export `main` and exit 0 having done
+ * nothing: `npx ... check --strict` was green on a store with a duplicate key.
+ * Only `node <path>/cli.js`, a spelling no user types, worked. Resolving first
+ * means a symlink to the entry is the entry.
+ *
+ * A test runner sets `VITEST`, which is checked first, so importing `main`,
+ * `withLock` or `writeAtomic` never reads the test runner's own argv.
  */
+export const isEntryPoint = (arg: string | undefined): boolean => {
+  if (!arg) return false
+  let entry = arg
+  try {
+    entry = realpathSync(arg)
+  } catch {
+    // A path that does not resolve is matched as typed, which is what a bundler
+    // or a wrapper that rewrites argv gives us.
+  }
+  return /(^|[/\\])cli\.(js|ts)$/.test(entry)
+}
+
 const invokedDirectly = (): boolean => {
   if (process.env.VITEST || process.env.CREADEV_TASKS_LIB) return false
-  return /(^|[/\\])cli\.(js|ts)$/.test(process.argv[1] ?? '')
+  return isEntryPoint(process.argv[1])
 }
 
 if (invokedDirectly()) {
