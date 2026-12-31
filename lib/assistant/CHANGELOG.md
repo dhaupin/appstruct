@@ -5,6 +5,17 @@ Versions follow the repo release lane: one tag per package, `<name>@<version>`.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-31
+
+### Changed
+
+- The same frame, cut again so the release carries provenance. `0.1.0` had to be
+  published with an access token, because a name has to exist on the registry
+  before npm will accept a trusted publisher for it - and a token upload is not
+  attested, which `verify-release` refuses by name. The trusted publisher is now
+  registered against this repo's `publish.yml`, so this version is cut by the tag
+  lane over OIDC. No API change: `0.1.0` and `0.1.1` are the same code.
+
 ### Known requirement
 
 - `runner.next()` needs a `@creadev.org/tasks` that exports `nextTasks`. The
