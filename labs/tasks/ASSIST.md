@@ -14,4 +14,4 @@ refs. What shipped belongs in `log/<date>.md`, not in a row.
 | T0G00X-ASSIST-GZ8FV | decide whether memory needs a ceiling | todo | - | 2026-12-30 | 2026-12-30 | - | - |
 | T0G00X-ASSIST-R2TYR | decide whether the runner should retry a refused tool | todo | - | 2026-12-30 | 2026-12-30 | - | - |
 | T0G00X-ASSIST-XN7RC | prove the traveller contract against a real vant traveller | todo | - | 2026-12-30 | 2026-12-30 | - | - |
-| T0G03Y-ASSIST-SMC42 | the traveller vocabulary, caps and continuation, and the loop breaker | todo | buffy | 2026-12-30 | 2026-12-30 | - | - |
+| T0G03Y-ASSIST-SMC42 | the traveller vocabulary, caps and continuation, and the loop breaker | done | buffy | 2026-12-30 | 2026-12-30 | #131 | - |
