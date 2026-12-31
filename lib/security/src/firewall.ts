@@ -338,6 +338,14 @@ export function sanitizeUrl(input: string): string | null {
   const value = input.trim();
   if (!value) return null;
 
+  // The URL parser deletes a tab or a newline and percent-encodes the rest, so
+  // a control character never reaches the caller as one: it reaches the server
+  // as `%00`, which is the truncation trick, or it vanishes and the emitted
+  // string is not the one that was passed in. A value with a control character
+  // in it is not a URL anyone meant to write, so it is refused rather than
+  // laundered - `trim()` has already removed the ones at either end.
+  if (/[\x00-\x1f\x7f]/.test(value)) return null;
+
   // A browser reads `\` as `/` in an http(s) URL, so `/\evil.com`, `\/evil.com`
   // and `\\evil.com` all resolve to `//evil.com` - another host. The check that
   // rejects `//` has to run on the string the browser will actually parse.

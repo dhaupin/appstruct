@@ -20,7 +20,10 @@ and allows GitHub-style names up to 100 chars.
 
 `sanitizeUrl` allowlists `http:`, `https:`, `mailto:`, and `tel:`. Relative
 paths are returned unchanged. `javascript:`, `data:`, `vbscript:`, `file:`,
-unknown schemes, and `//host` return `null`.
+unknown schemes, and `//host` return `null`. A control character anywhere in the
+value also returns `null`: the URL parser deletes a tab and percent-encodes the
+rest, so `a\0b` would leave as `a%00b` - a truncation payload that arrives at the
+server intact - and a relative path would keep the NUL itself.
 
 ## Filenames
 
@@ -63,7 +66,8 @@ switches on has its own bugs, and the browsers that ship it honour CSP.
 
 ## Hardening in 0.3.4
 
-`sanitizeUrl` rejects URL credentials and preserves path spaces as `%20`;
+`sanitizeUrl` rejects URL credentials and control characters, and preserves
+path spaces as `%20`;
 `sanitizeFilename` prefixes Windows reserved stems; `sanitize('header')`
 strips CRLF and `sanitizeText` drops bidi controls; `createWaf` is stateless,
 decodes queries before matching, and matches any `on*=` handler; the CSP adds

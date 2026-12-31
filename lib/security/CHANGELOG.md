@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `sanitizeUrl` refused a control character in the value instead of laundering
+  it. The URL parser deletes a tab or a newline and percent-encodes the rest, so
+  `https://good/a\0b` came back as `https://good/a%00b` - a truncation payload
+  that reaches the server intact - and a relative path came back holding the NUL
+  itself. Both are `null` now; `trim()` still removes the ones at either end.
+
 ## [0.6.0] - 2026-12-28
 
 `buildCorsHeaders` no longer sends a wildcard nobody asked for.

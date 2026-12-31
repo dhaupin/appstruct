@@ -15,7 +15,7 @@ beyond what it declares.
 
 `FORWARDED_IP_HEADERS`, `MAX_GLOB_LENGTH`, `MAX_PATTERN_LENGTH`, `MAX_REPEAT`, `RateLimiter`, `SECURITY_ACTIVE_AREAS`, `UnsafePatternError`, `buildCorsHeaders`, `compilePattern`, `createFirewall`, `createRateLimiter`, `createWaf`, `debounce`, `firewall`, `getClientIP`, `getCsp`, `getSecurityHeaders`, `globToRegExp`, `isAreaActive`, `isSafePattern`, `memoryRateLimitStore`, `parseRepoFullName`, `rafThrottle`, `safeBranchName`, `sanitize`, `sanitizeFilename`, `sanitizeHtml`, `sanitizeInput`, `sanitizeJson`, `sanitizePath`, `sanitizeQueryParam`, `sanitizeRepoName`, `sanitizeText`, `sanitizeUrl`, `secureValidators`, `securityConfig`, `throttle`, `validateBranchName`, `validateCommitMessage`, `validateFilePath`, `validateFilePaths`, `validateFilterExpression`, `validatePattern`, `validateRepoFullName`, `validateSHA`, `validateShortSHA`, `validateUUID`, `validateUUIDs`
 
-140 test(s).
+142 test(s).
 
 ## Depends on
 

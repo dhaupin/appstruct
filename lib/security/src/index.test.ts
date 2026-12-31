@@ -660,6 +660,22 @@ describe('a URL the browser reads differently from the string', () => {
   it('still allows an absolute URL whose path holds a backslash', () => {
     expect(sanitizeUrl('https://good.example/a\\b')).toBe('https://good.example/a/b');
   });
+
+  // The parser is the problem here: it deletes a tab and percent-encodes the
+  // rest, so `a\0b` left as `a%00b` - a truncation payload that arrives at the
+  // server intact - and a relative path kept the NUL itself.
+  it('refuses a control character instead of laundering it into %00', () => {
+    expect(sanitizeUrl('https://good.example/a\u0000b')).toBeNull();
+    expect(sanitizeUrl('https://good.example/a\u007fb')).toBeNull();
+    expect(sanitizeUrl('https://good.example/a\tb')).toBeNull();
+    expect(sanitizeUrl('docs/\u0000guide.md')).toBeNull();
+    expect(sanitizeUrl('\u0000')).toBeNull();
+  });
+
+  it('still trims the whitespace around a value, and keeps a space inside one', () => {
+    expect(sanitizeUrl('  https://good.example/x  ')).toBe('https://good.example/x');
+    expect(sanitizeUrl('https://good.example/a b')).toBe('https://good.example/a%20b');
+  });
 });
 
 describe('an entity that assembles a scheme', () => {
