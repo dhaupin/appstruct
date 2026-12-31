@@ -25,6 +25,10 @@ const site = {
         "docker": false
       },
       {
+        "dir": "lib/assistant",
+        "docker": false
+      },
+      {
         "dir": "lib/auth",
         "docker": false
       },

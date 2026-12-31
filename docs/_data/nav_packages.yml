@@ -2,6 +2,10 @@
   items:
   - title: creadev-api docs
     url: /api/
+- title: "@creadev.org/assistant"
+  items:
+  - title: creadev-assistant docs
+    url: /assistant/
 - title: "@creadev.org/auth"
   items:
   - title: creadev-auth docs

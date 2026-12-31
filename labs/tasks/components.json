@@ -2,6 +2,7 @@
   "_": "Which lane file owns which component, and which lanes are areas rather than components. `node bin/appstruct.js check` refuses a component with no lane, a lane file nothing owns, and a doc that names a lane file that is not there.",
   "components": {
     "api": "API",
+    "assistant": "ASSIST",
     "auth": "AUTH",
     "cache": "CACHE",
     "config": "CONFIG",
