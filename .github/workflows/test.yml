@@ -99,6 +99,12 @@ jobs:
       - name: Task store under concurrency
         run: node lib/tasks/scripts/concurrency-check.mjs
 
+      # `nextTasks` is exported for an orchestrator, and the export map is what a
+      # consumer loads: this claims a row through dist/ on both loaders and reads
+      # the JSON shapes back out of the built CLI.
+      - name: Task queue as a consumer sees it
+        run: node lib/tasks/scripts/consumer-check.mjs
+
       # Rehearse the cut on every PR: a dated receipt for each version, dist
       # present, and a tarball that carries dist without source or tests. The
       # publish lane is the last place to discover any of that, and by then the

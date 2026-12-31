@@ -213,7 +213,11 @@ export function claimTask(
   const before = tasks[index]
   const who = cleanOwner(owner)
   if (!who) throw new Error('a claim needs an owner')
+  // `done` and `cancelled` are both closed, and a claim is the one write that
+  // would open either one silently: the row would come back `in progress` with
+  // a new owner and nothing recording that somebody reopened it.
   if (before.status === 'done') throw new Error(`${id} is done; reopen it with "set --status todo" before claiming`)
+  if (before.status === 'cancelled') throw new Error(`${id} is cancelled; reopen it with "set --status todo" before claiming`)
   if (before.owner && before.owner !== who && !options.force) {
     throw new Error(`${id} is held by ${before.owner}; pass --force to take it over`)
   }
@@ -223,15 +227,29 @@ export function claimTask(
   return { task, tasks: next, previousOwner: before.owner }
 }
 
-/** Drop the owner and leave the status alone: releasing is not finishing. */
-export function releaseTask(tasks: Task[], id: string, options: { updated?: string } = {}): { task: Task; tasks: Task[] } {
+/**
+ * Drop the owner and leave the status alone: releasing is not finishing.
+ *
+ * A row nobody holds is not an error - a cleanup script that requeues every row
+ * a dead runner touched will meet rows it never held, and failing there stops
+ * the pass halfway. It is not a success either, so `released` says which it was
+ * and the caller can say so; the row is left byte-identical when there was
+ * nothing to release.
+ */
+export function releaseTask(
+  tasks: Task[],
+  id: string,
+  options: { updated?: string } = {},
+): { task: Task; tasks: Task[]; released: boolean } {
   const index = tasks.findIndex((task) => task.id === id)
   if (index < 0) throw new Error(`no task ${id} in this lane`)
   const before = tasks[index]
+  const released = before.owner !== ''
+  if (!released) return { task: before, tasks, released }
   const task: Task = { ...before, owner: '', updated: cleanDate(options.updated) || before.updated }
   const next = [...tasks]
   next[index] = task
-  return { task, tasks: next }
+  return { task, tasks: next, released }
 }
 
 export interface LogEntry {

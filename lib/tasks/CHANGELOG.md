@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.0] - 2026-12-31
+
+The board becomes something a program can drive: a queue with one answer, a
+journal a runner can resume from, and `nextTasks` exported so the orchestrator
+that needs it does not write a second copy of the rule. The writers got the
+honest refusals this pass, too - a claim on a tombstone, a release of a row
+nobody held, and a `--blocked-by` with nowhere to land.
 
 ### Added
 
@@ -50,7 +56,25 @@
   case each, committed. `npm run probes` runs the corpus alone and the unit
   suite includes it.
 
+- **`nextTasks(tasks, { lane, limit })`** is the exported rule, next to the CLI
+  that uses it: `{ claimable, waiting }`, where a waiting row names the blockers
+  it waits on. `@creadev.org/assistant`'s `runner.next()` reads it through the
+  board port rather than deciding for itself what "ready" means, and
+  `scripts/consumer-check.mjs` proves a consumer can claim through the published
+  export on both loaders - and that the row it wrote still passes `check`.
+  A `release` that found nobody holding the row now says so and writes nothing,
+  instead of reporting a release that did not happen.
+
 ### Fixed
+
+- `set --blocked-by` on a v1 lane printed the row with the blocker in it and
+  wrote nothing, because the column is v2. The dependency a caller recorded was
+  gone on the next read, and `--json` reported it as if it were on disk. It
+  refuses now and names `upgrade --to v2`.
+
+- A claim on a `cancelled` row succeeded, which un-tombstoned it: the row came
+  back `in progress` with a new owner and nothing recording that somebody
+  reopened it. `done` was already refused; `cancelled` is refused the same way.
 
 - A flag that takes a value and was given none arrived as the string `true`, so
   `next --claim` with nothing after it could claim a row for an owner named

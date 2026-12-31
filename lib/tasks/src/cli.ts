@@ -51,7 +51,7 @@ import { renderRecords } from './records.js'
 import { renderIndex, validateIndex, validateReports, validateReservations } from './validate.js'
 
 /** Kept beside the package version by a test, so the two cannot drift. */
-export const VERSION = '0.4.0'
+export const VERSION = '0.5.0'
 
 interface Args {
   command: string
@@ -546,6 +546,14 @@ function move(dir: string, id: string | undefined, flags: Record<string, string>
       const links = flags.link || extra.length
         ? [...new Set([...before.links, ...(flags.link ? [flags.link] : []), ...extra])]
         : undefined
+      // `blocked_by` is a v2 column. On a v1 file the write had nowhere to land,
+      // so the command printed the row - with the blocker in it - and the file
+      // kept nothing: the dependency a caller recorded was gone on the next read.
+      if (flags['blocked-by'] && detectShape(readFileSync(join(dir, `${lane}.md`), 'utf8')) !== 'v2') {
+        throw new Error(
+          `--blocked-by writes the blocked_by column, and ${lane}.md is a v1 file; run "creadev-tasks upgrade --to v2" first`,
+        )
+      }
       const blockedBy = flags['blocked-by']
         ? [...new Set([...(before.blockedBy ?? []), flags['blocked-by']])]
         : undefined
@@ -604,12 +612,16 @@ function release(dir: string, id: string | undefined, flags: Record<string, stri
   try {
     return withLock(dir, () => {
       const tasks = requireLane(dir, lane)
+      const was = tasks.find((row) => row.id === id)!
       const released = releaseTask(tasks, id, { updated: today(flags) })
       const task = flags.status === 'todo' ? { ...released.task, status: 'todo' as TaskStatus } : released.task
       const next = released.tasks.map((row) => (row.id === task.id ? task : row))
-      writeLane(dir, lane, next)
-      record(flags, 'task.released', rowOf(task))
-      emit(flags, task, `${task.id} ${task.status} unowned`)
+      if (released.released || task.status !== was.status) {
+        writeLane(dir, lane, next)
+        record(flags, 'task.released', rowOf(task))
+      }
+      const did = released.released ? '' : ' (nobody held it)'
+      emit(flags, task, `${task.id} ${task.status} unowned${did}`)
       return 0
     })
   } catch (error) {

@@ -120,6 +120,14 @@
       "at": "2026-12-20",
       "seq": 15,
       "state": "released"
+    },
+    {
+      "id": "T0G05B-CORE-PYK04",
+      "lane": "CORE",
+      "owner": "openhands",
+      "at": "2026-12-30",
+      "seq": 16,
+      "state": "released"
     }
   ]
 }

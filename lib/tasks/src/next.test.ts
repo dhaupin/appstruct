@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { claimTask } from './mutate.js'
 import { nextTasks } from './next.js'
 import type { Task } from './store.js'
 
@@ -84,5 +85,45 @@ describe('the queue view', () => {
     expect(ids(nextTasks(tasks, { lane: 'lib' }).claimable)).toEqual(['T001-LIB-11111', 'T002-LIB-22222'])
     expect(ids(nextTasks(tasks, { limit: 1 }).claimable)).toEqual(['T001-LIB-11111'])
     expect(ids(nextTasks(tasks, { limit: 0 }).claimable)).toEqual([])
+  })
+})
+
+/**
+ * The reason `nextTasks` is exported at all: a consumer - an orchestrator, or
+ * `@creadev.org/assistant`'s `runner.next()` - asks the store what can start and
+ * then claims it. Two halves of one rule, so they are proved together: the row
+ * the queue offered is the row the claim takes, and once taken the queue stops
+ * offering it.
+ */
+describe('a consumer claims what the queue offered', () => {
+  it('offers a row, claims it, and does not offer it again', () => {
+    const rows = [task('T001-LIB-11111'), task('T002-LIB-22222', { blockedBy: ['T001-LIB-11111'] })]
+
+    const first = nextTasks(rows)
+    expect(ids(first.claimable)).toEqual(['T001-LIB-11111'])
+
+    const claimed = claimTask(rows, first.claimable[0].id, 'runner-1', { updated: '2026-12-31' })
+    expect(claimed.task).toMatchObject({ id: 'T001-LIB-11111', owner: 'runner-1', status: 'in progress' })
+
+    const after = nextTasks(claimed.tasks)
+    expect(ids(after.claimable)).toEqual([])
+    expect(after.waiting).toEqual([{ id: 'T002-LIB-22222', waitingOn: ['T001-LIB-11111'] }])
+  })
+
+  it('refuses the second consumer, so one row is never worked twice', () => {
+    const rows = [task('T001-LIB-11111')]
+    const offered = nextTasks(rows).claimable[0]
+    const mine = claimTask(rows, offered.id, 'runner-1').tasks
+
+    // Both consumers polled before either claimed, so the second is holding a
+    // row that is no longer free: the claim, not the poll, is the decision.
+    expect(() => claimTask(mine, offered.id, 'runner-2')).toThrow(/held by runner-1/)
+    expect(nextTasks(mine).claimable).toEqual([])
+  })
+
+  it('hands the next row out once the first is done', () => {
+    const rows = [task('T001-LIB-11111'), task('T002-LIB-22222', { blockedBy: ['T001-LIB-11111'] })]
+    const done = rows.map((row) => (row.id === 'T001-LIB-11111' ? { ...row, status: 'done' as const, owner: 'runner-1' } : row))
+    expect(ids(nextTasks(done).claimable)).toEqual(['T002-LIB-22222'])
   })
 })

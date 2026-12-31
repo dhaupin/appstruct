@@ -54,7 +54,7 @@
   ],
   "homepage": "https://docs.creadev.org/appstruct/assistant/",
   "dependencies": {
-    "@creadev.org/tasks": "^0.4.0",
+    "@creadev.org/tasks": "^0.5.0",
     "timestruct": "^1.0.6"
   },
   "engines": {
