@@ -446,3 +446,38 @@ describe('the CLI files a row and a claim', () => {
     expect(main(['check', '--dir', dir, '--reports', scratch()])).toBe(0)
   })
 })
+
+describe('a key in the wrong directory', () => {
+  const store = (dir: string): void => {
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'CORE.md'), lane(['| T001-CORE-8Y0TP | a task | todo | - | - | - |']))
+  }
+
+  // The row is in the store; the user is not. "no task T001-CORE-8Y0TP in CORE.md"
+  // reads as a missing row and sends them looking in the file they just wrote.
+  it('says which store is missing, not which row', () => {
+    const here = scratch()
+    const there = join(here, 'labs', 'tasks')
+    store(there)
+    const errors: string[] = []
+    const error = console.error
+    console.error = (...args: unknown[]) => void errors.push(args.join(' '))
+    try {
+      // Not the silencing `main` above: this test is about what gets said.
+      expect(cliMain(['close', 'T001-CORE-8Y0TP', '--dir', here])).toBe(2)
+    } finally {
+      console.error = error
+    }
+    const said = errors.join('\n')
+    expect(said).toContain('no store at')
+    expect(said).toContain('CORE.md is not there')
+    expect(said).not.toContain('no task')
+  })
+
+  it('still closes a row that is there', () => {
+    const dir = scratch()
+    store(dir)
+    expect(main(['close', 'T001-CORE-8Y0TP', '--dir', dir])).toBe(0)
+    expect(readFileSync(join(dir, 'CORE.md'), 'utf8')).toContain('| T001-CORE-8Y0TP | a task | done |')
+  })
+})

@@ -324,6 +324,18 @@ function migrate(source: string, out: string, date: string): number {
 const today = (flags: Record<string, string>): string => flags.date ?? dayOf(flags.wall)
 
 /** The rows of one lane, or none when the file does not exist yet. */
+// A key carries its lane, so every verb that acts on an existing row knows the
+// file to read. When that file is not there the row is usually fine and the
+// directory is not - the user ran the command one level up. Saying "no task
+// T0FZVZ-LIB-51D67 in LIB.md" sends them hunting for a row that is right where
+// they left it. `add` is exempt: it is how a lane comes to exist.
+function requireLane(dir: string, lane: string): Task[] {
+  if (!existsSync(join(dir, `${lane}.md`))) {
+    throw new Error(`no store at ${resolve(dir)}: ${lane}.md is not there (check --dir)`)
+  }
+  return laneTasks(dir, lane)
+}
+
 function laneTasks(dir: string, lane: string): Task[] {
   const path = join(dir, `${lane}.md`)
   if (!existsSync(path)) return []
@@ -417,7 +429,7 @@ function move(dir: string, id: string | undefined, flags: Record<string, string>
   if (!lane) return refuse('set', new Error(`"${id}" is not a task key`))
   try {
     return withLock(dir, () => {
-      const tasks = laneTasks(dir, lane)
+      const tasks = requireLane(dir, lane)
       const before = tasks.find((task) => task.id === id)
       if (!before) throw new Error(`no task ${id} in ${lane}.md`)
       const links = flags.link || extra.length
@@ -451,7 +463,7 @@ function claim(dir: string, id: string | undefined, flags: Record<string, string
   if (!flags.owner) return refuse('claim', new Error('--owner is required'))
   try {
     return withLock(dir, () => {
-      const tasks = laneTasks(dir, lane)
+      const tasks = requireLane(dir, lane)
       const { task, tasks: next, previousOwner } = claimTask(tasks, id, flags.owner, {
         force: flags.force === 'true',
         updated: today(flags),
@@ -472,7 +484,7 @@ function release(dir: string, id: string | undefined, flags: Record<string, stri
   if (!lane) return refuse('release', new Error(`"${id}" is not a task key`))
   try {
     return withLock(dir, () => {
-      const tasks = laneTasks(dir, lane)
+      const tasks = requireLane(dir, lane)
       const { task, tasks: next } = releaseTask(tasks, id, { updated: today(flags) })
       writeLane(dir, lane, next)
       console.log(`${task.id} ${task.status} unowned`)
