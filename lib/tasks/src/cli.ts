@@ -39,6 +39,7 @@ import { dirname, join, resolve } from 'node:path'
 import { dayOf } from './day.js'
 import { LANE_RE, mintKeys, mintSlotKeys, parseIdConfig, parseKey, scanKeys, type IdConfig, type IdFamily } from './key.js'
 import { migrateLegacy, migrationFiles } from './migrate.js'
+import { nextTasks } from './next.js'
 import { addTask, appendLog, claimTask, releaseTask, type LogEntry, updateTask } from './mutate.js'
 import { readStore } from './read.js'
 import { RESERVED_FILE, formatReserved, releaseReservation, reserve, reservedKeys } from './reserved.js'
@@ -64,12 +65,13 @@ interface Args {
 const FLAGS: Record<string, string[]> = {
   check: ['dir', 'json', 'strict', 'reports', 'wall'],
   list: ['dir', 'json', 'status', 'lane', 'owner'],
+  next: ['dir', 'json', 'lane', 'limit', 'claim', 'date', 'wall'],
   show: ['dir'],
   add: ['dir', 'lane', 'title', 'status', 'owner', 'link', 'date', 'wall', 'key'],
   set: ['dir', 'status', 'owner', 'title', 'link', 'blocked-by', 'date', 'wall'],
   close: ['dir', 'link', 'date', 'wall'],
   claim: ['dir', 'owner', 'force', 'date', 'wall'],
-  release: ['dir', 'date', 'wall'],
+  release: ['dir', 'date', 'wall', 'status'],
   log: ['dir', 'title', 'body', 'file', 'stdin', 'date', 'wall'],
   fmt: ['dir'],
   mint: ['dir', 'lane', 'n', 'count', 'family', 'mode', 'scan', 'owner', 'date', 'wall'],
@@ -512,10 +514,18 @@ function release(dir: string, id: string | undefined, flags: Record<string, stri
   if (!id) return refuse('release', new Error('a task key is required, e.g. T052-PAY-EJ2DK'))
   const lane = parseKey(id)?.lane
   if (!lane) return refuse('release', new Error(`"${id}" is not a task key`))
+  // A runner that dies after `claim` leaves a row in progress with no owner:
+  // nobody is progressing it, and the queue will not hand it out again. Putting
+  // it back is a separate act, so it is a flag rather than the default.
+  if (flags.status !== undefined && flags.status !== 'todo') {
+    return refuse('release', new Error(`--status takes todo, and "${flags.status}" is not it (use "set" for other statuses)`))
+  }
   try {
     return withLock(dir, () => {
       const tasks = requireLane(dir, lane)
-      const { task, tasks: next } = releaseTask(tasks, id, { updated: today(flags) })
+      const released = releaseTask(tasks, id, { updated: today(flags) })
+      const task = flags.status === 'todo' ? { ...released.task, status: 'todo' as TaskStatus } : released.task
+      const next = released.tasks.map((row) => (row.id === task.id ? task : row))
       writeLane(dir, lane, next)
       console.log(`${task.id} ${task.status} unowned`)
       return 0
@@ -545,6 +555,50 @@ function list(dir: string, flags: Record<string, string>): number {
   const open = rows.filter((task) => task.status !== 'done').length
   console.log(`tasks: ${rows.length} row(s), ${open} open`)
   return store.problems.filter(isError).length ? 1 : 0
+}
+
+/**
+ * The queue view: rows a runner can start now, and rows that are waiting.
+ *
+ * `--claim owner` takes the first one under the same lock the `claim` verb uses,
+ * so two runners polling at once cannot both get it.
+ */
+function nextUp(dir: string, flags: Record<string, string>): number {
+  const store = readStore({ dir })
+  const lane = flags.lane?.toUpperCase()
+  const limit = flags.limit === undefined ? undefined : Number(flags.limit)
+  if (limit !== undefined && (!Number.isInteger(limit) || limit < 0)) {
+    return refuse('next', new Error(`--limit takes a whole number, and "${flags.limit}" is not one`))
+  }
+  if (!flags.claim) {
+    const result = nextTasks(store.report.tasks, { lane, limit })
+    if (flags.json === 'true') console.log(JSON.stringify(result, null, 2))
+    else {
+      for (const task of result.claimable) {
+        console.log(`${task.id}  ${task.title}`)
+      }
+      console.log(`tasks: ${result.claimable.length} claimable, ${result.waiting.length} waiting on other rows`)
+    }
+    return store.problems.filter(isError).length ? 1 : 0
+  }
+
+  const first = nextTasks(store.report.tasks, { lane }).claimable[0]
+  if (!first) {
+    console.error('tasks: next: nothing is claimable')
+    return 1
+  }
+  try {
+    return withLock(dir, () => {
+      const tasks = requireLane(dir, first.lane)
+      const claimed = claimTask(tasks, first.id, flags.claim!, { updated: today(flags) })
+      writeLane(dir, first.lane, claimed.tasks)
+      if (flags.json === 'true') console.log(JSON.stringify(claimed.task, null, 2))
+      else console.log(`${claimed.task.id} ${claimed.task.status} ${claimed.task.owner}`)
+      return 0
+    })
+  } catch (error) {
+    return refuse('next', error)
+  }
 }
 
 function log(dir: string, flags: Record<string, string>): number {
@@ -713,10 +767,11 @@ const USAGE = `creadev-tasks - the task store from a shell
 
   check   [dir] [--strict] [--reports <dir>] [--json]
   list    [dir] [--status s] [--lane L] [--owner who] [--json]
+  next    [dir] [--lane L] [--limit n] [--json] [--claim owner]   work that can start now
   show    <KEY|prefix>
   add     --lane L --title "..." [--key KEY] [--status s] [--owner x] [--link ref]
   claim   <KEY> --owner x [--force]
-  release <KEY>
+  release <KEY> [--status todo]
   set     <KEY> [--status s] [--owner x] [--title "..."] [--link ref]
   close   <KEY> [--link ref]
   log     [dir] --title "..." (--body "..." | --file <path> | --stdin)
@@ -773,6 +828,8 @@ function main(argv: string[]): number {
       return check(dir, flags)
     case 'list':
       return list(dir, flags)
+    case 'next':
+      return nextUp(dir, flags)
     case 'show':
       return show(storeDir, positional[0])
     case 'add':

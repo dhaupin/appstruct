@@ -4,13 +4,13 @@ One row per task. Column order is fixed and checked. `status` is one of
 `todo`, `in progress`, `blocked`, `cancelled`, `done`; `links` is space-separated
 refs. What shipped belongs in `log/<date>.md`, not in a row.
 `created` is when the row arrived and may be empty for work older than the column;
-`blocked_by` holds keys only - an issue number belongs in `links`.
+`blocked_by` holds keys only - a sibling store's key is `vant:T009-PAY-11111`, and an issue number belongs in `links`.
 
 | id | title | status | owner | created | updated | links | blocked_by |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T001-CORE-YWFYC | appstruct layout: `adapters/`, `connectors/`, `services/`, `srv/`, `sidecar/` | done | - | - | - | - | - |
-| T002-CORE-EN7NJ | `appstruct.json` registry and resolver | todo | - | - | - | - | - |
-| T003-CORE-Z7YG8 | CLI: `bin/appstruct` | todo | - | - | - | - | - |
+| T002-CORE-EN7NJ | `appstruct.json` registry and resolver | in progress | runner-1 | - | 2026-12-30 | - | - |
+| T003-CORE-Z7YG8 | CLI: `bin/appstruct` | in progress | runner-2 | - | 2026-12-30 | - | - |
 | T004-CORE-EVYWS | sidecar process boundary | in progress | - | - | - | - | - |
 | T005-CORE-A805A | `appstruct check --components` | done | - | - | - | - | - |
 | T006-CORE-70CZM | component repo rendering | done | - | - | - | - | - |

@@ -105,10 +105,11 @@ append, which is what keeps it conflict-free.
 ```sh
 creadev-tasks check [dir] [--strict] [--reports <dir>] [--json]
 creadev-tasks list  [--status todo] [--lane PAY] [--owner x] [--json]
+creadev-tasks next  [--lane PAY] [--limit 1] [--json] [--claim runner-1]
 creadev-tasks add   --lane PAY --title "..." [--key T052-PAY-EJ2DK] [--owner x]
                     [--link #25] [--date YYYY-MM-DD | --wall "<stamp>"]
 creadev-tasks claim <KEY> --owner x [--force]  # take a row, or say who has it
-creadev-tasks release <KEY>                    # drop the owner, keep the status
+creadev-tasks release <KEY> [--status todo]     # drop the owner; todo requeues it
 creadev-tasks close <KEY> [--link #26]         # status done, links unioned
 creadev-tasks set   <KEY> [--status ...] [--owner ...] [--title ...] [--link ...]
                     [--blocked-by <KEY>]
@@ -192,6 +193,41 @@ creadev-tasks release T052-PAY-EJ2DK                   # drop the owner, keep th
 A claim is a refusal, not a lock: a process cannot hold a file across a branch,
 so the row says who is on it and a second claim of the same row is refused. A
 `done` row has to be reopened before it can be claimed.
+
+## Driving it from a program
+
+An orchestrator does not need to know the board's rules if the board answers the
+one question it has: what can start now. `next` is that answer, and the rule lives
+here rather than in each runner, because two runners that each decide for
+themselves what "ready" means will disagree about one row and either work it twice
+or never.
+
+```sh
+creadev-tasks next --lane PAY --json          # what is claimable, and what is waiting
+creadev-tasks next --claim runner-1           # take the first one, under the lock
+creadev-tasks release T052-PAY-EJ2DK --status todo   # a run died; put it back
+```
+
+A row is claimable when it is `todo`, has no owner, and every blocker it names is
+`done`. Blockers are `blocked_by` plus any key in `links` - v1 had no column, so a
+key in `links` still counts. A blocker this store cannot see is not ready: a
+sibling store's key (`vant:T009-PAY-11111`) and a key no row declares both hold
+the row back, because starting work another board already did is worse than
+waiting. `blocked` is a person saying "do not start this", so it stays out of the
+queue even when its blockers are done.
+
+`--json` prints both halves, so a runner can plan as well as pull:
+
+```json
+{ "claimable": [ { "id": "T052-PAY-EJ2DK", "title": "..." } ],
+  "waiting": [ { "id": "T053-PAY-11111", "waitingOn": ["T052-PAY-EJ2DK"] } ] }
+```
+
+`next --claim` takes the row with the same lock `claim` uses, so two runners
+polling at once cannot both get it, and exits 1 when nothing is claimable. A run
+that dies between `claim` and `close` leaves a row in progress with no owner:
+`release --status todo` puts it back, and `release` alone deliberately does not,
+because releasing is not finishing.
 
 ## Two writers at once
 

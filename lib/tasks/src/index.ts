@@ -104,3 +104,5 @@ export {
 } from './migrate.js'
 
 export { readStore, type ReadStoreOptions } from './read.js'
+
+export { nextTasks, type NextOptions, type NextResult, type Waiting } from './next.js'
