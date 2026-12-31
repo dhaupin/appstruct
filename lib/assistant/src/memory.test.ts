@@ -119,8 +119,10 @@ describe('memory tools', () => {
     expect(() => createToolbelt([tool, tool])).toThrow(/two tools are named twice/)
   })
 
-  it('names the belt when a call asks for a tool it does not have', async () => {
+  it('names the belt when a call asks for a tool it does not have, as a refusal', async () => {
     const belt = createToolbelt(memoryTools(createMemory()))
-    await expect(belt.call('fs.write', {})).rejects.toThrow(/no tool named fs\.write; this belt has memory\.get, memory\.search, memory\.set/)
+    const result = await belt.call('fs.write', {})
+    expect(result).toMatchObject({ ok: false, code: 'tool/unknown' })
+    expect(result.reason).toMatch(/no tool has that name: fs\.write; this belt has memory\.forget, memory\.get, memory\.search, memory\.set/)
   })
 })

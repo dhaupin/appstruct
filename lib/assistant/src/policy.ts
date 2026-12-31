@@ -2,15 +2,46 @@
  * What the toolbelt is allowed to do.
  *
  * A policy is one question - may this tool run - answered as a verdict rather
- * than a boolean, so a refusal can say why. The default is not "allow": a tool
- * that needs a peer which is not installed refuses, because a frame that quietly
- * degrades is a frame whose runs cannot be explained afterwards.
+ * than a boolean, so a refusal can say why and a caller can branch on a code.
+ * The default is not "allow": a tool that needs a peer which is not installed
+ * refuses, because a frame that quietly degrades is a frame whose runs cannot be
+ * explained afterwards.
+ *
+ * There are four policies worth having, and they answer different questions:
+ *
+ * - `localOnlyPolicy` - may this run at all without its peer installed?
+ * - `allowToolsPolicy` - is this tool inside the guide's scope?
+ * - `travellerPolicy` - does the traveller the assistant acts for permit it?
+ * - `grantPolicy` - may the assistant speak for someone, outward, at all?
+ *
+ * They compose: `combinePolicies` runs them in order and the first refusal is the
+ * one reported, so the reason names the narrowest gate that closed.
  */
 
-export type PolicyVerdict = { ok: true } | { ok: false; reason: string }
+import { refusal, type Refusal } from './refusals.js'
+
+export type PolicyVerdict = { ok: true } | Refusal
+
+/** The outward actions a grant has to cover before the provider is reached. */
+export type OutwardKind = 'send' | 'pr' | 'comment' | 'task'
+
+/** The tool as a policy sees it. `object` is the thing the call would touch. */
+export interface PolicyTool {
+  name: string
+  peer?: string
+  outward?: OutwardKind
+  object?: string
+}
+
+/** What a policy may know about this particular call, when the belt has it. */
+export interface PolicyContext {
+  args?: Record<string, unknown>
+  thread?: string
+  dryRun?: boolean
+}
 
 export interface Policy {
-  check(tool: { name: string; peer?: string }): PolicyVerdict
+  check(tool: PolicyTool, context?: PolicyContext): PolicyVerdict
 }
 
 const OK: PolicyVerdict = { ok: true }
@@ -31,7 +62,7 @@ export function localOnlyPolicy(): Policy {
   return {
     check: (tool) =>
       tool.peer
-        ? { ok: false, reason: `${tool.name} needs ${tool.peer}, which is not installed; this frame is local-only` }
+        ? refusal('tool/failed', `${tool.name} needs ${tool.peer}, which is not installed; this frame is local-only`)
         : OK,
   }
 }
@@ -43,56 +74,74 @@ export function allowToolsPolicy(names: readonly string[]): Policy {
   return {
     check: (tool) => {
       if (exact.has(tool.name) || families.some((prefix) => tool.name.startsWith(prefix))) return OK
-      return { ok: false, reason: `${tool.name} is not in the scope this assistant was given` }
+      return refusal('traveller/not-permitted', `${tool.name} is not in the scope this assistant was given`)
     },
   }
 }
 
 /**
- * A traveller's permission, as a policy.
+ * A grant, as the gate on everything outward.
  *
- * `vant` owns travellers and `pipestruct` owns the privileged operations they
- * reach, and both are optional peers. Rather than guess at an object graph this
- * frame has never seen, the contract is one method: `can(toolName)` (or
- * `allows(toolName)`). A traveller that answers neither is refused at
- * construction, because a permission object that cannot answer the one question
- * is not a permission, and reading it as "allow" would be the quiet widening.
+ * Sending a message, opening a pull request, commenting and filing a task all
+ * leave the frame, so all four check the grant first - before `plan`, before
+ * `commit`, and therefore before any provider is reached. A refusal here is the
+ * frame's own words: the provider is never called and never quoted, which is the
+ * property that makes a revoked grant mean something.
+ *
+ * An absent grant is a refusal, not a permission. A frame that read "no grant"
+ * as "no restriction" would be one bug away from acting for nobody in
+ * particular.
  */
-export function travellerPolicy(traveller: unknown): Policy {
-  const holder = traveller as { can?: unknown; allows?: unknown; name?: unknown } | null | undefined
-  const can = typeof holder?.can === 'function' ? (holder.can as (name: string) => boolean) : undefined
-  const allows = typeof holder?.allows === 'function' ? (holder.allows as (name: string) => boolean) : undefined
-  const ask = can ?? allows
-  if (!ask) {
-    const who = typeof holder?.name === 'string' ? ` "${holder.name}"` : ''
-    throw new Error(
-      `a traveller${who} must expose can(toolName) or allows(toolName); without one the frame cannot cap the toolbelt, and guessing "allow" is the failure this refuses`,
-    )
-  }
+export function grantPolicy(grant: Grant | null | undefined): Policy {
   return {
     check: (tool) => {
-      let verdict: unknown
-      try {
-        verdict = ask.call(traveller, tool.name)
-      } catch (error) {
-        return { ok: false, reason: `the traveller refused ${tool.name}: ${(error as Error).message}` }
+      if (!tool.outward) return OK
+      if (!grant) {
+        return refusal('grant/missing', `${tool.name} would ${tool.outward} outward, and this frame holds no grant`)
       }
-      return verdict === true ? OK : { ok: false, reason: `the traveller does not permit ${tool.name}` }
+      if (grant.revoked) {
+        const note = grant.note ? ` (${grant.note})` : ''
+        return refusal('grant/revoked', `the grant was revoked${note}, so ${tool.name} cannot ${tool.outward}`)
+      }
+      if (!grant.kinds.includes(tool.outward)) {
+        const covers = grant.kinds.length ? grant.kinds.join(', ') : 'nothing'
+        return refusal('grant/refused', `the grant covers ${covers}, and ${tool.name} would ${tool.outward}`)
+      }
+      if (grant.objects && tool.object && !grant.objects.includes(tool.object)) {
+        return refusal(
+          'grant/refused',
+          `the grant covers ${grant.objects.join(', ') || 'no object'}, and ${tool.name} would touch ${tool.object}`,
+        )
+      }
+      return OK
     },
   }
 }
 
+/** What an assistant has been given leave to do outward. */
+export interface Grant {
+  kinds: readonly OutwardKind[]
+  /** The objects it covers, when it names them. */
+  objects?: readonly string[]
+  revoked?: boolean
+  /** Why it was revoked, carried into the refusal. */
+  note?: string
+}
+
+
 /** Every policy must agree. The first refusal is the one reported. */
-export function combinePolicies(...policies: readonly Policy[]): Policy {
-  const live = policies.filter(Boolean)
+export function combinePolicies(...policies: readonly (Policy | undefined | null)[]): Policy {
+  const live = policies.filter((policy): policy is Policy => Boolean(policy))
   if (!live.length) return allowAllPolicy()
   return {
-    check: (tool) => {
+    check: (tool, context) => {
       for (const policy of live) {
-        const verdict = policy.check(tool)
+        const verdict = policy.check(tool, context)
         if (!verdict.ok) return verdict
       }
       return OK
     },
   }
 }
+
+export { travellerPolicy, type TravellerPolicyOptions } from './traveller.js'

@@ -20,6 +20,7 @@
  */
 
 import { allowAllPolicy, combinePolicies, localOnlyPolicy, travellerPolicy, type Policy } from './policy.js'
+import { refusal } from './refusals.js'
 
 export const PEERS = ['bridgestruct', 'pipestruct', 'vant'] as const
 export type PeerName = (typeof PEERS)[number]
@@ -116,7 +117,7 @@ export function peerPolicy(report: PeerReport, options: PeerPolicyOptions = {}):
   policies.push({
     check: (tool) =>
       tool.peer && missing.has(tool.peer as PeerName)
-        ? { ok: false, reason: `${tool.name} needs ${tool.peer}, which is not installed` }
+        ? refusal('tool/failed', `${tool.name} needs ${tool.peer}, which is not installed`)
         : { ok: true },
   })
   if (options.traveller !== undefined) policies.push(travellerPolicy(options.traveller))
@@ -127,7 +128,7 @@ export function peerPolicy(report: PeerReport, options: PeerPolicyOptions = {}):
       check: (tool) =>
         exact.has(tool.name) || families.some((prefix) => tool.name.startsWith(prefix))
           ? { ok: true }
-          : { ok: false, reason: `${tool.name} is not in the scope this assistant was given` },
+          : refusal('traveller/not-permitted', `${tool.name} is not in the scope this assistant was given`),
     })
   }
   if (!policies.length) return allowAllPolicy()

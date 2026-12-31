@@ -59,9 +59,13 @@ export {
   allowAllPolicy,
   allowToolsPolicy,
   combinePolicies,
+  grantPolicy,
   localOnlyPolicy,
-  travellerPolicy,
+  type Grant,
+  type OutwardKind,
   type Policy,
+  type PolicyContext,
+  type PolicyTool,
   type PolicyVerdict,
 } from './policy.js'
 
@@ -138,3 +142,67 @@ export {
   type TurnInput,
   type TurnResult,
 } from './runner.js'
+
+export {
+  REFUSALS,
+  refusal,
+  refusalCode,
+  type Refusal,
+  type RefusalCode,
+} from './refusals.js'
+
+export {
+  createMemoryReceipts,
+  stopwatch,
+  type Receipt,
+  type ReceiptFilter,
+  type ReceiptKind,
+  type Receipts,
+  type ReceiptsOptions,
+} from './receipts.js'
+
+export {
+  TravellerShapeError,
+  readTraveller,
+  travellerPolicy,
+  travellerRefusal,
+  type Traveller,
+  type TravellerAsk,
+  type TravellerBudget,
+  type TravellerIdentity,
+  type TravellerKind,
+  type TravellerLease,
+  type TravellerPolicyOptions,
+  type TravellerVerdict,
+} from './traveller.js'
+
+
+export {
+  BREAKER_DEFAULTS,
+  breakerThresholds,
+  detectLoop,
+  thresholdsFrom,
+  type BreakerMode,
+  type BreakerOptions,
+  type BreakerThresholds,
+  type LoopPattern,
+  type LoopVerdict,
+  type TurnRecord,
+} from './breaker.js'
+
+export {
+  appWake,
+  chatTurnWake,
+  prUpdateWake,
+  scheduleWake,
+  type AppEventInput,
+  type ChatTurnInput,
+  type PrUpdateInput,
+  type ScheduleInput,
+} from './sources.js'
+
+export { scratchpadTools } from './tools.js'
+
+export type { ScratchpadOptions } from './memory.js'
+
+export type { RunnerStatus, SendOptions } from './runner.js'

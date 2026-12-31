@@ -36,7 +36,7 @@ describe('runner', () => {
 
     const model: ModelFn = async (request) => {
       expect(request.guide).toContain('# buffy')
-      expect(request.tools.map((tool) => tool.name)).toEqual(['memory.get', 'memory.search', 'memory.set'])
+      expect(request.tools.map((tool) => tool.name)).toEqual(['memory.forget', 'memory.get', 'memory.search', 'memory.set'])
       return {
         text: 'opened the pull request, #128',
         toolCalls: [{ name: 'memory.set', args: { key: 'assist-pr', text: 'the frame landed in #128' } }],

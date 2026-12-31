@@ -136,7 +136,21 @@ export interface Scratchpad {
   append(text: string): void
   /** Everything this thread has written, oldest first. */
   read(): string
+  /**
+   * The pad as a small page: a heading and the notes, oldest first.
+   *
+   * This is the thing a person reads and a model is given. It is not a chat log:
+   * the pad keeps what the assistant decided, capped at `maxChars`, and the
+   * conversation itself belongs to `bridgestruct`.
+   */
+  page(): string
+  /** Forget the pad completely, so a search cannot find it and a read is empty. */
   clear(): void
+}
+
+export interface ScratchpadOptions {
+  /** How much text one pad may hold. Default 4000 characters. */
+  maxChars?: number
 }
 
 /** The key a thread's scratchpad lives under, so it is findable like anything else. */
@@ -148,20 +162,47 @@ export const scratchpadKey = (thread: string): string => `thread:${String(thread
  * One thread, one pad: a run that answered in thread A must not read thread B's
  * notes, and the key prefix is what enforces it. The pad is text, not a list,
  * because that is what a model is given.
+ *
+ * The pad is **bounded**. An unbounded pad is a chat log wearing a different
+ * name: it grows every turn, it is copied into every prompt, and by the tenth
+ * turn the assistant is reading its own transcript instead of its notes. When
+ * `maxChars` is reached the oldest whole lines are dropped, so what is left is
+ * the most recent thinking at a size a person can read.
  */
-export function createScratchpad(memory: Memory, thread: string): Scratchpad {
+export function createScratchpad(memory: Memory, thread: string, options: ScratchpadOptions = {}): Scratchpad {
   const key = scratchpadKey(thread)
   if (!String(thread ?? '').trim()) throw new Error('a scratchpad needs a thread')
+  const maxChars = Math.max(200, options.maxChars ?? 4000)
+
+  const trim = (text: string): string => {
+    if (text.length <= maxChars) return text
+    const lines = text.split('\n')
+    const kept: string[] = []
+    let size = 0
+    for (let at = lines.length - 1; at >= 0; at -= 1) {
+      const line = lines[at]
+      const cost = line.length + (kept.length ? 1 : 0)
+      if (size + cost > maxChars) break
+      kept.unshift(line)
+      size += cost
+    }
+    return kept.join('\n')
+  }
+
   return {
     append(text) {
       const line = String(text ?? '').trim()
       if (!line) return
       const existing = memory.get(key)?.text ?? ''
-      const next = existing ? `${existing}\n${line}` : line
+      const next = trim(existing ? `${existing}\n${line}` : line)
       memory.set(key, next, { tags: ['scratchpad'] })
     },
     read() {
       return memory.get(key)?.text ?? ''
+    },
+    page() {
+      const body = memory.get(key)?.text ?? ''
+      return [`# ${thread}`, '', body].join('\n').trimEnd()
     },
     clear() {
       memory.remove(key)

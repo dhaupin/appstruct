@@ -26,33 +26,37 @@ describe('policy', () => {
   })
 
   it('a traveller caps by can(), and a refusal names the tool', () => {
-    const policy = travellerPolicy({ name: 'buffy', can: (name: string) => name !== 'fs.write' })
+    const policy = travellerPolicy({ id: 'buffy', can: (name: string) => name !== 'fs.write' })
     expect(policy.check(tool('fs.read')).ok).toBe(true)
-    expect(policy.check(tool('fs.write'))).toMatchObject({ ok: false, reason: /does not permit fs\.write/ })
+    expect(policy.check(tool('fs.write'))).toMatchObject({ ok: false, code: 'traveller/not-permitted' })
+    expect(policy.check(tool('fs.write')).reason).toMatch(/buffy may not use fs\.write/)
   })
 
   it('accepts allows() as the other spelling', () => {
-    const policy = travellerPolicy({ allows: () => true })
+    const policy = travellerPolicy({ id: 'buffy', allows: () => true })
     expect(policy.check(tool('anything')).ok).toBe(true)
   })
 
-  it('refuses a traveller that cannot answer, instead of reading it as allow', () => {
-    expect(() => travellerPolicy({ name: 'mute' })).toThrow(/must expose can\(toolName\)/)
+  it('refuses a traveller it cannot place, instead of reading it as allow', () => {
+    expect(() => travellerPolicy({ id: 'mute' })).toThrow(/not a shape this frame can place/)
+    expect(() => travellerPolicy({ name: 'nameless', can: () => true })).not.toThrow()
+    expect(() => travellerPolicy({ can: () => true })).toThrow(/names no one/)
   })
 
   it('turns a traveller that throws into a refusal naming the tool', () => {
     const policy = travellerPolicy({
+      id: 'buffy',
       can: () => {
         throw new Error('the permission service is down')
       },
     })
-    expect(policy.check(tool('fs.read'))).toMatchObject({ ok: false, reason: /permission service is down/ })
+    expect(policy.check(tool('fs.read'))).toMatchObject({ ok: false, code: 'traveller/not-permitted' })
   })
 
   it('every policy must agree, and the first refusal is the one reported', () => {
     const policy = combinePolicies(localOnlyPolicy(), allowToolsPolicy(['memory.*']))
     expect(policy.check(tool('memory.set')).ok).toBe(true)
-    expect(policy.check(tool('fs.read'))).toMatchObject({ ok: false, reason: /not in the scope/ })
+    expect(policy.check(tool('fs.read'))).toMatchObject({ ok: false, code: 'traveller/not-permitted' })
     expect(policy.check(tool('bridge.x.send', 'bridgestruct'))).toMatchObject({ ok: false, reason: /needs bridgestruct/ })
   })
 
@@ -109,7 +113,7 @@ describe('peers', () => {
   })
 
   it('a traveller narrows what the probe left open', () => {
-    const policy = peerPolicy(report(['bridgestruct']), { traveller: { can: (name: string) => name.startsWith('bridge.') } })
+    const policy = peerPolicy(report(['bridgestruct']), { traveller: { id: 'buffy', can: (name: string) => name.startsWith('bridge.') } })
     expect(policy.check(tool('bridge.x.send', 'bridgestruct')).ok).toBe(true)
     expect(policy.check(tool('memory.set'))).toMatchObject({ ok: false })
   })
