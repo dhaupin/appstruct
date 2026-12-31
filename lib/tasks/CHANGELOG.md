@@ -52,6 +52,14 @@
 
 ### Fixed
 
+- A flag that takes a value and was given none arrived as the string `true`, so
+  `next --claim` with nothing after it could claim a row for an owner named
+  `true`, and `set --owner ""` wrote one. A value-taking flag refuses now, and an
+  empty value is a value: `set --owner ""` means nobody owns the row.
+- A `--journal` that cannot be written names the path instead of failing with a
+  bare `ENOENT`. The lane is still written first, so the row is on disk for the
+  next reader and only the journal is behind.
+
 - Prose above the first heading is carried into the log instead of dropped. Every
   repo that keeps a session log opens with a paragraph saying what the file is
   for, and memstruct's was being lost silently.
