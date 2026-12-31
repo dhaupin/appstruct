@@ -8,6 +8,10 @@
       "as": "api"
     },
     {
+      "use": "@creadev.org/assistant",
+      "as": "assistant"
+    },
+    {
       "use": "@creadev.org/auth",
       "as": "auth"
     },

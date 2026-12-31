@@ -1,0 +1,63 @@
+{
+  "name": "@creadev.org/assistant",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "The assistant frame: a guide, an inbox, a toolbelt, memory, and a one-turn runner over a task store",
+  "keywords": [
+    "assistant",
+    "agent",
+    "guide",
+    "toolbelt",
+    "inbox"
+  ],
+  "author": "dhaupin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dhaupin/appstruct.git",
+    "directory": "lib/assistant"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "main": "./dist/cjs/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "npm run build:esm && npm run build:cjs",
+    "build:esm": "tsc",
+    "build:cjs": "tsc -p tsconfig.cjs.json && node scripts/write-cjs-package.mjs",
+    "prepublishOnly": "npm --prefix ../.. run build:lib && npx vitest run",
+    "test": "vitest --run"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "typescript": "^5.0.0",
+    "vitest": "^1.6.1"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "homepage": "https://docs.creadev.org/appstruct/assistant/",
+  "dependencies": {
+    "@creadev.org/tasks": "^0.4.0",
+    "timestruct": "^1.0.6"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}
