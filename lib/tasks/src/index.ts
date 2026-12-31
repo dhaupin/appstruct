@@ -99,10 +99,14 @@ export {
   migrateLegacy,
   migrationFiles,
   normaliseStatus,
+  rebaseLinks,
   type MigratedLog,
   type Migration,
+  type MigrationFilesOptions,
 } from './migrate.js'
 
-export { readStore, type ReadStoreOptions } from './read.js'
+export { isArchived, parseReportsConfig, type ReportsConfig } from './reports.js'
+
+export { readStore, type ReadStore, type ReadStoreOptions } from './read.js'
 
 export { nextTasks, type NextOptions, type NextResult, type Waiting } from './next.js'
