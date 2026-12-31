@@ -131,6 +131,21 @@ The rule lives in the store, not in each runner. Two runners that each decide fo
 themselves what "ready" means will disagree about one row, and the row is worked
 twice or never.
 
+That rule is a function, so a program that already holds the board calls it
+instead of shelling out:
+
+```ts
+import { nextTasks, readStore } from '@creadev.org/tasks'
+
+const store = readStore({ dir: 'labs/tasks' })
+const { claimable } = nextTasks(store.report.tasks, { lane: 'PAY' })
+```
+
+`claimable` is what can start now; `waiting` names each row that cannot and the
+blockers it waits on. Claiming is a separate call and it is the decision, not the
+poll: a row another process took in between is refused, so the queue is a view
+rather than a reservation.
+
 ## Adopting it
 
 A repo with an existing `TASKS.md` gets `creadev-tasks migrate <file> --out <dir>`,

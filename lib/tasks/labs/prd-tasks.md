@@ -29,25 +29,49 @@ file, a fixed column order, rows sorted by number. **One file per day** of notes
 
 ### Row
 
-`id | title | status | owner | updated | links`
+`id | title | status | owner | updated | links` was v1. The v2 file adds
+`created` and `blocked_by` either side of `updated`, and a store reads both: a
+lane migrates when its owner says so (`upgrade --to v2`), and `mixed-shape` is a
+warning rather than a failure because a store half-migrated is a store mid-pass.
 
-`status` is `todo`, `in progress`, `blocked`, `done`. `blocked` is a state so
-that a stalled task is not a `todo` with a comment. Notes are not a column: what
-shipped goes to the log.
+`status` is `todo`, `in progress`, `blocked`, `cancelled`, `done`. `blocked` is a
+state so that a stalled task is not a `todo` with a comment; `cancelled` is a
+tombstone that keeps its key and counts apart from `done`. Notes are not a
+column: what shipped goes to the log.
+
+`blocked_by` holds keys only. A sibling repo's key (`vant:T009-PAY-11111`) is
+written with its store prefix and is a reference this store cannot walk, which is
+not the same as naming nothing; an issue number is refused, because a blocker
+the store cannot check is a blocker that is not there.
 
 ### Keys
 
-`T<number>-<LANE>-<nonce>`. The number is a global counter (the check refuses one
-number claimed by two lanes), the lane namespaces it, and the nonce is minted at
-allocation so two allocators cannot pick the same key in parallel. Crockford
-Base32, five characters, no I/L/O/U.
+`T<number>-<LANE>-<nonce>`. The token is either a serial number or a slot (the
+minute since an epoch, five Crockford base32 characters), the lane namespaces it
+and may be a path (`PAY-STRIPE`), and the nonce is minted at allocation so two
+allocators cannot pick the same key in parallel - Crockford base32, five
+characters, no I/L/O/U. A key is a citation: it is never renumbered, so the
+store reads the families it has history in (`id.accepts`) as well as the one it
+mints.
+
+## The queue
+
+`next` is the question an orchestrator has - what can start now - and `nextTasks`
+is the same rule as an export, so a runner does not answer it a second time and
+disagree. A row is claimable when it is `todo`, unowned, and every blocker it
+names is `done`; everything else is `waiting` with the blockers named as written.
+The claim is the decision, not the poll: `next --claim` and `claim` take the same
+lock, and a row taken in between is refused rather than worked twice. A writer
+can append to an `@creadev.org/event` journal (`--journal`) so a reader that was
+down resumes from a sequence number instead of guessing.
 
 ## Validation
 
 Structural, per file: the heading matches the file name, the header is exactly
-the six columns in order, the separator exists, every row has six cells, the id
-parses, the id's lane matches the file, the status is one of the four, dates are
-`YYYY-MM-DD`, links are refs.
+the columns in the order of that file's shape, the separator exists, every row
+has as many cells as its header, the id parses, the id's lane matches the file,
+the status is one of the five, dates are real `YYYY-MM-DD` days, links are refs,
+and `blocked_by` holds keys.
 
 Store-wide: no duplicate key, no number in two lanes, no two-digit number written
 in prose, no report citing a task no lane lists.

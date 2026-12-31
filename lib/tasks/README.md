@@ -225,6 +225,32 @@ queue even when its blockers are done.
 
 `next --claim` takes the row with the same lock `claim` uses, so two runners
 polling at once cannot both get it, and exits 1 when nothing is claimable.
+
+### The same rule as a library
+
+A program that already holds the board - an orchestrator, an agent runtime - does
+not have to shell out. `nextTasks` is the rule `next` runs, exported, so there is
+one answer and not two:
+
+```ts
+import { writeFileSync } from 'node:fs'
+import { nextTasks, readStore, claimTask, formatLane } from '@creadev.org/tasks'
+
+const store = readStore({ dir: 'labs/tasks' })
+const { claimable } = nextTasks(store.report.tasks, { lane: 'PAY', limit: 1 })
+if (claimable.length) {
+  const claimed = claimTask(store.report.tasks, claimable[0].id, 'runner-1')
+  writeFileSync('labs/tasks/PAY.md', formatLane('PAY', claimed.tasks, 'v2'))
+}
+```
+
+`claimable` is what can start now; `waiting` names each row that cannot and the
+blockers it waits on. The claim is the decision, not the poll: a row another
+process took between the two calls is refused by `claimTask`, which is why the
+queue is not a reservation. `nextTasks` ships with the package's own
+`scripts/consumer-check.mjs`, which claims a row through the built export on both
+the ESM and CommonJS loaders and then runs `check` on what it wrote.
+
 ### A journal, so a reader does not have to poll
 
 Polling answers "what is claimable now" and forgets everything that already
@@ -253,8 +279,7 @@ directory of markdown.
 
 Every writer also takes `--json`, which prints the row it just wrote instead of a
 line about it, so a runner that claims a row gets the row back rather than
-parsing `T052-PAY-EJ2DK in progress runner-1`.
- A run
+parsing `T052-PAY-EJ2DK in progress runner-1`. A run
 that dies between `claim` and `close` leaves a row in progress with no owner:
 `release --status todo` puts it back, and `release` alone deliberately does not,
 because releasing is not finishing.
