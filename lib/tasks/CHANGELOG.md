@@ -4,17 +4,29 @@
 
 ### Added
 
+- `--journal <path>` on every writer appends what the board did to a
+  `@creadev.org/event` journal (`task.added`, `task.claimed`, `task.released`,
+  `task.changed`, `task.closed`, `log.appended`). A reader keeps `lastSeq()` and
+  resumes with `read({ from: checkpoint + 1 })`, so a runner that was down catches
+  up instead of polling and guessing. Opt-in: no flag, no file.
+
+- `--json` on `add`, `claim`, `release`, `set` and `close` prints the row that was
+  written, rather than a line about it.
+
+- Every write now refreshes the store's generated index, so `check --strict` does
+  not fail on a README the writer left behind. A new store gets one on its first
+  write.
+
 - `next [dir] [--lane L] [--limit n] [--json] [--claim owner]` - the queue view
   an orchestrator pulls from. Claimable means `todo`, unowned, and every blocker
   `done`; `--json` also lists the rows still waiting and what they wait on.
   `--claim` takes the first row under the lock `claim` uses.
+
 - `release <KEY> --status todo` requeues a row whose run died after claiming it.
+
 - `blocked_by` accepts a sibling store's key (`vant:T009-PAY-11111`), so a row can
   wait on work this store cannot walk. It is never claimable until that key is
   gone from the cell; an issue number is still refused.
-
-
-### Added
 
 - `migrate --lane <LANE>` adopts a session log: the prose lands in
   `log/<date>.md` and the named lane opens empty, so the repos that never had a
@@ -22,26 +34,24 @@
   and now names it. `migrate` also writes the index, so its output passes
   `check --strict` with nothing else run.
 
-### Fixed
-
-- Prose above the first heading is carried into the log instead of dropped. Every
-  repo that keeps a session log opens with a paragraph saying what the file is
-  for, and memstruct's was being lost silently.
-
-### Added
-
 - `isRealDate(value)` - the predicate the store applies everywhere a
   `YYYY-MM-DD` is accepted, next to the `DATE_RE` that only checks the shape.
+
 - `dangling-link` - a row that cites a key in one of this store's own lanes has
   to land on a row. It is a warning, not an error, because a renumbered key
   leaves a trail only a person can decide about; `check --strict` fails on it.
   A sibling repo's key (`vant:T009-PAY-11111`) is a reference, not a claim, and
   is not graded.
+
 - `probes/` - the hostile inputs this package has been hardened against, one
   case each, committed. `npm run probes` runs the corpus alone and the unit
   suite includes it.
 
 ### Fixed
+
+- Prose above the first heading is carried into the log instead of dropped. Every
+  repo that keeps a session log opens with a paragraph saying what the file is
+  for, and memstruct's was being lost silently.
 
 - `--link` given twice (`--link a --link b`) kept only `b` and exited 0, so a
   caller who asked for two references got one with no word about it. A repeated
@@ -50,29 +60,38 @@
 - A lane file with a byte-order mark read as broken: the mark is what a Windows
   editor writes at the start of the file, and left in place it failed the
   heading and hid the table header. It is stripped before the file is read.
+
 - An owner of `-` was written into the row and read back as nobody, because `-`
   is what the table uses for an empty cell: a claim that vanishes on the next
   read. `add`, `set` and `claim` refuse it now.
+
 - A log heading with a newline in it wrote a second line into the file and split
   one entry into two; a heading is one line.
+
 - Two entries sharing a `seq` in `reserved.json` failed `check` as an error. That
   is a merge, not a broken store - the file's own header asks a person to keep
   both sides - so it is a `duplicate-seq` warning now, and `nextSeq` reads past
   both.
+
 - A date the calendar does not have is refused wherever one is written or read:
   a row's `updated`, `add --updated`, a `log/<date>.md` name, `migrate --date`
   and a `## <date>` section in the file it converts, and a reservation's `at`.
   `Date` rolls `2026-02-30` over to March 2, so a shape check accepted a day
   nobody had; the value is now checked by round trip.
+
 - `slotFor` names an invalid clock instead of encoding `NaN` into a slot - the
   error used to arrive as `slot undefinedundefined... is all digits` - and
   refuses an epoch the calendar does not have, which `parseIdConfig` already did.
+
 - `mintSlotKeys` refuses a key that does not parse back, the check `mintKeys`
   already made.
+
 - `reserve` refuses a key that is already reserved. Two `held` entries for one
   key meant the second `release` found the first already released.
+
 - `parseReserved` reports two entries that share a `seq`: `seq` is the allocation
   order, so a tie is two branches writing the same file at once.
+
 - `cellIsClean` refuses the format characters that reorder or hide but sit
   outside the C ranges: U+061C (Arabic letter mark), U+2028/U+2029 (line and
   paragraph separators), U+00AD and U+180E (invisible in a terminal).

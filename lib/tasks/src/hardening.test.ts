@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { createJournal } from '@creadev.org/event'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { formatHumanKey, isKey, isLink, keyOrder, mintSlotKeys, mintKeys, parseIdConfig, parseKey, slotFor } from './key.js'
@@ -779,5 +780,86 @@ describe('the board as a queue', () => {
     expect(errors.join('\n')).not.toContain('bad-blocked-by')
     writeFileSync(join(at, 'LIB.md'), readFileSync(join(at, 'LIB.md'), 'utf8').replace('vant:T009-PAY-11111', '#25'))
     expect(main(['check', '--dir', at])).toBe(1)
+  })
+})
+
+describe('a journal a runner can replay', () => {
+  const out = (argv: string[]): string => {
+    const lines: string[] = []
+    const log = console.log
+    console.log = (...args: unknown[]) => void lines.push(args.join(' '))
+    try {
+      expect(cliMain(argv)).toBe(0)
+    } finally {
+      console.log = log
+    }
+    return lines.join('\n')
+  }
+
+  const store = (dir: string): string => {
+    const at = join(dir, 'tasks')
+    mkdirSync(at, { recursive: true })
+    writeFileSync(
+      join(at, 'PAY.md'),
+      [
+        '# PAY',
+        '',
+        '| id | title | status | owner | updated | links |',
+        '| --- | --- | --- | --- | --- | --- |',
+        '| T001-PAY-11111 | first | todo | - | 2026-12-20 | - |',
+        '',
+      ].join('\n'),
+    )
+    return at
+  }
+
+  it('records what the board did, in order, with sequence numbers', () => {
+    const dir = scratch()
+    const at = store(dir)
+    const journal = join(dir, 'events.jsonl')
+    out(['add', '--dir', at, '--lane', 'PAY', '--title', 'second', '--key', 'T002-PAY-22222', '--journal', journal])
+    out(['claim', 'T001-PAY-11111', '--owner', 'runner-1', '--dir', at, '--journal', journal])
+    out(['close', 'T001-PAY-11111', '--dir', at, '--journal', journal])
+    const events = readFileSync(journal, 'utf8').trim().split('\n').map((line) => JSON.parse(line))
+    expect(events.map((event) => [event.seq, event.type])).toEqual([
+      [1, 'task.added'],
+      [2, 'task.claimed'],
+      [3, 'task.closed'],
+    ])
+    expect(events[2].data).toMatchObject({ id: 'T001-PAY-11111', status: 'done', owner: 'runner-1' })
+  })
+
+  // The point of a journal rather than a poll: a reader resumes where it stopped
+  // and gets what happened since, including the events it missed while down.
+  it('replays from a checkpoint, so a reader that was down catches up', () => {
+    const dir = scratch()
+    const at = store(dir)
+    const journalPath = join(dir, 'events.jsonl')
+    out(['claim', 'T001-PAY-11111', '--owner', 'runner-1', '--dir', at, '--journal', journalPath])
+    const journal = createJournal({ path: journalPath })
+    const checkpoint = journal.lastSeq()
+    journal.close()
+    out(['close', 'T001-PAY-11111', '--dir', at, '--journal', journalPath])
+    out(['log', '--dir', at, '--title', 'shipped', '--body', 'one line', '--journal', journalPath])
+    const resumed = createJournal({ path: journalPath })
+    const { events } = resumed.read({ from: checkpoint + 1 })
+    resumed.close()
+    expect(events.map((event) => event.type)).toEqual(['task.closed', 'log.appended'])
+  })
+
+  it('writes no journal unless asked', () => {
+    const dir = scratch()
+    const at = store(dir)
+    out(['claim', 'T001-PAY-11111', '--owner', 'runner-1', '--dir', at])
+    expect(readdirSync(dir).filter((name) => name.endsWith('.jsonl'))).toEqual([])
+  })
+
+  it('prints the row it just wrote when asked for json', () => {
+    const dir = scratch()
+    const at = store(dir)
+    const added = JSON.parse(out(['add', '--dir', at, '--lane', 'PAY', '--title', 'second', '--key', 'T002-PAY-22222', '--json']))
+    expect(added).toMatchObject({ id: 'T002-PAY-22222', lane: 'PAY', status: 'todo' })
+    const claimed = JSON.parse(out(['claim', 'T002-PAY-22222', '--owner', 'runner-1', '--dir', at, '--json']))
+    expect(claimed).toMatchObject({ id: 'T002-PAY-22222', status: 'in progress', owner: 'runner-1' })
   })
 })

@@ -57,6 +57,7 @@
   ],
   "homepage": "https://docs.creadev.org/appstruct/tasks/",
   "dependencies": {
+    "@creadev.org/event": "^0.4.1",
     "timestruct": "^1.0.6"
   },
   "engines": {
