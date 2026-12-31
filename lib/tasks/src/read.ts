@@ -13,12 +13,13 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import { DEFAULT_EPOCH, LANE_RE, parseIdConfig, type IdConfig } from './key.js'
 import { isRealDate, type LaneInput } from './store.js'
 import { type StoreReport, validateStore } from './validate.js'
 import { RESERVED_FILE, parseReserved, type Reservation } from './reserved.js'
+import { parseReportsConfig, type ReportsConfig } from './reports.js'
 
 export interface ReadStoreOptions {
   /** Directory holding `<LANE>.md` and `log/`. */
@@ -39,6 +40,8 @@ export interface ReadStore {
   reservations: Reservation[]
   /** `tasks.config.json`, validated; the default config when the file is absent. */
   config: IdConfig
+  /** Which receipts are history, resolved against `dir`; empty when nothing is declared. */
+  reports: ReportsConfig
 }
 
 const isDir = (path: string): boolean => existsSync(path) && statSync(path).isDirectory()
@@ -57,10 +60,11 @@ export function readStore(options: ReadStoreOptions): ReadStore {
   const files: LaneInput[] = []
   const logs: { where: string; text: string }[] = []
   let config: IdConfig = { family: 'serial', accepts: ['serial'], epoch: DEFAULT_EPOCH, numbers: options.numbers ?? 'global' }
+  let reports: ReportsConfig = { archive: [] }
 
   if (!isDir(options.dir)) {
     problems.push({ code: 'no-store', where: label, message: `no task store at ${options.dir}; run the migration (see README)` })
-    return { report: { tasks: [], problems, counts: {} }, files, logs, problems, reservations: [], config }
+    return { report: { tasks: [], problems, counts: {} }, files, logs, problems, reservations: [], config, reports }
   }
 
   // The config is read before the rows, because it decides whether two lanes may
@@ -74,9 +78,24 @@ export function readStore(options: ReadStoreOptions): ReadStore {
     } else {
       try {
         config = parseIdConfig(value, `${label}/tasks.config.json`)
+        reports = parseReportsConfig(value, `${label}/tasks.config.json`)
       } catch (parseError) {
         problems.push({ code: 'bad-config', where: `${label}/tasks.config.json`, message: (parseError as Error).message })
       }
+    }
+  }
+
+  // A declared archive that is not there is a config error, not an empty
+  // archive: the declaration is what keeps 150 receipts out of the gate, and a
+  // typo in it would silently put them back (or silently grade nothing).
+  for (const value of reports.archive) {
+    const path = resolve(options.dir, value)
+    if (!isDir(path)) {
+      problems.push({
+        code: 'archive-missing',
+        where: `${label}/tasks.config.json`,
+        message: `reports.archive names ${value}, which is not a directory; create it or drop the declaration`,
+      })
     }
   }
 
@@ -163,5 +182,5 @@ export function readStore(options: ReadStoreOptions): ReadStore {
   })
   problems.push(...report.problems)
 
-  return { report: { ...report, problems }, files, logs, problems, reservations, config }
+  return { report: { ...report, problems }, files, logs, problems, reservations, config, reports }
 }

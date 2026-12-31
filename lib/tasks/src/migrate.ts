@@ -8,6 +8,8 @@
  * its status and nothing else.
  */
 
+import { dirname, join, relative, resolve, sep } from 'node:path'
+
 import { type Task, type TaskStatus, STATUSES, formatLane, isRealDate } from './store.js'
 import { parseKey, scanKeys } from './key.js'
 
@@ -231,16 +233,74 @@ export function migrateLegacy(text: string, runDate: string): Migration {
   return { lanes, logs, problems, refusal }
 }
 
+/**
+ * Re-express every relative link in `text` for the directory the prose is about
+ * to live in.
+ *
+ * A notebook sits in `labs/` and links its neighbours as `./reports/x.md` and
+ * `./TASKS_ARCHIVE.md`. The migration writes that prose into `labs/tasks/log/`,
+ * one directory deeper, so those links resolve to `labs/tasks/log/reports/x.md`
+ * - dead. synmergia's docs link gate found 124 of them in 13 files, and an
+ * adopter who does not run a link gate ships them silently.
+ *
+ * A relative link is relative to the file holding it, so it moves with the file:
+ * that is the whole rule, and it covers `./x`, `../x` and a bare `x` alike.
+ * Absolute paths (`/x`), URLs (`https:`, `mailto:`), protocol-relative (`//x`)
+ * and a bare fragment (`#x`) name somewhere else and are left alone, as is a
+ * query or fragment suffix on a link that does move.
+ */
+export function rebaseLinks(text: string, fromDir: string, toDir: string): string {
+  if (resolve(fromDir) === resolve(toDir)) return text
+
+  const target = (raw: string): string => {
+    const wrapped = raw.startsWith('<') && raw.endsWith('>')
+    const link = wrapped ? raw.slice(1, -1) : raw
+    if (link === '' || link.startsWith('#') || link.startsWith('/') || link.startsWith('\\')) return raw
+    if (/^[a-z][a-z0-9+.-]*:/i.test(link)) return raw
+    const cut = link.search(/[#?]/)
+    const path = cut === -1 ? link : link.slice(0, cut)
+    const suffix = cut === -1 ? '' : link.slice(cut)
+    if (path === '') return raw
+    let next = relative(toDir, resolve(fromDir, path)).split(sep).join('/')
+    if (next === '') next = '.'
+    if (!next.startsWith('.') && link.startsWith('./')) next = `./${next}`
+    return wrapped ? `<${next}${suffix}>` : `${next}${suffix}`
+  }
+
+  return (
+    text
+      // `[label](target "title")` and `![alt](target)`: the title is optional and
+      // stays where it is.
+      .replace(/\]\(\s*(<[^>]*>|[^()\s]+)((?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?)\s*\)/g, (_match, link: string, title: string) => `](${target(link)}${title ?? ''})`)
+      // `[label]: target` - a reference definition, which is a link nobody sees.
+      .replace(/^(\s{0,3}\[[^\]]+\]:\s*)(<[^>]*>|\S+)/gm, (_match, head: string, link: string) => `${head}${target(link)}`)
+  )
+}
+
+export interface MigrationFilesOptions {
+  /** The legacy file the prose came from; its links are relative to its directory. */
+  source?: string
+  /** The store the files are written into. Log prose lands one level deeper, in `log/`. */
+  out?: string
+}
+
 /** The files a migration writes, ready to commit. */
-export function migrationFiles(migration: Migration): { path: string; text: string }[] {
+export function migrationFiles(migration: Migration, options: MigrationFilesOptions = {}): { path: string; text: string }[] {
   const files: { path: string; text: string }[] = []
   for (const lane of Object.keys(migration.lanes).sort()) {
     files.push({ path: `${lane}.md`, text: formatLane(lane, migration.lanes[lane]) })
   }
 
+  // The prose moves from the notebook's directory into `log/`, so its relative
+  // links are re-expressed once, here, where both paths are known.
+  const fromDir = options.source ? dirname(resolve(options.source)) : null
+  const logDir = options.out ? join(resolve(options.out), 'log') : null
+  const move = (body: string): string => (fromDir && logDir ? rebaseLinks(body, fromDir, logDir) : body)
+
   const byDate = new Map<string, string[]>()
   for (const log of migration.logs) {
-    const block = log.heading ? `## ${log.heading}\n\n${log.body}`.trim() : log.body
+    const body = move(log.body)
+    const block = log.heading ? `## ${log.heading}\n\n${body}`.trim() : body
     byDate.set(log.date, [...(byDate.get(log.date) ?? []), block])
   }
   for (const [date, bodies] of [...byDate].sort(([a], [b]) => a.localeCompare(b))) {
