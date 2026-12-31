@@ -35,6 +35,8 @@
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
+import { createJournal } from '@creadev.org/event'
+
 
 import { dayOf } from './day.js'
 import { LANE_RE, mintKeys, mintSlotKeys, parseIdConfig, parseKey, scanKeys, type IdConfig, type IdFamily } from './key.js'
@@ -65,14 +67,14 @@ interface Args {
 const FLAGS: Record<string, string[]> = {
   check: ['dir', 'json', 'strict', 'reports', 'wall'],
   list: ['dir', 'json', 'status', 'lane', 'owner'],
-  next: ['dir', 'json', 'lane', 'limit', 'claim', 'date', 'wall'],
+  next: ['dir', 'json', 'lane', 'limit', 'claim', 'date', 'wall', 'journal'],
   show: ['dir'],
-  add: ['dir', 'lane', 'title', 'status', 'owner', 'link', 'date', 'wall', 'key'],
-  set: ['dir', 'status', 'owner', 'title', 'link', 'blocked-by', 'date', 'wall'],
-  close: ['dir', 'link', 'date', 'wall'],
-  claim: ['dir', 'owner', 'force', 'date', 'wall'],
-  release: ['dir', 'date', 'wall', 'status'],
-  log: ['dir', 'title', 'body', 'file', 'stdin', 'date', 'wall'],
+  add: ['dir', 'lane', 'title', 'status', 'owner', 'link', 'date', 'wall', 'key', 'journal', 'json'],
+  set: ['dir', 'status', 'owner', 'title', 'link', 'blocked-by', 'date', 'wall', 'journal', 'json'],
+  close: ['dir', 'link', 'date', 'wall', 'journal', 'json'],
+  claim: ['dir', 'owner', 'force', 'date', 'wall', 'journal', 'json'],
+  release: ['dir', 'date', 'wall', 'status', 'journal', 'json'],
+  log: ['dir', 'title', 'body', 'file', 'stdin', 'date', 'wall', 'journal'],
   fmt: ['dir'],
   mint: ['dir', 'lane', 'n', 'count', 'family', 'mode', 'scan', 'owner', 'date', 'wall'],
   index: ['dir'],
@@ -408,7 +410,64 @@ function writeLane(dir: string, lane: string, tasks: Task[]): void {
     throw new Error(`refusing to write a lane check would reject: ${parsed.problems[0].message} [${parsed.problems[0].code}]`)
   }
   writeAtomic(join(dir, `${lane}.md`), text)
+  refreshIndex(dir)
 }
+
+/**
+ * Keep the generated index in step with the rows.
+ *
+ * The index counts what is in the lanes, so a write that leaves it alone makes
+ * the store fail its own gate until someone runs `index`: a runner that adds a
+ * row and gates CI on `check --strict` gets red for a file it did not touch.
+ */
+function refreshIndex(dir: string): void {
+  const store = readStore({ dir })
+  const lanes = store.files.map((file) => file.lane).sort()
+  const text = renderIndex(store.report, lanes)
+  const readme = join(dir, 'README.md')
+  if (existsSync(readme) && readFileSync(readme, 'utf8') === text) return
+  writeAtomic(readme, text)
+}
+
+/**
+ * An append-only record of what the board did, for a runner that would rather
+ * replay than poll. Opt-in: the store is still a directory of files, and a
+ * repo that does not pass `--journal` writes nothing extra.
+ *
+ * The lane is written first, deliberately. A row on disk with no event is a row
+ * `check` still sees; an event for a row nobody wrote is a reader's phantom.
+ * If the append throws, the command fails loudly rather than pretending the
+ * journal kept up.
+ */
+function record(flags: Record<string, string>, type: string, data: Record<string, unknown>): void {
+  if (!flags.journal) return
+  const journal = createJournal({ path: flags.journal })
+  try {
+    journal.append(type, data)
+  } finally {
+    journal.close()
+  }
+}
+
+/**
+ * One row, two renderings: a line for a person reading a terminal, and the row
+ * itself for a program that just wrote it and needs the result back. A runner
+ * that has to parse `T052-PAY-EJ2DK in progress runner-1` is a parser waiting to
+ * break on the next change to that line.
+ */
+function emit(flags: Record<string, string>, task: Task, line: string): void {
+  console.log(flags.json === 'true' ? JSON.stringify(task, null, 2) : line)
+}
+
+const rowOf = (task: Task): Record<string, unknown> => ({
+  id: task.id,
+  lane: task.lane,
+  title: task.title,
+  status: task.status,
+  owner: task.owner,
+  links: task.links,
+  blockedBy: task.blockedBy ?? [],
+})
 
 function refuse(command: string, error: unknown): number {
   console.error(`tasks: ${command}: ${(error as Error).message}`)
@@ -447,7 +506,8 @@ function add(dir: string, flags: Record<string, string>, extra: string[]): numbe
       })
       writeLane(dir, lane, next)
       consumeReservation(dir, task.id)
-      console.log(task.id)
+      record(flags, 'task.added', rowOf(task))
+      emit(flags, task, task.id)
       return 0
     })
   } catch (error) {
@@ -479,7 +539,8 @@ function move(dir: string, id: string | undefined, flags: Record<string, string>
         blockedBy,
       })
       writeLane(dir, lane, next)
-      console.log(`${task.id} ${task.status}${task.links.length ? ' ' + task.links.join(' ') : ''}`)
+      record(flags, close ? 'task.closed' : 'task.changed', rowOf(task))
+      emit(flags, task, `${task.id} ${task.status}${task.links.length ? ' ' + task.links.join(' ') : ''}`)
       return 0
     })
   } catch (error) {
@@ -501,8 +562,9 @@ function claim(dir: string, id: string | undefined, flags: Record<string, string
         updated: today(flags),
       })
       writeLane(dir, lane, next)
+      record(flags, 'task.claimed', { ...rowOf(task), previousOwner: previousOwner ?? null })
       const took = previousOwner && previousOwner !== task.owner ? ` (took over from ${previousOwner})` : ''
-      console.log(`${task.id} ${task.status} ${task.owner}${took}`)
+      emit(flags, task, `${task.id} ${task.status} ${task.owner}${took}`)
       return 0
     })
   } catch (error) {
@@ -527,7 +589,8 @@ function release(dir: string, id: string | undefined, flags: Record<string, stri
       const task = flags.status === 'todo' ? { ...released.task, status: 'todo' as TaskStatus } : released.task
       const next = released.tasks.map((row) => (row.id === task.id ? task : row))
       writeLane(dir, lane, next)
-      console.log(`${task.id} ${task.status} unowned`)
+      record(flags, 'task.released', rowOf(task))
+      emit(flags, task, `${task.id} ${task.status} unowned`)
       return 0
     })
   } catch (error) {
@@ -592,8 +655,8 @@ function nextUp(dir: string, flags: Record<string, string>): number {
       const tasks = requireLane(dir, first.lane)
       const claimed = claimTask(tasks, first.id, flags.claim!, { updated: today(flags) })
       writeLane(dir, first.lane, claimed.tasks)
-      if (flags.json === 'true') console.log(JSON.stringify(claimed.task, null, 2))
-      else console.log(`${claimed.task.id} ${claimed.task.status} ${claimed.task.owner}`)
+      record(flags, 'task.claimed', rowOf(claimed.task))
+      emit(flags, claimed.task, `${claimed.task.id} ${claimed.task.status} ${claimed.task.owner}`)
       return 0
     })
   } catch (error) {
@@ -615,6 +678,7 @@ function log(dir: string, flags: Record<string, string>): number {
       const existing = existsSync(path) ? readFileSync(path, 'utf8') : null
       mkdirSync(dirname(path), { recursive: true })
       writeAtomic(path, appendLog(existing, date, entry))
+      record(flags, 'log.appended', { date, title: entry.heading })
       console.log(`tasks: appended to ${path}`)
       return 0
     })

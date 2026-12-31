@@ -106,9 +106,9 @@ append, which is what keeps it conflict-free.
 creadev-tasks check [dir] [--strict] [--reports <dir>] [--json]
 creadev-tasks list  [--status todo] [--lane PAY] [--owner x] [--json]
 creadev-tasks next  [--lane PAY] [--limit 1] [--json] [--claim runner-1]
-creadev-tasks add   --lane PAY --title "..." [--key T052-PAY-EJ2DK] [--owner x]
+creadev-tasks add   --lane PAY --title "..." [--key T052-PAY-EJ2DK] [--owner x] [--json]
                     [--link #25] [--date YYYY-MM-DD | --wall "<stamp>"]
-creadev-tasks claim <KEY> --owner x [--force]  # take a row, or say who has it
+creadev-tasks claim <KEY> --owner x [--force] [--json]  # take a row, or say who has it
 creadev-tasks release <KEY> [--status todo]     # drop the owner; todo requeues it
 creadev-tasks close <KEY> [--link #26]         # status done, links unioned
 creadev-tasks set   <KEY> [--status ...] [--owner ...] [--title ...] [--link ...]
@@ -224,7 +224,37 @@ queue even when its blockers are done.
 ```
 
 `next --claim` takes the row with the same lock `claim` uses, so two runners
-polling at once cannot both get it, and exits 1 when nothing is claimable. A run
+polling at once cannot both get it, and exits 1 when nothing is claimable.
+### A journal, so a reader does not have to poll
+
+Polling answers "what is claimable now" and forgets everything that already
+happened. A runner that was down for an hour cannot tell a row that was claimed
+and closed from one that never existed. Pass `--journal <path>` to any writer and
+it appends what it did to a JSONL file - `@creadev.org/event`'s journal, so
+sequence numbers continue across restarts and a torn last line from a killed
+process is expected rather than corruption:
+
+```sh
+creadev-tasks claim T052-PAY-EJ2DK --owner runner-1 --journal /var/lib/tasks/events.jsonl
+creadev-tasks close T052-PAY-EJ2DK --journal /var/lib/tasks/events.jsonl
+```
+
+```json
+{"seq":1,"at":1798679166917,"type":"task.claimed","data":{"id":"T052-PAY-EJ2DK","status":"in progress","owner":"runner-1"}}
+```
+
+The types are `task.added`, `task.claimed`, `task.released`, `task.changed`,
+`task.closed` and `log.appended`. A reader keeps `lastSeq()` as its checkpoint and
+resumes with `read({ from: checkpoint + 1 })`. The lane file is written first: a
+row on disk with no event is a row `check` still sees, where an event for a row
+nobody wrote is a phantom. If the append throws the command fails rather than
+pretending the journal kept up. No `--journal`, no file - the store stays a
+directory of markdown.
+
+Every writer also takes `--json`, which prints the row it just wrote instead of a
+line about it, so a runner that claims a row gets the row back rather than
+parsing `T052-PAY-EJ2DK in progress runner-1`.
+ A run
 that dies between `claim` and `close` leaves a row in progress with no owner:
 `release --status todo` puts it back, and `release` alone deliberately does not,
 because releasing is not finishing.
