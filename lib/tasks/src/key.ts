@@ -74,6 +74,16 @@ export interface IdConfig {
   accepts: IdFamily[]
   epoch: string
   numbers: NumbersPolicy
+  /**
+   * Lane TAGS this store declares: `SYN-SCALE` is the lane `SYN` plus the work
+   * `SCALE`, and a row keyed `T0G2MM-SYN-SCALE-TVBTF` belongs in `SYN.md`.
+   *
+   * A declared word, not a shape. The last segment of a lane path is where a
+   * truncated nonce lands (`T052-PAY-EJ2D` reads as lane `PAY-EJ2D`), and that
+   * typo is caught as `wrong-lane`; a shape rule would have to let any
+   * nonce-shaped word through, which reopens exactly that hole.
+   */
+  tags: string[]
 }
 const TOKEN_ALPHABET = '[0-9A-HJKMNP-TV-Z]'
 const LANE_PATH_SRC = `${SEGMENT_SRC}(?:-${SEGMENT_SRC})*`
@@ -226,20 +236,21 @@ export function keyOrder(a: string, b: string): number {
  * adopt `global` without renumbering keys that are already in branch names.
  */
 export function parseIdConfig(raw: unknown, where = 'tasks.config.json'): IdConfig {
-  const config: IdConfig = { family: 'serial', accepts: ['serial'], epoch: DEFAULT_EPOCH, numbers: 'global' }
+  const config: IdConfig = { family: 'serial', accepts: ['serial'], epoch: DEFAULT_EPOCH, numbers: 'global', tags: [] }
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`tasks: ${where}: expected an object`)
   const id = (raw as { id?: unknown }).id
   if (id === undefined) return config
   if (id === null || typeof id !== 'object' || Array.isArray(id)) throw new Error(`tasks: ${where}: "id" must be an object`)
-  const { profile, family, mode, accepts, epoch, numbers } = id as {
+  const { profile, family, mode, accepts, epoch, numbers, tags } = id as {
     profile?: unknown
     family?: unknown
     mode?: unknown
     accepts?: unknown
     epoch?: unknown
     numbers?: unknown
+    tags?: unknown
   }
-  const known = ['profile', 'family', 'mode', 'accepts', 'epoch', 'numbers']
+  const known = ['profile', 'family', 'mode', 'accepts', 'epoch', 'numbers', 'tags']
   const unknown = Object.keys(id).filter((key) => !known.includes(key))
   if (unknown.length) {
     throw new Error(`tasks: ${where}: unknown id key(s) ${unknown.join(', ')}; expected ${known.join(', ')}`)
@@ -268,6 +279,20 @@ export function parseIdConfig(raw: unknown, where = 'tasks.config.json'): IdConf
       throw new Error(`tasks: ${where}: id.mode must be "serial" or "diff", got ${JSON.stringify(mode)}`)
     }
     config.family = mode === 'diff' ? 'slot' : 'serial'
+  }
+  if (tags !== undefined) {
+    if (!Array.isArray(tags)) throw new Error(`tasks: ${where}: "id.tags" must be an array of lane tags (SCALE, ART)`)
+    const seen = new Set<string>()
+    for (const tag of tags) {
+      // A tag is a LANE SEGMENT: a word a person typed, never a hex chunk and
+      // never a path (the path is what the tag extends).
+      if (typeof tag !== 'string' || !/^[A-Z][A-Z0-9]{1,11}$/.test(tag)) {
+        throw new Error(`tasks: ${where}: "id.tags" holds ${JSON.stringify(tag)}; a tag is 2-12 characters of A-Z0-9, starting with a letter (SCALE)`)
+      }
+      if (seen.has(tag)) throw new Error(`tasks: ${where}: "id.tags" declares ${tag} twice`)
+      seen.add(tag)
+    }
+    config.tags = [...tags]
   }
   if (accepts !== undefined) {
     if (!Array.isArray(accepts) || accepts.length === 0) {

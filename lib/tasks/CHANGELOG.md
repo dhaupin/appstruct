@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- A store can declare lane TAGS, so a key carries the work as well as the lane.
+  `{"id":{"tags":["SCALE","ART"]}}` lets `T0G2MM-SYN-SCALE-TVBTF` sit in
+  `SYN.md`; `wrong-lane` now compares against the lane the key's path extends
+  rather than the path itself. The tag is a DECLARED word and not a shape,
+  because a shape rule cannot tell `SCALE` from the truncated nonce in
+  `T052-PAY-EJ2D` - which stays refused, tag list or not. A store that declares
+  nothing reads byte for byte as before.
+
 ## [0.5.1] - 2026-12-31
 
 The adoption is the test, and it failed three ways. synmergia migrated a 19,555

@@ -59,7 +59,7 @@ export function readStore(options: ReadStoreOptions): ReadStore {
   const problems: StoreReport['problems'] = []
   const files: LaneInput[] = []
   const logs: { where: string; text: string }[] = []
-  let config: IdConfig = { family: 'serial', accepts: ['serial'], epoch: DEFAULT_EPOCH, numbers: options.numbers ?? 'global' }
+  let config: IdConfig = { family: 'serial', accepts: ['serial'], epoch: DEFAULT_EPOCH, numbers: options.numbers ?? 'global', tags: [] }
   let reports: ReportsConfig = { archive: [] }
 
   if (!isDir(options.dir)) {
@@ -179,6 +179,7 @@ export function readStore(options: ReadStoreOptions): ReadStore {
     accepts: config.accepts,
     family: config.family,
     relations: true,
+    tags: config.tags,
   })
   problems.push(...report.problems)
 

@@ -417,6 +417,12 @@ Known limits:
   a store that mixed both would need a per-key answer, which this does not have.
 - Report checking grades keys in the store's own lanes. A key in a lane the store
   does not have is a reference to a sibling repo, and is not graded.
+- A lane can carry a TAG: `T0G2MM-SYN-SCALE-TVBTF` is lane `SYN` plus the work
+  `SCALE`, and it belongs in `SYN.md` when the store declares the word -
+  `{"id":{"tags":["SCALE","ART"]}}`. A tag is a declared word, never a shape,
+  because the last segment of a lane path is also where a truncated nonce lands:
+  `T052-PAY-EJ2D` reads as a key in lane `PAY-EJ2D` and stays `wrong-lane`
+  however many tags a store declares. Absent, a store reads exactly as before.
 
 ## Links
 

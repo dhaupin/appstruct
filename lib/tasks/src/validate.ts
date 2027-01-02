@@ -36,11 +36,14 @@ export interface ValidateOptions {
    * reader turns it on, because relations need every row at once.
    */
   relations?: boolean
+  /** Lane tags the store declares; a key in `SYN-<TAG>` belongs in `SYN.md`. */
+  tags?: string[]
 }
 
 export function validateStore(files: LaneInput[], options: ValidateOptions = {}): StoreReport {
   const numbers = options.numbers ?? 'global'
-  const { tasks, problems } = parseStore(files)
+  const tags = options.tags ?? []
+  const { tasks, problems } = parseStore(files, tags)
 
   // Duplicates and number claims are read from the **rows**, not from every key
   // the file mentions. A row's title cites the task it fixes, and a note cites
@@ -54,7 +57,7 @@ export function validateStore(files: LaneInput[], options: ValidateOptions = {})
 
   for (const file of files) {
     const where = file.where ?? `labs/tasks/${file.lane}.md`
-    const parsed = parseLane(file.lane, file.text, where)
+    const parsed = parseLane(file.lane, file.text, where, tags)
     for (const task of parsed.tasks) {
       const key = parseKey(task.id)
       if (!key) continue

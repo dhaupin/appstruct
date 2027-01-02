@@ -150,7 +150,7 @@ describe('addTask mints the configured family', () => {
 
 describe('tasks.config.json', () => {
   it('reads an absent config as serial, the pre-existing behaviour', () => {
-    expect(parseIdConfig({})).toEqual({ family: 'serial', accepts: ['serial'], epoch: DEFAULT_EPOCH, numbers: 'global' })
+    expect(parseIdConfig({})).toEqual({ family: 'serial', accepts: ['serial'], epoch: DEFAULT_EPOCH, numbers: 'global', tags: [] })
   })
 
   it('reads a diff config', () => {
@@ -159,6 +159,7 @@ describe('tasks.config.json', () => {
       accepts: ['slot'],
       epoch: '2026-02-01',
       numbers: 'global',
+      tags: [],
     })
   })
 
