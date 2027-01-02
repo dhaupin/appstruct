@@ -130,6 +130,7 @@ describe('tasks.config.json, v2', () => {
       accepts: ['human', 'serial'],
       epoch: '2026-01-01',
       numbers: 'path',
+      tags: [],
     })
   })
 
@@ -165,6 +166,7 @@ describe('profiles', () => {
       accepts: ['human'],
       epoch: '2026-01-01',
       numbers: 'lane',
+      tags: [],
     })
     expect(parseIdConfig({ id: { profile: 'team' } }).family).toBe('serial')
     expect(parseIdConfig({ id: { profile: 'fleet' } }).family).toBe('slot')

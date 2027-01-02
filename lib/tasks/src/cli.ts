@@ -136,7 +136,7 @@ function parseArgs(argv: string[]): Args {
  */
 export function readIdConfig(dir: string): IdConfig {
   const path = join(dir, 'tasks.config.json')
-  if (!existsSync(path)) return { family: 'serial', accepts: ['serial'], epoch: '2026-01-01', numbers: 'global' }
+  if (!existsSync(path)) return { family: 'serial', accepts: ['serial'], epoch: '2026-01-01', numbers: 'global', tags: [] }
   return parseIdConfig(JSON.parse(readFileSync(path, 'utf8')), path)
 }
 
@@ -407,10 +407,26 @@ function requireLane(dir: string, lane: string): Task[] {
   return laneTasks(dir, lane)
 }
 
+/**
+ * The lane tags the store declares (`tasks.config.json` -> `id.tags`), so a
+ * single-lane read applies the same `wrong-lane` rule the store's check does.
+ */
+function laneTags(dir: string): string[] {
+  const path = join(dir, 'tasks.config.json')
+  if (!existsSync(path)) return []
+  try {
+    return parseIdConfig(JSON.parse(readFileSync(path, 'utf8')), `${dir}/tasks.config.json`).tags
+  } catch {
+    // A broken config is `check`'s complaint to make, not a reader's: falling
+    // back to no tags can only refuse a row, never accept one.
+    return []
+  }
+}
+
 function laneTasks(dir: string, lane: string): Task[] {
   const path = join(dir, `${lane}.md`)
   if (!existsSync(path)) return []
-  const parsed = parseLane(lane, readFileSync(path, 'utf8'), `${dir}/${lane}.md`)
+  const parsed = parseLane(lane, readFileSync(path, 'utf8'), `${dir}/${lane}.md`, laneTags(dir))
   if (parsed.problems.length) {
     const [problem] = parsed.problems
     throw new Error(`${problem.where}: ${problem.message} [${problem.code}]`)
@@ -442,7 +458,7 @@ function laneShape(dir: string, lane: string): LaneShape {
 function writeLane(dir: string, lane: string, tasks: Task[]): void {
   mkdirSync(dir, { recursive: true })
   const text = formatLane(lane, tasks, laneShape(dir, lane))
-  const parsed = parseLane(lane, text, `${dir}/${lane}.md`)
+  const parsed = parseLane(lane, text, `${dir}/${lane}.md`, laneTags(dir))
   if (parsed.problems.length) {
     throw new Error(`refusing to write a lane check would reject: ${parsed.problems[0].message} [${parsed.problems[0].code}]`)
   }

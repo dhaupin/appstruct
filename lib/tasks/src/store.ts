@@ -162,7 +162,23 @@ export function detectShape(text: string): LaneShape {
   return cells(header).join('|') === COLUMNS_V2.join('|') ? 'v2' : 'v1'
 }
 
-export function parseLane(lane: string, text: string, where = `labs/tasks/${lane}.md`): ParsedLane {
+/**
+ * A key may sit in its own lane's file, or in it under a DECLARED tag.
+ *
+ * `SYN-SCALE` is the lane `SYN` plus the work `SCALE`, so a row keyed
+ * `T0G2MM-SYN-SCALE-TVBTF` belongs in `SYN.md` when the store declares `SCALE`
+ * (`tasks.config.json` -> `id.tags`). Undeclared, it is `wrong-lane` -- which is
+ * also the net under a truncated nonce: `T052-PAY-EJ2D` reads as a key in lane
+ * `PAY-EJ2D`, and `EJ2D` is not a tag anybody declared.
+ */
+function laneAccepts(lane: string, keyLane: string, tags: string[]): boolean {
+  if (keyLane === lane) return true
+  const prefix = `${lane}-`
+  if (!keyLane.startsWith(prefix)) return false
+  return tags.includes(keyLane.slice(prefix.length))
+}
+
+export function parseLane(lane: string, text: string, where = `labs/tasks/${lane}.md`, tags: string[] = []): ParsedLane {
   const problems: Problem[] = []
   const tasks: Task[] = []
   // A byte-order mark is what a Windows editor writes at the start of the file,
@@ -244,7 +260,7 @@ export function parseLane(lane: string, text: string, where = `labs/tasks/${lane
     const key = parseKey(id)
     if (!key) {
       problems.push({ code: 'bad-id', where: at, message: `"${id}" is not a task key (T052-PAY-EJ2DK)` })
-    } else if (key.lane !== lane) {
+    } else if (!laneAccepts(lane, key.lane, tags)) {
       problems.push({ code: 'wrong-lane', where: at, message: `${key.id} is a ${key.lane} key in the ${lane} file` })
     }
     if (!title) problems.push({ code: 'bad-title', where: at, message: 'empty title' })
@@ -368,11 +384,11 @@ export interface LaneInput {
 }
 
 /** Every task in a set of lane files, plus every problem found while reading them. */
-export function parseStore(files: LaneInput[]): { tasks: Task[]; problems: Problem[] } {
+export function parseStore(files: LaneInput[], tags: string[] = []): { tasks: Task[]; problems: Problem[] } {
   const tasks: Task[] = []
   const problems: Problem[] = []
   for (const file of files) {
-    const parsed = parseLane(file.lane, file.text, file.where ?? `labs/tasks/${file.lane}.md`)
+    const parsed = parseLane(file.lane, file.text, file.where ?? `labs/tasks/${file.lane}.md`, tags)
     tasks.push(...parsed.tasks)
     problems.push(...parsed.problems)
   }
